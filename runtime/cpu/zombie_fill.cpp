@@ -7,8 +7,8 @@
 // out here. The point used is the one the title would have used; its random generator is asked
 // fewer times, so the zombies after the first get other random places than they would have.
 //
-// CZ_SPAWN_SHORT_SEARCH=1 turns it on; unset or 0 is the control. CZ_SPAWN_TRACE=1 prints one
-// line per fill.
+// On by default; CZ_SPAWN_SHORT_SEARCH=0 is the control. CZ_SPAWN_TRACE=1 prints one line per
+// fill.
 #include "ppc_recomp_shared.h"
 
 #include <chrono>
@@ -32,15 +32,15 @@ struct Search { uint32_t frame; bool found; uint32_t picks; };
 thread_local Search t_search{};
 thread_local uint32_t t_zombies = 0, t_tests = 0, t_unused = 0;
 
-bool Flag(const char* name)
+bool Flag(const char* name, bool unset)
 {
     const char* e = getenv(name);
-    return e && atoi(e) != 0;
+    return e ? atoi(e) != 0 : unset;
 }
 bool On()
 {
     static const bool on = [] {
-        const bool v = Flag("CZ_SPAWN_SHORT_SEARCH");
+        const bool v = Flag("CZ_SPAWN_SHORT_SEARCH", true);
         fprintf(stderr, "[spawn] CZ_SPAWN_SHORT_SEARCH %s\n",
                 v ? "ON: the search for a zombie's place ends at the first good one"
                   : "off: the search picks all 32 points");
@@ -52,7 +52,7 @@ bool On()
 
 PPC_FUNC(sub_82403E60)
 {
-    static const bool trace = Flag("CZ_SPAWN_TRACE");
+    static const bool trace = Flag("CZ_SPAWN_TRACE", false);
     t_zombies = t_tests = t_unused = 0;
     const auto t0 = Clock::now();
     __imp__sub_82403E60(ctx, base);

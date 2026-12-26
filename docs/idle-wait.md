@@ -1,7 +1,7 @@
 # The title's wait for an idle renderer
 
 Status (2026-12-26): works in automated runs on macOS at 30 fps and in one play session (30, then
-60 fps); `CZ_IDLE_DRAIN=1` turns it on, OFF by default. Owed: the frame cap off, Windows.
+60 fps); on by default on every platform since 2026-12-26, `CZ_IDLE_DRAIN=0` is the control. Owed: the frame cap off, Windows.
 
 ## The problem
 

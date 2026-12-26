@@ -350,7 +350,7 @@ int CapLateArm()
 // works a few. So while that wait runs, a queued frame has its vblank at once. The wait still
 // covers all the GPU's work; only the spacing goes, and present pacing spaces the frames.
 //
-// CZ_IDLE_DRAIN=1 turns it on; unset or 0 is the control.
+// On by default; CZ_IDLE_DRAIN=0 is the control.
 std::atomic<int> g_idleWaiters{ 0 };
 std::atomic<uint64_t> g_idleTicks{ 0 };
 // THE TIME IS BORROWED, NOT GIVEN. A vblank brought forward leaves the schedule of the later
@@ -364,7 +364,7 @@ bool IdleDrainOn()
 {
     static const bool on = [] {
         const char* e = getenv("CZ_IDLE_DRAIN");
-        const bool v = e && atoi(e) != 0;
+        const bool v = !e || atoi(e) != 0;
         fprintf(stderr, "[vd] CZ_IDLE_DRAIN %s\n",
                 v ? "ON: queued frames are released at once while the title waits for the renderer"
                   : "off: a wait for the renderer lasts until every queued frame has had its vblank");

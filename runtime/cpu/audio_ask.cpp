@@ -9,7 +9,7 @@
 // So while somebody waits, the sleep is interrupted: the Audio Thread reads its messages, with
 // the call its next tick would have begun with, and sleeps on. Its ticks stay where they were.
 //
-// CZ_AUDIO_ASK_FAST=1 turns it on; unset or 0 is the control.
+// On by default; CZ_AUDIO_ASK_FAST=0 is the control.
 #include "ppc_recomp_shared.h"
 
 #include <chrono>
@@ -38,7 +38,7 @@ bool On()
 {
     static const bool on = [] {
         const char* e = getenv("CZ_AUDIO_ASK_FAST");
-        const bool v = e && atoi(e) != 0;
+        const bool v = !e || atoi(e) != 0;
         fprintf(stderr, "[audio] CZ_AUDIO_ASK_FAST %s\n",
                 v ? "ON: a question to the audio thread is read at once"
                   : "off: a question to the audio thread waits for its next tick");

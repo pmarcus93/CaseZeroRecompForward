@@ -1,7 +1,7 @@
 # Waiting for the audio thread
 
-Status (2026-12-26): works in automated, muted runs on macOS. `CZ_AUDIO_ASK_FAST=1` turns it on,
-OFF by default. Owed: a play session with sound (nobody has listened to it yet), Windows.
+Status (2026-12-26): works in automated, muted runs on macOS. On by default on
+every platform since 2026-12-26, `CZ_AUDIO_ASK_FAST=0` is the control. Owed: a play session with sound (nobody has listened to it yet), Windows.
 
 ## The problem
 

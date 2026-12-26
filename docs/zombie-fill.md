@@ -1,8 +1,8 @@
 # Filling the zombie stock when a level starts
 
-Status (2026-12-26): `CZ_SPAWN_SHORT_SEARCH=1` takes about a fifth off the long frame at a level
-start, OFF by default. The frame is still long; spreading the fills is the next step. macOS only
-so far.
+Status (2026-12-26): the shorter search takes about a fifth off the long frame at a level
+start. On by default on every platform, `CZ_SPAWN_SHORT_SEARCH=0` is the control. The frame is still long; spreading the fills is the next step. Measured on
+macOS only.
 
 ## The frame
 
