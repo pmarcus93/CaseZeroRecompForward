@@ -22,6 +22,8 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 - The game no longer keeps a copy of every small texture it has ever shown, which took 1 GB of memory and disk on one PC.
 - More memory for loading the world around you.
 
+The memory changes could improve the slowdown some players may see in long sessions on devices like the Steam Deck ([#54](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/issues/54)). I haven't confirmed this on a Deck yet.
+
 See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.1/CHANGELOG.md) for the full list.
 
 ## Downloads
