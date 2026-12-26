@@ -53,7 +53,9 @@ struct GpuMemory
 {
     size_t textures = 0;       // held by the texture cache
     double textureMb = 0.0;    // handed out inside the image blocks
-    double blockMb = 0.0;      // the blocks themselves; never given back
+    double blockMb = 0.0;      // the blocks themselves
+    uint64_t texturesFreed = 0;       // dropped by the texture memory limit so far
+    uint64_t texturesFreedBack = 0;   // ...and wanted again, so built a second time
     size_t pipelines = 0;
     double usedMb = -1.0;      // this process, by the driver's count; -1 = not told
     double budgetMb = -1.0;    // what the driver says it can have now

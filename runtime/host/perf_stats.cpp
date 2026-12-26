@@ -231,10 +231,11 @@ void MemoryLog(const GpuMemory& gpu)
         snprintf(used, sizeof used, " | gpu %.0f of %.0f", gpu.usedMb, gpu.budgetMb);
     fprintf(stderr,
             "[mem] %.0f s, MB: process %.0f%s, game heap %.0f%s%s | textures %zu in %.0f "
-            "(blocks %.0f) | pipelines %zu\n",
+            "(blocks %.0f, freed %llu, rebuilt %llu) | pipelines %zu\n",
             std::chrono::duration<double>(Clock::now() - start).count(), MemoryMb(), priv,
             double(g_heap.UsedBytes()) / 1048576.0, sys, used, gpu.textures, gpu.textureMb,
-            gpu.blockMb, gpu.pipelines);
+            gpu.blockMb, (unsigned long long)gpu.texturesFreed,
+            (unsigned long long)gpu.texturesFreedBack, gpu.pipelines);
 }
 
 }   // namespace PerfStats
