@@ -280,7 +280,17 @@ foreach ($leftover in @("cz_runtime.log", "cz_runtime.log.1", "cz_diag.txt", "cz
     $p = Join-Path $Stage $leftover
     if (Test-Path $p) { Remove-Item $p }
 }
-Compress-Archive -Path $Stage -DestinationPath $zip
+# Another program can hold the new exe open for a moment after the gate ran it (seen
+# 2026-12-26, probably the antivirus), and Compress-Archive then fails. Wait and try again.
+for ($try = 1; ; $try++) {
+    try { Compress-Archive -Path $Stage -DestinationPath $zip -ErrorAction Stop; break }
+    catch {
+        if (Test-Path $zip) { Remove-Item $zip }
+        if ($try -ge 6) { Fail "could not write the archive: $($_.Exception.Message)" }
+        Write-Host "    a staged file is in use; trying again in 5 s ($try of 5)"
+        Start-Sleep -Seconds 5
+    }
+}
 $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
 "$hash  $(Split-Path -Leaf $zip)" | Set-Content -Encoding ascii "$zip.sha256"
 $mb = [math]::Round((Get-Item $zip).Length / 1MB)
