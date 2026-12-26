@@ -9345,6 +9345,9 @@ PaceRequest Pace_Target()
         P.lead.NoteGpu(g_gpuNsOfFrame);
     if (!P.relative)
     {
+        // Two vblanks of slack: the present comes a little after the release it is for.
+        const uint64_t borrowed = Vd_BorrowedNs();
+        P.sched.borrowedNs = borrowed ? borrowed + frameNs : 0;
         req.absNs = P.sched.Next(pol, P.lastActualNs, PresentPacing::ClockNowNs(P.clock),
                                  P.lowLatency ? &P.lead : nullptr);
         return req;
@@ -18913,6 +18916,7 @@ void PresentSwapchain()
     // The present's timing request (Renderer::Pace): the refresh it is for, if pacing
     // engaged, and a request for feedback on when it reached the display.
     const PaceRequest preq = Pace_Target();
+    Vd_FramesSpaced(preq.absNs != 0);
     const uint64_t targetNs = preq.absNs;
     VkPresentTimeGOOGLE pt{ R->pace.nextId,
                             targetNs ? PresentPacing::NsToClock(R->pace.clock, targetNs) : 0 };

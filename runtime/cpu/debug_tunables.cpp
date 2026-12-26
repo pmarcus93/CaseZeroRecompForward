@@ -158,6 +158,20 @@ static uint32_t g_zombieRegistryOwner = 0;
 static std::vector<uint32_t> g_registeredZombieActors;
 static std::atomic<uint32_t> g_pendingPPAward{0};
 static uint32_t g_ppAwardReceiver = 0;
+
+// The player's progression object, from the title's own globals, so an award does not have to
+// wait for a natural one. The chain is the one sub_8217CAD8 walks before it awards PP; the
+// owner is the one coop_outfit_default.cpp reads. The object points back at its owner (+4),
+// and that is checked: 0 unless it does, so before a level runs nothing is guessed.
+static uint32_t ProgressionObject(const uint8_t* base)
+{
+    const auto next = [base](uint32_t p, uint32_t off) -> uint32_t {
+        return p >= 0x10000 && p < 0xFFFF0000 ? PPC_LOAD_U32(p + off) : 0;
+    };
+    const uint32_t owner = next(next(0x82A57428, 0), 0x2C);
+    const uint32_t object = next(next(next(owner, 0x78), 0x60), 0x0C);
+    return object && next(object, 4) == owner ? object : 0;
+}
 static uint32_t g_ppAwardArg5 = 0;
 static uint32_t g_ppAwardArg6 = 0;
 static uint32_t g_ppAwardArg7 = 0;
@@ -1930,10 +1944,9 @@ void DebugTunables_PumpDebugMenu(PPCContext& ctx, uint8_t* base)
         if (action != 1)
             return;
         const uint32_t amount = kPPAwardAmounts[node - kPPAwardBase];
-        if (!g_ppAwardReceiver)
+        if (!ProgressionObject(base))
         {
-            fprintf(stderr, "[debug] cannot award %u PP yet: earn natural PP once "
-                            "in this gameplay session first\n", amount);
+            fprintf(stderr, "[debug] cannot award %u PP: no player in a level yet\n", amount);
             return;
         }
         g_pendingPPAward.fetch_add(amount, std::memory_order_release);
@@ -2539,18 +2552,26 @@ PPC_FUNC(sub_821E55A0)
 {
     __imp__sub_821E55A0(ctx, base);
     const PPCContext naturalResult = ctx;
-    const uint32_t pp = g_pendingPPAward.exchange(0, std::memory_order_acq_rel);
-    if (pp && g_ppAwardReceiver)
+    // CZ_AWARD_PP=N: one award as soon as there is a player, for a run nobody is steering.
+    static uint32_t envAward = [] {
+        const char* e = getenv("CZ_AWARD_PP");
+        return e ? uint32_t(strtoul(e, nullptr, 10)) : 0u;
+    }();
+    const uint32_t receiver = ProgressionObject(base);
+    if (receiver && envAward)
+        g_pendingPPAward.fetch_add(std::exchange(envAward, 0u), std::memory_order_release);
+    const uint32_t pp = receiver ? g_pendingPPAward.exchange(0, std::memory_order_acq_rel) : 0;
+    if (pp)
     {
         PPCContext award = naturalResult;
-        award.r3.u64 = g_ppAwardReceiver;
+        award.r3.u64 = receiver;
         award.r4.u64 = pp;
-        award.r5.u64 = g_ppAwardArg5;
-        award.r6.u64 = g_ppAwardArg6;
-        award.r7.u64 = g_ppAwardArg7;
+        award.r5.u64 = 0;   // no reason text; the arguments sub_825421F0 passes
+        award.r6.u64 = 3;
+        award.r7.u64 = 0;
         __imp__sub_8253FB10(award, base);
         fprintf(stderr, "[debug] native PP award serviced: +%u via %08X\n",
-                pp, g_ppAwardReceiver);
+                pp, receiver);
     }
     static uint32_t servicedGeneration = 0;
     static uint32_t eventAddress = 0;
@@ -2606,8 +2627,9 @@ PPC_FUNC(sub_8253FB10)
     g_ppAwardArg6 = ctx.r6.u32;
     g_ppAwardArg7 = ctx.r7.u32;
     fprintf(stderr, "[debug] captured natural PP award receiver=%08X amount=%u "
-                    "args=%08X/%08X/%08X\n",
-            receiver, amount, g_ppAwardArg5, g_ppAwardArg6, g_ppAwardArg7);
+                    "args=%08X/%08X/%08X, ours would be %08X\n",
+            receiver, amount, g_ppAwardArg5, g_ppAwardArg6, g_ppAwardArg7,
+            ProgressionObject(base));
     __imp__sub_8253FB10(ctx, base);
 }
 

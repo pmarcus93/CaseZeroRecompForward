@@ -52,6 +52,9 @@
 #include "../cpu/caller_lr.h"
 #include "../cpu/fence_probe.h"
 #include "../cpu/guest_thread.h"
+#include "../cpu/hitch_recorder.h"
+#include "../cpu/speedrun_block.h"
+#include "vd.h"
 #include "../cpu/thread_budget.h"
 #include "../host/window.h"
 
@@ -810,7 +813,7 @@ CZ_D3D_HOOKS(X)
 CZ_D3D_HOOKS(X)
 #undef X
 
-// The title's own frame roots, for the [guestframe] line only. Not D3D functions, so not
+// The title's own frame roots, for the [guestframe] line and the hitch recorder. Not D3D functions, so not
 // in the table above; off, each costs one predictable branch, a handful of times a frame.
 #define CZ_GUEST_PHASES(X)                                                           \
     X(824A1EC8, kPhUpdate)    /* the game loop's UPDATE half */                      \
@@ -823,6 +826,14 @@ CZ_D3D_HOOKS(X)
     extern "C" PPC_FUNC(__imp__sub_##addr);                                          \
     PPC_FUNC(sub_##addr)                                                             \
     {                                                                                \
+        if (phase == kPhUpdate)                                                      \
+        {                                                                            \
+            Vd_StepAfterIdle(!strcmp(SpeedrunBlock_StateName(), "InGame"));          \
+            HitchRecorder::GameFrame();                                              \
+            HitchRecorder::InjectIdleWait(ctx, base);                                \
+        }                                                                            \
+        if (phase == kPhZombies)                                                     \
+            HitchRecorder::BeforeZombies();                                          \
         if (!Observe()) {                                                            \
             __imp__sub_##addr(ctx, base);                                            \
             return;                                                                  \

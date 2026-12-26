@@ -34,6 +34,7 @@
 
 #include "ppc_recomp_shared.h"
 #include "guest_thread.h"
+#include "hitch_recorder.h"
 #include "../gpu/d3d_draw.h"
 
 // The recompiler emits every guest function as `__imp__sub_X` plus a weak `sub_X`, so a
@@ -262,6 +263,26 @@ PPC_FUNC(sub_82845160)
     // entry in the per-thread wait census the [fps] line prints (part 116 item 4),
     // on both arms, so the Draw Thread's non-CPU time has a name.
     GuestThread::WaitScope ws(GuestThread::kWaitFence);
+    // The hitch log: what was waited for, and where the ring and the title stood at the start.
+    struct Logged
+    {
+        uint64_t t0 = 0;
+        uint32_t target = 0, issued = 0, reached = 0;
+        Logged(uint8_t* b, uint32_t dev, uint32_t t) : target(t)
+        {
+            if (!HitchRecorder::On())
+                return;
+            t0 = NowNs();
+            issued = LoadBE(b, dev + kDevIssued);
+            const uint32_t slot = LoadBE(b, dev + kDevFencePtr);
+            reached = slot ? LoadBE(b, slot) : 0;
+        }
+        ~Logged()
+        {
+            if (t0)
+                HitchRecorder::RingWait(double(NowNs() - t0) / 1e6, target, issued, reached);
+        }
+    } logged(base, ctx.r3.u32, ctx.r4.u32);
     // CZ_D3D_OBSERVE=1: which of the frame's fence waits is the long one (d3d_hooks.cpp).
     struct Note
     {

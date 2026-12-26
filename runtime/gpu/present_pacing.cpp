@@ -155,7 +155,7 @@ static uint64_t NextLowLatency(Scheduler& s, const Policy& p, uint64_t anchorNs,
     const uint64_t ready = nowNs + lead.LeadNs(p);
     uint64_t ideal = s.lastTargetNs ? s.idealNs + p.periodNs : 0;
     bool rebased = false;
-    if (!s.lastTargetNs || ideal < ready || ideal > nowNs + 2 * p.periodNs)
+    if (!s.lastTargetNs || ideal < ready || ideal > nowNs + 2 * p.periodNs + s.borrowedNs)
     {
         if (s.lastTargetNs)
             lead.NotePush();
@@ -221,7 +221,7 @@ uint64_t Scheduler::Next(const Policy& p, uint64_t anchorNs, uint64_t nowNs,
         // off the display's real refresh phase.
         target = p.mode == Mode::Whole ? ideal : GridAtOrAfter(ideal, anchorNs, r);
     }
-    if (!lastTargetNs || ideal < nowNs + P / 2 || ideal > nowNs + 2 * P)
+    if (!lastTargetNs || ideal < nowNs + P / 2 || ideal > nowNs + 2 * P + borrowedNs)
     {
         const uint64_t want = nowNs + P * 3 / 4;
         target = GridAtOrAfter(want, anchorNs, r);

@@ -8,6 +8,16 @@ Frame times were measured on two machines: a Mac with an M4 Pro, and a Windows
 laptop (i5-13420H, RTX 4050). Each figure comes from the test of that one change, at the
 game's busiest street crowd. They do not add up, and your machine will differ.
 
+## [Unreleased]
+
+### Smoother play
+
+- Shorter hitches when the game waits for the renderer, for example when the pause menu or the
+  map opens. On the Mac at 30 fps those waits went from about 65 ms to between 5 and 14 ms. It
+  needs VSync, a frame cap and a display driver that accepts exact frame times.
+- Shorter hitches when the game sets up or removes many objects with sounds. It waited up to 10 ms
+  for each answer from its own audio thread, and now gets it at once.
+
 ## [1.4.0] - 2026-12-26
 
 For Windows, macOS, Linux and the Steam Deck.

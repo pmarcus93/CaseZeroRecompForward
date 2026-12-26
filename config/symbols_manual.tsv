@@ -1,0 +1,33 @@
+# Hand-checked names, read by tools/symbol_map.py, which copies them over anything it
+# worked out itself. One line: ADDRESS<tab>name<tab>evidence. Add a line only after reading
+# the function or its callers, and say which. Names we chose ourselves (the game gives
+# none) are written without a class.
+#
+# The engine's own frame profiler (docs/symbol-map.md)
+8276B5F8	Profiler_Submit	read: (counter, float ms) adds the value to the current frame; no enabled check
+8276B638	Profiler_GetCounter	read: (name, group) finds or creates an 84-byte counter; group kept at +68
+8276B880	Profiler_GetGroup	read: (name) looks a 68-byte group up by name, called before every GetCounter
+82787A78	Time_Now	read: returns the 64-bit tick its callee writes; brackets every timed scope
+82787AA0	Time_ElapsedSeconds	read: (start, end) returns (end - start) / frequency as a float
+#
+# The frame
+825D2610	GameLoop	calls Frame_Update and Frame_Render; 99.8% of the Main Thread (perf-plan-part116.md 4.1)
+824A1EC8	Frame_Update	the "Update(ms)" scope, called only by GameLoop
+8249AAA8	Frame_Render	the "Render(ms)" scope, called only by GameLoop
+824975F0	Frame_ProfilerReport	submits Frame(ms) and GPU(ms), names nearly every counter; called only by Frame_Render
+827D3898	Frame_Draw	the "Draw(ms)" scope, root of the Draw Thread tree (perf-plan-part116.md 4.1)
+827CC6A8	Frame_WaitForDraw	read: waits on the handle at +2480, submits the wait as WaitForDraw(ms)
+#
+# Places that can hold up the Main Thread (docs/symbol-map.md)
+8226FF00	Streaming_FinishLoadedAssets	read: finishes streamed-in assets until a time budget is spent; the clock is only checked after each asset
+8226D4C8	Streaming_FinishOneAsset	read its caller only: the call timed as "Create Streamed Asset(ms)"
+827C4DF8	Render_WaitUntilIdle	read: waits without a timeout for the Draw Thread to finish, then resumes it; 74 call sites
+82787908	Thread_Sleep	read: (ms, alertable) forwards to the sleep import wrapper
+8276D588	File_PollUntilDone	read: calls a callback in a loop, sleeping 0 ms between tries, until it reports success
+8270FFD0	Audio_AllocParameter	read: takes a named parameter for an audio message; when told to wait and the pool is empty, sleeps 1 ms and retries, up to 32 times
+8248F728	Update_RunLoadCallbacks	read: early in the update, runs every finished-load callback from both loaders; no time limit
+82771D70	Load_RunFileCallbacks	caller read, and the hook in guest_probe.cpp: the dispatch loop of the part-100 freeze
+82778108	Load_RunArchiveCallbacks	read: runs every queued callback with the queue lock held; no time limit
+82269E40	Load_ZoneTexturesOrCollision	read: a load callback found only in a table; hands the item to 822696D0
+82753D00	Audio_AskAndWait	read in part: sends the audio thread a question, then pumps and sleeps 1 ms until the answer
+82596F10	Character_ReleaseSharedModel	callers only: reaches Render_WaitUntilIdle when a streamed character model is released

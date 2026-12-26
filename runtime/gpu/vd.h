@@ -147,6 +147,20 @@ VdGraphicsState Vd_GetState();
 struct _XVIDEO_MODE;
 void Vd_FillVideoMode(_XVIDEO_MODE* mode);
 
+// The renderer says, at every present, whether it asked for a time on screen. Queued frames are
+// released early only while it does.
+void Vd_FramesSpaced(bool spaced);
+
+// Around the title's own wait for an idle renderer (cpu/hitch_recorder.cpp hooks it): while one
+// runs, queued frames are released without waiting for their vblanks (CZ_IDLE_DRAIN=0: not).
+void Vd_IdleWait(bool begin);
+uint64_t Vd_BorrowedNs();   // how far ahead of the cap's schedule frames are being released
+// At the start of a game frame, on the Main Thread. After frames were released early the title
+// has nothing to hold it back and would run the next ones in a burst; this keeps its steps a
+// cap period apart until it is held back as usual. In play only: a load should run ahead.
+void Vd_StepAfterIdle(bool inPlay);
+uint64_t Vd_IdleTicks();   // vblanks brought forward so far
+
 // The settings panel's Frame Cap row (part 60): re-cap the game live by moving the
 // vblank PERIOD (the lever — the ceiling is two vblanks whatever the period is).
 // fps=0 means OFF (the 1 ms period whose 2 ms ceiling never binds). Refused loudly

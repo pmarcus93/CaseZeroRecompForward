@@ -344,6 +344,39 @@ int CapLateArm()
     return arm < 16 ? arm : (Pm4_FrameCount() / uint64_t(arm)) & 1 ? 0 : 1;
 }
 
+// THE TITLE IS STANDING STILL FOR THE RENDERER (docs/idle-wait.md). Render_WaitUntilIdle
+// (sub_827C4DF8) ends when the ring is drained, and each frame queued in it is released on a
+// vblank: two queued frames are two whole cap periods, 66 ms at 30 fps, of which the GPU
+// works a few. So while that wait runs, a queued frame has its vblank at once. The wait still
+// covers all the GPU's work; only the spacing goes, and present pacing spaces the frames.
+//
+// On by default; CZ_IDLE_DRAIN=0 is the control.
+std::atomic<int> g_idleWaiters{ 0 };
+std::atomic<uint64_t> g_idleTicks{ 0 };
+// THE TIME IS BORROWED, NOT GIVEN. A vblank brought forward leaves the schedule of the later
+// ones alone, so once the wait is over the next one comes when it would have. The title gets
+// the time of its wait back to make the next frame in, and the frames released early keep
+// their places on screen (Vd_BorrowedNs tells the pacer how far ahead they are).
+std::atomic<uint64_t> g_borrowedNs{ 0 };
+// Only while presents carry a display time of their own. Without one (VSync off, no cap, a
+// display that takes no targets, or relative ones, which nobody has tried this with) the
+// frames released early would be shown as they come, with a gap after them.
+std::atomic<bool> g_framesSpaced{ false };
+constexpr int kMaxBorrowedVblanks = 6;   // two queued frames are four; the rest is slack
+
+bool IdleDrainOn()
+{
+    static const bool on = [] {
+        const char* e = getenv("CZ_IDLE_DRAIN");
+        const bool v = !e || atoi(e) != 0;
+        fprintf(stderr, "[vd] CZ_IDLE_DRAIN %s\n",
+                v ? "ON: queued frames are released at once while the title waits for the renderer"
+                  : "off: a wait for the renderer lasts until every queued frame has had its vblank");
+        return v;
+    }();
+    return on;
+}
+
 int VblankPeriodMs() { return std::max(1, VblankPeriodUs() / 1000); }
 // How many times the field had to be written. 1 means the title set it once at start-up
 // and never touched it again; a number that climbs means the title is actively setting
@@ -871,7 +904,9 @@ void GraphicsInterruptPump()
                 if (done != releasesSeen)
                 {
                     releasesSeen = done;
-                    releasedAt = now;
+                    // A release brought forward (the idle wait, below) counts from the time
+                    // its vblank was due, or the rule here would take back the borrowed time.
+                    releasedAt = std::max(now, nextVblankAt - std::chrono::microseconds(periodUs));
                 }
                 const uint32_t head = PPC_LOAD_U32(userData + kDeviceSwapHead);
                 if (head != PPC_LOAD_U32(userData + kDeviceSwapTail) && CapLateArm())
@@ -887,7 +922,25 @@ void GraphicsInterruptPump()
                     }
                 }
             }
-            if (now < nextVblankAt)
+            bool early = false;
+            const auto period = std::chrono::microseconds(periodUs);
+            if (IdleDrainOn())
+                g_borrowedNs.store(nextVblankAt - now > period
+                                       ? uint64_t(std::chrono::nanoseconds(
+                                                      nextVblankAt - now - period).count())
+                                       : 0,
+                                   std::memory_order_release);
+            if (now < nextVblankAt && userData && IdleDrainOn() &&
+                g_framesSpaced.load(std::memory_order_relaxed) &&
+                nextVblankAt - now < period * kMaxBorrowedVblanks &&
+                g_idleWaiters.load(std::memory_order_acquire) > 0 &&
+                PPC_LOAD_U32(userData + kDeviceSwapHead) !=
+                    PPC_LOAD_U32(userData + kDeviceSwapTail))
+            {
+                early = true;
+                g_idleTicks.fetch_add(1, std::memory_order_relaxed);
+            }
+            if (now < nextVblankAt && !early)
                 continue;
             // Advance by exactly one period so a walk that overran delivers the
             // vblanks it owes on the following ticks rather than losing them — but
@@ -1257,6 +1310,52 @@ int Vd_VblankPeriodUs()
 {
     return VblankPeriodUs();
 }
+
+void Vd_IdleWait(bool begin)
+{
+    g_idleWaiters.fetch_add(begin ? 1 : -1, std::memory_order_acq_rel);
+}
+
+void Vd_StepAfterIdle(bool inPlay)
+{
+    using Clock = std::chrono::steady_clock;
+    static Clock::time_point last{};
+    static uint64_t seen = 0;
+    static int framesLeft = 0;
+    if (!IdleDrainOn())
+        return;
+    if (const uint64_t n = g_idleTicks.load(std::memory_order_relaxed); n != seen)
+    {
+        seen = n;
+        framesLeft = 4;   // two to fill the queue again, and slack
+    }
+    if (framesLeft > 0)
+    {
+        --framesLeft;
+        const auto due = last + std::chrono::microseconds(VblankPeriodUs() * 2);
+        if (inPlay && due > Clock::now())
+        {
+            std::this_thread::sleep_until(due);
+            last = due;   // not the wake-up time, or its lateness would add up
+            return;
+        }
+    }
+    last = Clock::now();
+}
+
+void Vd_FramesSpaced(bool spaced)
+{
+    if (g_framesSpaced.exchange(spaced, std::memory_order_relaxed) == spaced)
+        return;
+    static int lines = 0;   // one caller, the presenting thread
+    if (IdleDrainOn() && lines++ < 8)
+        fprintf(stderr, "[vd] a wait for the renderer %s\n",
+                spaced ? "releases queued frames at once: each has its own time on screen"
+                       : "lets queued frames wait for their vblanks: nothing spaces them on screen");
+}
+
+uint64_t Vd_BorrowedNs() { return g_borrowedNs.load(std::memory_order_acquire); }
+uint64_t Vd_IdleTicks() { return g_idleTicks.load(std::memory_order_relaxed); }
 
 void Vd_SetFpsCapLive(int fps)
 {

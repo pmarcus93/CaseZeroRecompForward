@@ -198,8 +198,38 @@ int Audio_Out_QueuedFrames()
 #endif
 }
 
+// CZ_AUDIO_DUMP=file: every frame the title mixed, as raw 48 kHz stereo floats, whether or not
+// a device plays it. Front and centre only: enough to compare two runs. In the order and at
+// the rate the title hands them over, so a second of the file is a second of the game's sound.
+static void DumpFrame(const void* hostSamples)
+{
+    static FILE* const f = [] {
+        const char* e = getenv("CZ_AUDIO_DUMP");
+        return e ? fopen(e, "wb") : nullptr;
+    }();
+    if (!f || !hostSamples)
+        return;
+    const auto* planar = reinterpret_cast<const uint32_t*>(hostSamples);
+    constexpr int kFrame = 256;
+    float out[kFrame * 2];
+    for (int i = 0; i < kFrame; i++)
+    {
+        float v[3];
+        for (int c = 0; c < 3; c++)
+        {
+            const uint32_t raw = __builtin_bswap32(planar[c * kFrame + i]);
+            memcpy(&v[c], &raw, sizeof raw);
+        }
+        out[i * 2 + 0] = v[0] + 0.707f * v[2];
+        out[i * 2 + 1] = v[1] + 0.707f * v[2];
+    }
+    fwrite(out, sizeof out, 1, f);
+    fflush(f);
+}
+
 void Audio_Out_SubmitFrame(const void* hostSamples)
 {
+    DumpFrame(hostSamples);
 #ifdef CZ_HAVE_SDL
     if (!hostSamples)
         return;

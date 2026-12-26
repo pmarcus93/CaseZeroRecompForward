@@ -451,6 +451,8 @@ CZ_NO_XMA_DECODE=1 **the control arm for sound.** Contexts still allocate, the r
                    on the SAME binary, and it is what established that the prologue
                    cinematic's freeze was audio: 10,527 frames on one camera fingerprint
                    with it set, 159 without
+CZ_AUDIO_DUMP=file  every frame the title mixed, raw 48 kHz stereo floats (front and centre),
+                   also with CZ_NO_AUDIO_OUT=1: for comparing the sound of two runs
 CZ_NO_AUDIO_OUT=1  keep the whole pipeline — pump, decode, mix — and open no device.
                    Separates "the guest produced audio" from "we played it", and it is
                    what a headless gate run wants: a machine with no sound card must not
@@ -1247,6 +1249,39 @@ CZ_DETERMINISTIC_CLOCK=1  the guest clock advances a fixed quantum per PRESENTED
                    never be on for a gate run. PARTIAL: it halves the distinct camera
                    count and takes one pair of runs from 0.2% to 49.6% identical
                    cameras, but a third run still diverges (phase5-notes §6p)
+CZ_AWARD_PP=N            award N PP once, as soon as a player is in a level. 20000000 takes a new
+                         game to level 50 with its skills (45 level-ups seen, 5 to 50). The same
+                         award is on F4 > PLAYER PROGRESSION, and since 2026-12-26 neither needs
+                         the game to have awarded PP first. Use it with CZ_SAVE_DIR
+CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). For every game
+                         frame, the title's own timing of each of its subsystems, the main
+                         thread's CPU and wait time, and the presents and display times. A
+                         folder gets one timestamped file per run. Read it with
+                         `tools/hitch_report.py <log>`, which has a --selftest. Names that
+                         start with `cz:` are places we time and the title does not.
+                         On macOS the display times are when a present was handed over, not
+                         when it was shown: use CZ_VK_PACE_TRACE for that
+                         A renderer, audio or file wait of 3 ms or more also logs which guest
+                         functions asked for it (not on Windows: no symbol lookup there yet).
+                         Cost, one run each way at the crowd: +0.2 ms of Main Thread CPU a
+                         frame (4.2 to 4.4), frame time unchanged at the 30 fps cap.
+                         Windows: the CPU split is written but not yet built or run there
+CZ_SPAWN_SHORT_SEARCH=0  the control for (docs/zombie-fill.md): the search for a new zombie's place ends at
+                         the first good point. CZ_SPAWN_TRACE=1 prints one line per fill of the stock
+CZ_AUDIO_ASK_FAST=0      the control for (docs/audio-wait.md): a question the main thread puts to the
+                         audio thread is read at once, not at its next 10 ms tick
+CZ_IDLE_DRAIN=0          the control for (docs/idle-wait.md): while the title waits for an idle
+                         renderer, queued frames are released at once, shown in their usual
+                         places, and the title's next steps are kept a cap period apart
+CZ_LEVEL_UPDATE_ONCE=0   the control for keeping the level to one update a frame (on by default,
+                         docs/idle-wait.md, "The menu flicker")
+CZ_LAYER_TRACE=file      the number of level updates in every frame, one line each
+CZ_IDLE_INJECT=N         the test for it: ask for that wait every N game frames in play
+CZ_HITCH_INJECT=N        the control for it: a 40 ms sleep every N zombie updates. The report
+                         must show one game hitch every N frames, all `stopped`, under
+                         `Update(ms)`. 2026-12-26, N=97: 13 of 13 found, none in the run
+                         without it. At 30 fps the frame queue absorbs them, so they are game
+                         hitches and not screen hitches
 CZ_VK_FRAME_STATS=file  one line per presented frame: draws, vertices, a draw-stream
                    fingerprint, a camera fingerprint, and the output's coverage, mean
                    luminance, distinct colours and pixel hash. The input to
