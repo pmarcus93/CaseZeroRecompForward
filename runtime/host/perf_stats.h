@@ -15,6 +15,7 @@
 // it, and a GPU that lowers its clock when it has time to spare reads busier than it could be.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace PerfStats
