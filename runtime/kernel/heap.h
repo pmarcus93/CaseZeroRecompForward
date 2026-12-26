@@ -91,6 +91,8 @@ struct GuestHeap
     uint32_t ReserveVirtualAt(uint32_t base, size_t size);
     void Free(void* ptr);
     size_t Size(void* ptr);
+    // Live bytes in the three range arenas, for the `[mem]` log line. Not the o1heap.
+    size_t UsedBytes();
 
     // Which block contains `addr`? Backs NtQueryVirtualMemory, which a title's own
     // heap manager uses to discover the true base and extent of a region it was

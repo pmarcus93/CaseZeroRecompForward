@@ -37,6 +37,10 @@ XenosRecomp with `patches/` applied, XenonLive, XenonLive_Launcher) and a **fres
 2. Write `docs/release-notes-vX.Y.Z.md`. Text below the first `---` becomes the GitHub page.
    Wrap it like any other file: the publish script joins the lines, because GitHub would show
    every break. Text pasted into the page by hand needs one line per paragraph.
+   - Headings, in order: `What is new since vX.Y.Z`, `Downloads`, `Coming from an older version`,
+     `If something goes wrong`.
+   - `What is new` is one plain line per change, with no bold topic in front. The details are in
+     the changelog, which the page links to.
 3. Merge to `master`, then:
 
 ```

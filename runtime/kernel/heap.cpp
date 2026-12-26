@@ -185,6 +185,16 @@ static void ReportExhaustion(const char* what, size_t size,
                 top[i].first, top[i].second >> 10);
 }
 
+size_t GuestHeap::UsedBytes()
+{
+    std::lock_guard lock(rangeMutex);
+    size_t n = 0;
+    for (const auto* used : { &physUsed, &smallUsed, &largeUsed })
+        for (const auto& [addr, size] : *used)
+            n += size;
+    return n;
+}
+
 void* GuestHeap::AllocVirtual(size_t size, bool largePages)
 {
     size = std::max<size_t>(1, size);
