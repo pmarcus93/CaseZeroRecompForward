@@ -1247,6 +1247,20 @@ CZ_DETERMINISTIC_CLOCK=1  the guest clock advances a fixed quantum per PRESENTED
                    never be on for a gate run. PARTIAL: it halves the distinct camera
                    count and takes one pair of runs from 0.2% to 49.6% identical
                    cameras, but a third run still diverges (phase5-notes §6p)
+CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). For every game
+                         frame, the title's own timing of each of its subsystems, the main
+                         thread's CPU and wait time, and the presents and display times. A
+                         folder gets one timestamped file per run. Read it with
+                         `tools/hitch_report.py <log>`, which has a --selftest. Names that
+                         start with `cz:` are places we time and the title does not.
+                         Cost, one run each way at the crowd: +0.2 ms of Main Thread CPU a
+                         frame (4.2 to 4.4), frame time unchanged at the 30 fps cap.
+                         Windows: the CPU split is written but not yet built or run there
+CZ_HITCH_INJECT=N        the control for it: a 40 ms sleep every N zombie updates. The report
+                         must show one game hitch every N frames, all `stopped`, under
+                         `Update(ms)`. 2026-12-26, N=97: 13 of 13 found, none in the run
+                         without it. At 30 fps the frame queue absorbs them, so they are game
+                         hitches and not screen hitches
 CZ_VK_FRAME_STATS=file  one line per presented frame: draws, vertices, a draw-stream
                    fingerprint, a camera fingerprint, and the output's coverage, mean
                    luminance, distinct colours and pixel hash. The input to

@@ -42,6 +42,7 @@ static int HostTid()
 #endif
 }
 #include "thread_budget.h"
+#include "hitch_recorder.h"
 #include "thread_counters.h"
 
 constexpr size_t kPcrSize = 0xAB0;
@@ -271,6 +272,7 @@ GuestThread::WaitScope::~WaitScope()
     const uint64_t ns = MonoNs() - t0;
     t_waitStats.ns[kind].fetch_add(ns, std::memory_order_relaxed);
     t_waitStats.calls[kind].fetch_add(1, std::memory_order_relaxed);
+    HitchRecorder::Waited(kind, ns);
     if (WaitCallersOn())
         WaitCallerRecord(kind, ns);
 }

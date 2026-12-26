@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../cpu/hitch_recorder.h"
 #include "perf_stats.h"
 #include "settings.h"
 #include "window.h"   // Host_Glyph5x7, the shared 5x7 font
@@ -161,6 +162,7 @@ Log& TheLog()
 void LogPresent(uint64_t frame, uint64_t presentId, uint32_t draws, double cpuMs,
                 int refreshHz, double capFps, const char* state)
 {
+    HitchRecorder::Present(draws, cpuMs);
     Log& L = TheLog();
     if (!L.f)
         return;
@@ -175,6 +177,7 @@ void LogPresent(uint64_t frame, uint64_t presentId, uint32_t draws, double cpuMs
 
 void LogDisplay(uint64_t presentId, double ms)
 {
+    HitchRecorder::Displayed(ms);
     Log& L = TheLog();
     if (!L.f)
         return;
@@ -185,6 +188,7 @@ void LogDisplay(uint64_t presentId, double ms)
 
 void LogDisplayReset(uint64_t presentId)
 {
+    HitchRecorder::DisplayLost();
     Log& L = TheLog();
     if (!L.f)
         return;

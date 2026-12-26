@@ -127,6 +127,16 @@ item +4.
   PARAMETER of a message, not a message. It sleeps only when all 5,120 are in use.
 - *Our own file layer.* Reads hold a lock per file and no global one.
 
-**How to settle it.** Time suspects 1, 2 (by type), 4 and 6 and every renderer wait next to
-the title's own scopes, and look at the late frames. The recorder for that is being tested
-and is not in the tree yet.
+**How to settle it.** `CZ_HITCH_LOG` (`docs/instruments.md`) times suspects 1, 2 (by type), 4
+and 6 and every renderer wait next to the title's own scopes; `tools/hitch_report.py` ranks
+what the late frames spent their extra time on.
+
+**First recording (2026-12-26, M4 Pro, the crowd route, 30 fps, 720p).** It stays in one
+place, so it says little about streaming while exploring. In 1,357 settled frames the game
+itself was never late. The worst single frame of each suspect: world objects 3.8 ms (so the
+2 ms limit is overrun, as read), object textures 0.6 ms, load callbacks 0.08 ms, audio waits
+under 0.1 ms. No file wait and no renderer wait was seen in play.
+
+The one late frame on screen was not the game's: when the world first appears, one frame
+uploads about 705 textures (41 MB), with 33 to 50 ms booked to decoding them. It happened in
+three runs of three, and the frame stayed up 56 to 59 ms in the two that were recorded.

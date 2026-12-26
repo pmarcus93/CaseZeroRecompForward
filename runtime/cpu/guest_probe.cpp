@@ -60,6 +60,7 @@
 #include "caller_lr.h"
 #include "chain_stats.h"
 #include "guest_thread.h"
+#include "hitch_recorder.h"
 #include "ppc_recomp_shared.h"
 #include "../gpu/pump_split.h"
 
@@ -2655,6 +2656,7 @@ PPC_FUNC(sub_82760CF0)
 extern "C" PPC_FUNC(__imp__sub_82771D70);
 PPC_FUNC(sub_82771D70)
 {
+    const HitchRecorder::LoadCallbacksScope timed(base);
     if (!ProbeEnabled())
     {
         __imp__sub_82771D70(ctx, base);
