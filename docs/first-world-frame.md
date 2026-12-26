@@ -44,6 +44,29 @@ Synchronization validation reported no hazard with 778 textures through the new 
 pictures of the world match the control's, but for the zombies, which stand elsewhere in every run.
 Not measured on Windows or Linux: a driver that does not split its work at a barrier gains less.
 
+## What is left of the frame
+
+The world's frame is still 8 to 17 ms late: ten runs with the change gave 42 or 50 ms, never 33. The
+renderer thread spends about 5 ms finishing the textures before the submit, 2.5 to 2.8 of it in
+`vkUpdateDescriptorSets`, and the GPU takes 10 ms for the first pictures of a scene against 4 to 5
+later.
+
+**Kept, with no effect on screen:** freeing the source copies and decoded pixels took the renderer
+thread 1.7 to 2.2 ms, and a worker now does it (`CZ_VK_TEX_FREE_INLINE=1` is the control). Three
+alternated pairs: 50, 50, 42 ms without and 50, 42, 50 with, at the world.
+
+**Tried and removed:**
+- *One descriptor call for all the textures.* The driver charges about 3 us per descriptor, not per
+  call: 2.4 ms in 8 writes.
+- *Finishing and submitting in groups of 256 while the frame is recorded.* The workers catch up only
+  as the recording ends, so no group was ready at the menu and one at the world.
+
+**Not tried:** decoding during the loading screen. The title creates its streamed textures in
+`sub_827CEE78`, and when that returns 1 the texture's header and pixels are written. But the draw
+merges sampler state into the fetch constant, so the renderer's cache key is not known there, and
+the memory can be moved (`sub_827CF710`) or freed and reused before the first draw. A wrong texture
+is a worse defect than one late frame per loading screen. All of this was read in the code, not run.
+
 **What transfers:** batch the barriers as well as the submits. The upload path had been batched into
 one submit months before, and the cost had moved into the command buffer, where no CPU timer of
 ours could see it.

@@ -12778,6 +12778,8 @@ struct TexWorkTask
     TexUploadWork* w = nullptr;
     VkDeviceSize stagingAt = 0;
     bool copy = false;          // false = decode, true = staging memcpy
+    // Set: free these finished jobs, nothing else (FinalizePendingTextures).
+    std::vector<std::unique_ptr<TexDecodeJob>>* retire = nullptr;
 };
 struct TexDecodeState
 {
@@ -14252,6 +14254,11 @@ bool TexDecode_WorkerDrain(unsigned)
         task = s.queue.front();
         s.queue.pop_front();
     }
+    if (task.retire)
+    {
+        delete task.retire;
+        return true;             // not counted: nobody waits for it
+    }
     if (task.copy)
     {
         // Staging data only: src is the job's immutable decoded pixels, dst is a
@@ -14348,7 +14355,27 @@ void FinalizePendingTextures()
     // below must not submit a copy before its staging bytes exist. They overlap with the
     // finalize loop above, so this usually returns after the last job only.
     TexStage_WaitAll();
+    // A burst's source copies and decoded pixels are over 100 MB in some 2,000 blocks, and
+    // freeing them here took cz-draw 1.8 ms before the frame's submit. A worker does it.
+    // CZ_VK_TEX_FREE_INLINE=1 is the control arm (docs/first-world-frame.md).
+    static const bool freeInline = EnvOn("CZ_VK_TEX_FREE_INLINE");
+    const size_t burst = s.frameJobs.size();
+    const uint64_t freeT0 = CycNow();
+    if (!freeInline && burst >= 16)
+    {
+        TexWorkTask task;
+        task.retire = new std::vector<std::unique_ptr<TexDecodeJob>>(std::move(s.frameJobs));
+        {
+            std::lock_guard<std::mutex> lk(s.queueMx);
+            s.queue.push_back(task);
+        }
+        TexWork_WakeWorkers();
+    }
     s.frameJobs.clear();
+    if (burst >= 100)
+        fprintf(stderr, "[texasync] %zu textures in one frame, buffers freed %s: %.2f ms\n",
+                burst, freeInline ? "here (CZ_VK_TEX_FREE_INLINE)" : "by a worker",
+                double(CycNow() - freeT0) / 1e6);
     s.pendingSlots.clear();
     std::lock_guard<std::mutex> lk(s.doneMx);
     s.jobsDone.store(0);
