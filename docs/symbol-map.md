@@ -152,3 +152,11 @@ update, not yet named. So suspect 3, or its relatives, is the first one play has
 Not every one of them was seen: 5 frames stayed on screen too long, 3 of them the game's, 1
 behind the renderer and 1 after the game. A late game frame can still show as a jump in
 movement when no frame was late on screen.
+
+**A slowdown, not a hitch (2026-12-26, third session, cause unknown).** With the player standing
+still near (-289, 3, -22), 115 zombies and about 3,000 draws, the game ran at 0.15 to 0.6 s a
+frame for about 25 s, with two single frames of 3.3 and 3.6 s. All of it was computing inside
+`cLevel::Render` (`sub_824358D8`) itself: its timed children took under 1 ms and nothing was
+waiting. No debug option had been switched on. `hitch_report.py` undercounts it, because it
+compares a frame with its neighbours and those were slow too. A CPU profile taken while it
+happens is what is needed next.
