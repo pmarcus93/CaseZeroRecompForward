@@ -31,8 +31,13 @@ std::mutex g_mutex;
 std::condition_variable g_asked, g_answered;
 uint64_t g_questions = 0, g_reads = 0;   // turns of a wait; the last one the thread has read for
 
-thread_local uint32_t t_audioSystem = 0;   // set on the Audio Thread while its loop runs
-thread_local bool t_waiting = false;       // set on a thread inside a turn of the wait
+// Only two sleeps are touched: the one that ends the loop's tick and the one that ends a turn of
+// the wait. Both functions reach others through what they call (the audio update can sleep for a
+// free parameter, a turn runs load callbacks), and reading messages in the middle of an update
+// is something the title never does. The sleep's caller is known by its stack frame.
+constexpr uint32_t kLoopFrame = 160, kTurnFrame = 96;
+thread_local uint32_t t_audioSystem = 0, t_loopFrame = 0;   // on the Audio Thread, in its loop
+thread_local uint32_t t_turnFrame = 0;                      // on a thread inside a turn
 
 bool On()
 {
@@ -51,21 +56,23 @@ bool On()
 PPC_FUNC(sub_82761740)
 {
     t_audioSystem = ctx.r3.u32;
+    t_loopFrame = ctx.r1.u32 - kLoopFrame;
     __imp__sub_82761740(ctx, base);
-    t_audioSystem = 0;
+    t_loopFrame = 0;
 }
 
 // Called only by a wait whose question is already queued and not yet answered.
 PPC_FUNC(sub_82710568)
 {
-    t_waiting = On();
+    const uint32_t outer = t_turnFrame;
+    t_turnFrame = On() ? ctx.r1.u32 - kTurnFrame : 0;
     __imp__sub_82710568(ctx, base);
-    t_waiting = false;
+    t_turnFrame = outer;
 }
 
 PPC_FUNC(sub_82787908)
 {
-    if (t_waiting)
+    if (t_turnFrame && ctx.r1.u32 == t_turnFrame)
     {
         // The turn's 1 ms, cut short once the messages have been read.
         std::unique_lock lock(g_mutex);
@@ -75,7 +82,7 @@ PPC_FUNC(sub_82787908)
                             [&] { return g_reads >= mine; });
         return;
     }
-    if (!t_audioSystem || !On() || ctx.r3.s32 <= 0)
+    if (!t_loopFrame || ctx.r1.u32 != t_loopFrame || !On() || ctx.r3.s32 <= 0)
     {
         __imp__sub_82787908(ctx, base);
         return;
@@ -87,11 +94,8 @@ PPC_FUNC(sub_82787908)
         const uint64_t upTo = g_questions;
         lock.unlock();
         PPCContext call = ctx;   // never the loop's registers
-        const uint32_t system = t_audioSystem;
-        call.r3.u64 = system;
-        t_audioSystem = 0;       // a sleep inside the read is an ordinary one
+        call.r3.u64 = t_audioSystem;
         sub_82753B68(call, base);
-        t_audioSystem = system;
         lock.lock();
         g_reads = upTo;
         g_answered.notify_all();

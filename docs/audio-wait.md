@@ -18,6 +18,9 @@ that leaves a game for the main menu.
 ## What the switch does
 
 A turn of the wait calls `sub_82710568`, which has no other caller, and ends in a 1 ms sleep.
+Only that sleep and the one that ends the audio thread's tick are touched, known by their
+caller's stack frame: the audio update can also sleep, for a free parameter, and messages must not
+be read in the middle of it.
 That sleep now wakes the audio thread, which reads its messages with the call its next tick would
 have begun with (`sub_82753B68`), on its own thread and at a point where it was only sleeping. It
 then sleeps out the rest of the tick, so its updates stay 10 ms apart. The asking thread goes on
