@@ -187,7 +187,20 @@ Next, in order:
       narrower rule (only distances under 25 m, x2). Not yet shown at 1.0 on a matched walk,
       so whether 2.0 makes it more frequent is unmeasured;
     - a frame-time number at 2.0 and 4.0;
-    - a ceiling: whether a large scale overruns the zone streamer's memory.
+    - a ceiling: whether a large scale overruns the zone streamer's memory. **Partly answered
+      2026-12-26.** The SW Texture heap is what a large scale fills. Lowest free on the Case 0-2
+      load (`CZ_HEAP_WATCH=1`): 27.7 MB at 1.0; at 4.0, 4.0 MB (720p) and 0.4 MB (1440p, one run
+      each). The 16 MiB that `zombie_heap.cpp` took from it is back by default, and 4.0 then
+      leaves 18.5 MB in two runs of two. A session at 2.5 (4.0 for its first ten minutes) had
+      faulted in the allocator on the async loader thread; its heap was not named. **The
+      texture heap is probably not the cause:** made 64 MiB smaller it fell to 0.4 MB free at
+      4.0 and the title played on for the rest of an 80 s run. The likelier one is heap 65,
+      the "Streaming world heap" (27.0 MB), with 1.3 MB free on the same load at 1.0 and at
+      4.0. Made 3 MB smaller, it faulted at the same guest 0x1C, on the main thread.
+      `[gameheap]` in the log names the heap next time. Heap 65 now takes
+      8 MiB from the texture heap (`runtime/cpu/stream_heap.cpp`): 7.0 and 9.7 MB free in two
+      runs at 4.0, with 9.4 MB of the texture heap free. **Owed:** a play session of an hour
+      or more with it.
 
 0zh. **[CLOSED 2026-12-19 audit: ZOMBIE DETAIL shipped in v1.1.3 (default 2.0, 1.0 on the Deck); `lod-and-quality-options.md`]** **ZOMBIES STAY ON THE FAR MODEL UNTIL CHUCK IS NEARLY TOUCHING THEM — ZOMBIE DETAIL
     SHIPPED 2026-10-08, OPERATOR-VERIFIED BY EYE ("looks way better").** The title's own

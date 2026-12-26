@@ -29,6 +29,14 @@ game's busiest street crowd. They do not add up, and your machine will differ.
   at every start and had no limit: 1 GB of memory and disk on one PC. The old file is deleted the
   first time you start this version.
 
+### World detail
+
+- The game has 8 MB more room for loading the world around you, and 8 MB more for its textures.
+  Loading the main street left only 1.3 MB of the first free, and the game crashes when that
+  runs out.
+- Mods that add zombie types now crash the game unless you set `CZ_ZOMBIE_HEAP_GROWTH_MB=16`. The
+  16 MB above had been set aside for them, and this gives it back to them.
+
 ## [1.4.0] - 2026-12-26
 
 For Windows, macOS, Linux and the Steam Deck.

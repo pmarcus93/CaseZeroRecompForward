@@ -25,12 +25,16 @@
 // The Zombie heap grows only if the texture heap really shrank first (the block must
 // come from somewhere), and the two calls grow together or not at all.
 //
-// Default: 16 MiB. CZ_NO_ZOMBIE_HEAP_GROWTH=1 keeps the title's sizes (the control).
-// CZ_ZOMBIE_HEAP_GROWTH_MB=N picks another amount (1..64). Logs one line per change.
+// OFF BY DEFAULT SINCE 2026-12-26: the title's own sizes. CZ_ZOMBIE_HEAP_GROWTH_MB=N (1..64)
+// turns it on; the toolkit's mods were measured with 16. It cost the unmodded game: at WORLD
+// DETAIL 4.0 the streaming world loads more detailed textures, and the shrunk texture heap
+// had 4.0 MB left on a route that leaves 27.7 MB at 1.0, while the unmodded game left
+// 19.9 MB of the grown Zombie heap unused. Logs one line per change.
 #include <cstdio>
 #include <cstdlib>
 
 #include "ppc_recomp_shared.h"
+#include "stream_heap.h"
 
 extern "C" PPC_FUNC(__imp__sub_82483860);
 extern "C" PPC_FUNC(__imp__sub_8277F0B8);
@@ -46,8 +50,6 @@ constexpr uint32_t kTextureFloor = 64u << 20;       // refuse to shrink a heap s
 uint32_t Growth()
 {
     static const uint32_t g = [] {
-        if (getenv("CZ_NO_ZOMBIE_HEAP_GROWTH"))
-            return 0u;
         if (const char* e = getenv("CZ_ZOMBIE_HEAP_GROWTH_MB"))
         {
             const long v = strtol(e, nullptr, 10);
@@ -55,7 +57,7 @@ uint32_t Growth()
                 return uint32_t(v) << 20;
             fprintf(stderr, "[zombieheap] CZ_ZOMBIE_HEAP_GROWTH_MB=%s ignored (1..64)\n", e);
         }
-        return 16u << 20;
+        return 0u;
     }();
     return g;
 }
@@ -68,6 +70,7 @@ bool g_blockGrown = false;      // this level's Zombie heap block was asked bigg
 PPC_FUNC(sub_82483860)
 {
     __imp__sub_82483860(ctx, base);
+    ctx.r3.u64 = ctx.r3.u32 - StreamHeapGrowth();   // stream_heap.cpp already took these
     const uint32_t g = Growth();
     if (!g)
         return;
@@ -81,7 +84,7 @@ PPC_FUNC(sub_82483860)
     ctx.r3.u64 = was - g;
     g_textureShrunk = true;
     fprintf(stderr, "[zombieheap] SW Texture heap: %u -> %u bytes (%u MiB to the Zombie heap; "
-                    "CZ_NO_ZOMBIE_HEAP_GROWTH=1 keeps both)\n", was, ctx.r3.u32, g >> 20);
+                    "CZ_ZOMBIE_HEAP_GROWTH_MB)\n", was, ctx.r3.u32, g >> 20);
 }
 
 // The Zombie heap's block, from heap 0.
