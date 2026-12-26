@@ -25,6 +25,9 @@ game's busiest street crowd. They do not add up, and your machine will differ.
 
 - Textures from places you have left no longer pile up in graphics memory. They grew to 2 GB after
   an hour and a half of play; the game now frees the oldest ones past 512 MB.
+- The game no longer keeps a copy of every small texture it has ever shown. The copies were loaded
+  at every start and had no limit: 1 GB of memory and disk on one PC. The old file is deleted the
+  first time you start this version.
 
 ## [1.4.0] - 2026-12-26
 

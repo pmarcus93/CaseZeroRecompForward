@@ -3597,6 +3597,14 @@ CZ_VK_NO_PREWARM_CHAIN=1  the bisection arm INSIDE part 98's feature: async on-m
                   the crowd route against 224 demand-only), which is what makes UNVISITED
                   areas and session two arrive pre-built (session two: 1,083 of 1,083 at
                   boot in 101 ms, zero skips).
+CZ_VK_GOLDEN_TEX=1  **brings back the golden texture store (part 94), off since 2026-12-26.** It
+                  kept the first non-black bytes of every small texture and served them in
+                  place of a later all-black upload. The roof it was built for was fixed
+                  another way (part 96), it had no size limit (103,360 textures, 1,012 MB of
+                  memory and disk on one machine, read whole at boot), and it served one
+                  upload a session. With it off, the store an earlier version left in the
+                  default folder is deleted at boot; a `CZ_GOLDEN_DIR` folder is left alone.
+                  Replaces `CZ_VK_NO_GOLDEN_TEX`. The three entries below need it
 CZ_VK_GOLDEN_SYNC=1  **the control arm for part 102's background golden-texture writer.**
                   The golden store (part 94) persists every new small texture as a file;
                   until part 102 it wrote the file SYNCHRONOUSLY inside the texture decode
