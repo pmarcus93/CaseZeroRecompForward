@@ -8,8 +8,10 @@ any more. Everything else in `docs/` is the working record that this file points
 
 ## 0. Fork state (December 2026)
 
-This repository is now **Case Zero Recomp Forward** (`pmarcus93`), a fork of the original
-port. Its releases continue the numbering at v1.2.0: `CHANGELOG.md` is what each one brings,
+This repository is now **Case Zero Recomp Forward** (`pmarcus93/CaseZeroRecompForward`), a fork
+of the original port. Until 2026-12-26 it kept the original's repository name,
+`Dead_Rising_2_Case_Zero_Xenon_Recomp`; GitHub redirects the old links. Its
+releases continue the numbering at v1.2.0: `CHANGELOG.md` is what each one brings,
 `releasing.md` how one is made, and the `VERSION` file the current number.
 `docs/macos-build-setup.md` is the per-change record with every measurement, and
 `docs/open-items.md` opens with the audited list of what is still open.

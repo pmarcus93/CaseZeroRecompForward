@@ -34,7 +34,7 @@ pull request #39. Still owed after publishing:
 
 On a Switch Pro controller, buttons now go by position, not letter, so attack is no longer on the top button.
 
-See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.3.0/CHANGELOG.md) for the full list.
+See the [changelog](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.3.0/CHANGELOG.md) for the full list.
 
 ## Which file
 
@@ -47,7 +47,7 @@ See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_R
 
 **Linux and Steam Deck:** these builds passed automated checks but nobody has played them yet. Please report any problems. If one doesn't work for you, use the [original v1.1.3](https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp/releases).
 
-**You need your own copy of the game**, as its Xbox 360 package. Unpack the download, open it and choose **Install the Game**. Macs need one extra step first: see [how to install](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.3.0/README.md#how-to-install).
+**You need your own copy of the game**, as its Xbox 360 package. Unpack the download, open it and choose **Install the Game**. Macs need one extra step first: see [how to install](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.3.0/README.md#how-to-install).
 
 **On Steam Deck** there is no launcher: follow the README inside the download to add your game package.
 

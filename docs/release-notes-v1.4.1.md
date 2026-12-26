@@ -15,11 +15,11 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 ## What is new since v1.4.0
 
 - Shorter hitches when you open the pause menu or the map, when the main menu and the game world first appear, and when many objects with sounds are set up or removed.
-- Old textures no longer pile up in memory or on disk. This could improve the slowdown in long sessions on devices like the Steam Deck ([#54](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/issues/54)), but I haven't confirmed it on a Deck yet.
+- Old textures no longer pile up in memory or on disk. This could improve the slowdown in long sessions on devices like the Steam Deck ([#54](https://github.com/pmarcus93/CaseZeroRecompForward/issues/54)), but I haven't confirmed it on a Deck yet.
 - More memory for loading the world around you.
 - The crowbar no longer shows white, black or another object's colours after you have played for a while.
 
-See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.1/CHANGELOG.md) for the full list.
+See the [changelog](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.4.1/CHANGELOG.md) for the full list.
 
 ## Downloads
 
@@ -30,7 +30,7 @@ See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_R
 | Linux, 64-bit (Ubuntu 22.04 or newer, or equivalent) | `CaseZeroRecompForward-linux-x86_64.AppImage` or `.tar.zst` |
 | Steam Deck | `CaseZeroRecompForward-steamdeck-x86_64.tar.gz` |
 
-**You need your own copy of the game**, as its Xbox 360 package. Unpack the download, open it and choose **Install the Game**. Macs need one extra step first: see [how to install](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.1/README.md#how-to-install).
+**You need your own copy of the game**, as its Xbox 360 package. Unpack the download, open it and choose **Install the Game**. Macs need one extra step first: see [how to install](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.4.1/README.md#how-to-install).
 
 **On Steam Deck** there is no launcher: follow the README inside the download to add your game package.
 

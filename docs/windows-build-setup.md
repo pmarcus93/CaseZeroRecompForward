@@ -149,7 +149,7 @@ There are three on the box and they are not interchangeable:
 ```
 C:\cz\
   vc.bat                                   the vcvars wrapper — build only through this
-  Dead_Rising_2_Case_Zero_Xenon_Recomp\    cloned from GitHub (public); git is the ONLY
+  CaseZeroRecompForward\                   cloned from GitHub (public); git is the ONLY
                                            way source moves between the two machines
   XenonRecomp\                             copied as a tarball: our Linux checkout is a
                                            SHALLOW clone and cannot produce a usable bundle
@@ -178,7 +178,7 @@ C:\cz\vc.bat cmake -S C:\cz\XenonRecomp -B C:\cz\XenonRecomp\build -G Ninja `
 C:\cz\vc.bat cmake --build C:\cz\XenonRecomp\build
 
 # ppc/  -- the directory must EXIST first or XenonRecomp segfaults inside fwrite
-cd C:\cz\Dead_Rising_2_Case_Zero_Xenon_Recomp\config
+cd C:\cz\CaseZeroRecompForward\config
 C:\cz\vc.bat C:\cz\XenonRecomp\build\XenonRecomp\XenonRecomp.exe CaseZero.toml `
   C:\cz\XenonRecomp\XenonUtils\ppc_context.h
 #   -> 228 TUs, 152.7 MB, zero errors, 8 seconds. The recompilation is fully portable.

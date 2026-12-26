@@ -7,13 +7,15 @@ pair (the one UnleashedRecomp uses).
 **State (2026-12-22).** The original project ended at **v1.1.3** (2026-10-14); its
 maintainer's hand-off is **`docs/final-state.md`** (what shipped, how each download was
 built, what is open). This repository is now **Case Zero Recomp Forward**, a fork that
-continues the port on every platform and numbers its releases from **v1.2.0**.
+continues the port on every platform and numbers its releases from **v1.2.0**. On GitHub it is
+`pmarcus93/CaseZeroRecompForward`; `Dead_Rising_2_Case_Zero_Xenon_Recomp` is the original
+project's repository, and was this one's name too until 2026-12-26.
 `CHANGELOG.md` is what each release brings, `VERSION` the current number,
 `docs/releasing.md` how a release is made; `final-state.md` §0 lists what the fork changed
 and `docs/macos-build-setup.md` is the macOS per-change record. A change a player would
 notice gets a `CHANGELOG.md` line in the same pull request. **No online functionality is
 planned** (co-op, XenonLive): the inherited code stays, but do not advertise or extend it. `gh` picks the ORIGINAL
-repository here: always pass `-R pmarcus93/<repo>`.
+repository here: always pass `-R pmarcus93/CaseZeroRecompForward`.
 
 Machines named in the docs (`czwin`, `czmac`, `czamd`) were the original maintainer's
 hardware, and "operator" means that maintainer playing the game. The per-session journal
