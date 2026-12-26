@@ -160,8 +160,8 @@ pinned. Per-frame rates are from the title screen of the OBSERVE run
 | SetRenderTarget | `sub_8283FD28` | `stwx r5,(r4+0xC52)<<2,r3` → `dev+0x3148+index*4`; `sub_82840350` is a `b` thunk to it | ~290 |
 | SetDepthStencilSurface | `sub_82840078` | stores directly to `dev+0x3158` = slot 4 of the same array; draw internal reads it | ~70 |
 | SetViewport | `sub_8283FBF8` | converts int viewport struct (+0x10/+0x14 float minZ/maxZ) and tails into float worker `sub_8283F990` (SetViewportF) | ~215 |
-| SetTexture | `sub_82839830` | copies 16-byte fetch constants into `dev+(sampler+0x78)*16`, `dcbt`-prefetched | ~1,850 |
-| SetStreamSource | `sub_82836958` | VB pointer → `dev+0x31B0+stream*4`, builds vfetch constant in the 0x18-stride shadow | ~3,500 |
+| SetShaderConstantF worker | `sub_82839830` | copies 4-float vectors into `dev+(reg+0x78)*16`. Was listed as SetTexture until 2026-12-26: the 16-byte units are constants, a texture's fetch constant is 24 bytes | ~1,850 |
+| SetTexture | `sub_82836958` | texture pointer → `dev+0x31B0+sampler*4`, and merges the six words at texture +0x1C with the sampler state into the 24-byte slot at `dev+0x480+sampler*24`. Was listed as SetStreamSource until 2026-12-26 | ~3,500 |
 | SetVertexShader | `sub_82839D38`? | stores `dev+0x3248` — the slot the draw flush `sub_8284F300` BAILS on if null (a draw without VS is impossible); retires the old shader with the current fence first | ~330 |
 | SetPixelShader | `sub_82839B78`? | stores `dev+0x3244` — nullable at the flush (depth-only); same fence-retire head | ~550 |
 | SetVertexDeclaration | `sub_82839F08`? | 5-instr passive setter of `dev+0x2ED8`, the third slot the flush reads (decl+VS combine at draw, D3D9-style) | ~410 |
