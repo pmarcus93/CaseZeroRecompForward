@@ -7,7 +7,7 @@
     {
       "id": "game",
       "role": "game",
-      "label": "Your Dead Rising 2: Case Zero package for Xbox 360",
+      "label": "Your Dead Rising 2: Case Zero package for Xbox 360 (a file with no extension)",
       "help": "One file of about 825 MB with no extension.",
       "formats": [{"type": "file"}],
       "check": { "ids": ["58410A8D"] }
