@@ -147,6 +147,11 @@ VdGraphicsState Vd_GetState();
 struct _XVIDEO_MODE;
 void Vd_FillVideoMode(_XVIDEO_MODE* mode);
 
+// Around the title's own wait for an idle renderer (cpu/hitch_recorder.cpp hooks it): while one
+// runs, CZ_IDLE_DRAIN=1 releases queued frames without waiting for their vblanks.
+void Vd_IdleWait(bool begin);
+uint64_t Vd_IdleTicks();   // vblanks brought forward so far
+
 // The settings panel's Frame Cap row (part 60): re-cap the game live by moving the
 // vblank PERIOD (the lever — the ceiling is two vblanks whatever the period is).
 // fps=0 means OFF (the 1 ms period whose 2 ms ceiling never binds). Refused loudly

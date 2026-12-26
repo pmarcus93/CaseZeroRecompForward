@@ -1258,6 +1258,10 @@ CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). Fo
                          Cost, one run each way at the crowd: +0.2 ms of Main Thread CPU a
                          frame (4.2 to 4.4), frame time unchanged at the 30 fps cap.
                          Windows: the CPU split is written but not yet built or run there
+CZ_IDLE_DRAIN=1          EXPERIMENT, off by default (docs/idle-wait.md): while the title waits
+                         for an idle renderer, queued frames are released at once instead of
+                         one per two vblanks. The waits go from about 66 ms to about 6 at
+                         30 fps, but the released frames are not yet evenly spaced on screen
 CZ_HITCH_INJECT=N        the control for it: a 40 ms sleep every N zombie updates. The report
                          must show one game hitch every N frames, all `stopped`, under
                          `Update(ms)`. 2026-12-26, N=97: 13 of 13 found, none in the run

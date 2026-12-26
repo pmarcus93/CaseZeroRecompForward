@@ -344,6 +344,29 @@ int CapLateArm()
     return arm < 16 ? arm : (Pm4_FrameCount() / uint64_t(arm)) & 1 ? 0 : 1;
 }
 
+// THE TITLE IS STANDING STILL FOR THE RENDERER (docs/idle-wait.md). Render_WaitUntilIdle
+// (sub_827C4DF8) ends when the ring is drained, and each frame queued in it is released on a
+// vblank: two queued frames are two whole cap periods, 66 ms at 30 fps, of which the GPU
+// works a few. So while that wait runs, a queued frame has its vblank at once. The wait still
+// covers all the GPU's work; only the spacing goes, and present pacing spaces the frames.
+//
+// CZ_IDLE_DRAIN=1 turns it on; unset or 0 is the control.
+std::atomic<int> g_idleWaiters{ 0 };
+std::atomic<uint64_t> g_idleTicks{ 0 };
+
+bool IdleDrainOn()
+{
+    static const bool on = [] {
+        const char* e = getenv("CZ_IDLE_DRAIN");
+        const bool v = e && atoi(e) != 0;
+        fprintf(stderr, "[vd] CZ_IDLE_DRAIN %s\n",
+                v ? "ON: queued frames are released at once while the title waits for the renderer"
+                  : "off: a wait for the renderer lasts until every queued frame has had its vblank");
+        return v;
+    }();
+    return on;
+}
+
 int VblankPeriodMs() { return std::max(1, VblankPeriodUs() / 1000); }
 // How many times the field had to be written. 1 means the title set it once at start-up
 // and never touched it again; a number that climbs means the title is actively setting
@@ -887,6 +910,14 @@ void GraphicsInterruptPump()
                     }
                 }
             }
+            if (now < nextVblankAt && userData && IdleDrainOn() &&
+                g_idleWaiters.load(std::memory_order_acquire) > 0 &&
+                PPC_LOAD_U32(userData + kDeviceSwapHead) !=
+                    PPC_LOAD_U32(userData + kDeviceSwapTail))
+            {
+                nextVblankAt = now;
+                g_idleTicks.fetch_add(1, std::memory_order_relaxed);
+            }
             if (now < nextVblankAt)
                 continue;
             // Advance by exactly one period so a walk that overran delivers the
@@ -1257,6 +1288,13 @@ int Vd_VblankPeriodUs()
 {
     return VblankPeriodUs();
 }
+
+void Vd_IdleWait(bool begin)
+{
+    g_idleWaiters.fetch_add(begin ? 1 : -1, std::memory_order_acq_rel);
+}
+
+uint64_t Vd_IdleTicks() { return g_idleTicks.load(std::memory_order_relaxed); }
 
 void Vd_SetFpsCapLive(int fps)
 {

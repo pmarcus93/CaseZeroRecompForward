@@ -23,6 +23,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -44,6 +45,7 @@
 #include <execinfo.h>
 #endif
 
+#include "../gpu/vd.h"
 #include "guest_thread.h"
 #include "ppc_recomp_shared.h"
 #include "speedrun_block.h"
@@ -587,7 +589,6 @@ struct Timed
         __imp__sub_##addr(ctx, base);                                                \
     }
 CZ_TIMED(82778108, HitchRecorder::kLoadArchives)
-CZ_TIMED(827C4DF8, HitchRecorder::kRendererIdle)
 CZ_TIMED(8270FFD0, HitchRecorder::kAudioParameter)
 CZ_TIMED(82753D00, HitchRecorder::kAudioThread)
 CZ_TIMED(8276D588, HitchRecorder::kFile)
@@ -604,6 +605,22 @@ CZ_TIMED(8226D4C8, [&] {
     }
 }())
 #undef CZ_TIMED
+
+// Render_WaitUntilIdle. Not only timed: Vd_IdleWait is what lets it end early (gpu/vd.cpp).
+extern "C" PPC_FUNC(__imp__sub_827C4DF8);
+PPC_FUNC(sub_827C4DF8)
+{
+    struct Waiting
+    {
+        Waiting() { Vd_IdleWait(true); }
+        ~Waiting() { Vd_IdleWait(false); }
+    };
+    std::optional<Timed> timed;
+    if (HitchRecorder::On())
+        timed.emplace(base, HitchRecorder::kRendererIdle);
+    const Waiting waiting;
+    __imp__sub_827C4DF8(ctx, base);
+}
 
 // Profiler_Submit(counter, value): the end of every timed scope in the title.
 PPC_FUNC(sub_8276B5F8)
