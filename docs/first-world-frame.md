@@ -1,14 +1,18 @@
 # The frame where the world first appears
 
-The loading screen ends in one frame that draws the world for the first time, and nearly every
-texture in it is new to the renderer: about 775 of them, 55 MB. On an M4 Pro at 30 fps and 720p
-that frame stayed on screen for 67 ms, two slots of 33, in every run.
+A loading screen ends in one frame that draws the scene behind it for the first time, and nearly
+every texture in it is new to the renderer. It happens twice on the way into play: the main menu's
+scene (about 775 textures, 55 MB) and the world (about 705, 41 MB). On an M4 Pro at 30 fps and 720p
+the screen stood still for 67 ms at the menu and 58 at the world, in every run, instead of 33.
+
+`CZ_VK_FRAME_TRACE`'s `texUploads` column finds both. The largest one is the MENU, not the world;
+the first version of this page took it for the world.
 
 ## It was not the decoding
 
-The frame trace books 43 ms to decoding, and the first guess was that decoding was the cost. That
+The frame trace books 43 ms to decoding at the menu, and the first guess was that decoding was the cost. That
 column adds up the time of all the worker threads. The renderer thread itself was about 7 ms late.
-A Metal System Trace of the frame (`xctrace record --template 'Metal System Trace'`) showed the rest:
+A Metal System Trace of the world's frame (`xctrace record --template 'Metal System Trace'`) showed the rest:
 
 | from the start of the upload | a barrier pair per texture | one pair for the batch |
 |---|---|---|
@@ -29,10 +33,12 @@ copies stay in order. `CZ_VK_TEX_BARRIER_EACH=1` is the control: a pair per text
 
 Three alternated pairs, same binary (2026-12-26, M4 Pro, 30 fps, 720p):
 
-| | on screen | the title's own frame |
+| longest time on screen | the menu appears | the world appears |
 |---|---|---|
-| a pair per texture | 67, 67, 67 ms | 50, 50, 50 ms |
-| one pair for the batch | 50, 50, 50 ms | 33, 33, 33 ms |
+| a pair per texture | 67, 67, 67 ms | 58, 58, 58 ms |
+| one pair for the batch | 50, 50, 50 ms | 50, 42, 42 ms |
+
+The title's own frame at the menu went from 50 ms to 33; at the world it was 33 in both.
 
 Synchronization validation reported no hazard with 778 textures through the new path. The first
 pictures of the world match the control's, but for the zombies, which stand elsewhere in every run.
