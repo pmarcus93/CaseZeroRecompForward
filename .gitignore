@@ -9,6 +9,10 @@
 # Regeneratable recompiler output (run XenonRecomp on config/CaseZero.toml)
 /ppc/
 
+# The symbol map: a bulk extract of names out of the game's image, so it is generated from
+# your own copy and never committed (tools/symbol_map.py, docs/symbol-map.md)
+/config/symbols.tsv
+
 # Build artifacts (any build/ dir, and every runtime/build-<arm>/ — part 116 committed two
 # 150 MB static libraries with a `git add -A runtime/` before this line existed, and
 # rewrote eight commits to get them back out)

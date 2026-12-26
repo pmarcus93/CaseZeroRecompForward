@@ -190,6 +190,10 @@ sub_825D2610  game loop                                        99.8
    └─ cTransModel::Render         (sub_827C8048/sub_827C6E28)    15.1
 ```
 
+*Corrected 2026-12-26: the `cLevel::Render(ms)` label is submitted by `sub_824358D8`, not by
+its caller `sub_8248EB00`, so the tree above has that name one level too high. The shares
+are unaffected (`docs/symbol-map.md`).*
+
 So the Main Thread's frame is **half simulation (zombies + AI + Havok) and half render
 submission** (culling and building the display list the Draw Thread will play). The
 crowd-scaled part is at least 14.9 + 11.8 + 8.4 = 35% and probably the physics too.

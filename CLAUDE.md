@@ -46,6 +46,7 @@ Then, by subject (all under `docs/`):
 | drawing the predicated-tiled scene once (on by default) | `tile-once.md` |
 | present pacing (all platforms, fractional refresh ratios) | `present-pacing.md` |
 | recompiler register locals and their hazard gate | `register-locals.md` |
+| what a guest function is: the symbol map, and the engine's own profiler | `symbol-map.md` |
 | recompiler patches | `../patches/README.md`, `xenonrecomp-upstream-bugs.md` |
 | every env var and control arm | `instruments.md` |
 | how to judge a change (A/B, noise floors, picture checks, PM4 oracles) | `measurement.md` |
@@ -143,6 +144,9 @@ proved a texcoord swap mask double-compensated it (the striped materials, gotcha
   (`find_dropped_branches.py --widen`). Regenerating any from a stale `ppc/` silently
   under-reports; rebuild `ppc/` from the committed config first.
 - `config/CaseZero_switch_tables.toml` — 232 jump tables from `tools/find_jumptables.py`.
+- `config/symbols.tsv` — names and source files for the title's own functions. Gitignored,
+  because it is extracted from the game: generate it with `tools/symbol_map.py`. Our own names go in `config/symbols_manual.tsv`. Grep it
+  before asking what a `sub_` is (`docs/symbol-map.md`).
 - `config/local_sync.toml`, `config/local_register_accepted.txt` — the register-locals
   sync list (solved by the hazard tool, never hand-written) and the accepted list.
 - `assets/package/` (the XBLA package), `assets/game/` (unpacked: `default.xex` + `data/`),

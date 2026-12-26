@@ -1,0 +1,19 @@
+# Hand-checked names, read by tools/symbol_map.py, which copies them over anything it
+# worked out itself. One line: ADDRESS<tab>name<tab>evidence. Add a line only after reading
+# the function or its callers, and say which. Names we chose ourselves (the game gives
+# none) are written without a class.
+#
+# The engine's own frame profiler (docs/symbol-map.md)
+8276B5F8	Profiler_Submit	read: (counter, float ms) adds the value to the current frame; no enabled check
+8276B638	Profiler_GetCounter	read: (name, group) finds or creates an 84-byte counter; group kept at +68
+8276B880	Profiler_GetGroup	read: (name) looks a 68-byte group up by name, called before every GetCounter
+82787A78	Time_Now	read: returns the 64-bit tick its callee writes; brackets every timed scope
+82787AA0	Time_ElapsedSeconds	read: (start, end) returns (end - start) / frequency as a float
+#
+# The frame
+825D2610	GameLoop	calls Frame_Update and Frame_Render; 99.8% of the Main Thread (perf-plan-part116.md 4.1)
+824A1EC8	Frame_Update	the "Update(ms)" scope, called only by GameLoop
+8249AAA8	Frame_Render	the "Render(ms)" scope, called only by GameLoop
+824975F0	Frame_ProfilerReport	submits Frame(ms) and GPU(ms), names nearly every counter; called only by Frame_Render
+827D3898	Frame_Draw	the "Draw(ms)" scope, root of the Draw Thread tree (perf-plan-part116.md 4.1)
+827CC6A8	Frame_WaitForDraw	read: waits on the handle at +2480, submits the wait as WaitForDraw(ms)
