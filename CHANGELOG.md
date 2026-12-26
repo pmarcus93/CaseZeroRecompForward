@@ -2,6 +2,13 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
+## [Unreleased]
+
+### Picture
+
+- The crowbar no longer shows bands of white, black or another object's colours after you have
+  played for a while. Other objects could be affected in the same way.
+
 ## [1.4.1] - 2026-12-26
 
 ### Shorter hitches
@@ -18,8 +25,6 @@ Measured on a Mac with an M4 Pro at 30 fps.
 
 ### Memory
 
-- The crowbar no longer shows bands of white, black or another object's colours after you have
-  played for a while. Other objects could be affected in the same way.
 - Textures from places you have left no longer pile up in graphics memory. They grew to 2 GB after
   an hour and a half of play; the game now frees the oldest ones past 512 MB.
 - The game no longer keeps a copy of every small texture it has ever shown, which took 1 GB of

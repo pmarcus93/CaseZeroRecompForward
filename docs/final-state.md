@@ -38,8 +38,9 @@ What changed since v1.1.3:
   display; the settings panel no longer steps twice on one press; the fall guard reads
   the clock on 1 firing in 64; the mouse camera captures the right object;
   `CZ_SETTINGS_FILE` selects another settings file.
-- **Issue #21 (a held crowbar showing other objects' textures), cause found 2026-12-26, fix
-  not yet confirmed in play.** A texture that reuses a heap address with the same size and
+- **Issue #21 (a held crowbar showing other objects' textures), cause found and fixed
+  2026-12-26.** Played on Windows for about four minutes with the fix on: 35 textures met the
+  case, all were rebuilt, and no wrong crowbar was reported. A longer session is owed. A texture that reuses a heap address with the same size and
   format is refreshed into the existing image, and the refresh wrote only the levels the new
   texture decoded. The crowbar's colour map decodes one level (it is mostly black background,
   which our "mostly empty" test takes for the end of the chain), so in an eight-level image
