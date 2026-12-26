@@ -7402,3 +7402,16 @@ From phase C part 18 (the frame rate — and none of it was work):
     `while (!*p); ++p;` changes `p` and still waits on one address. Write the loops you fear
     as test cases before trusting the rule on 57,800 functions. (Case Zero, 2026-12-23,
     `tools/plain_guest_access.py --test`.)
+
+651. **A REFRESH IN PLACE MUST WRITE EVERYTHING THE IMAGE HOLDS, OR WHAT IT SKIPS BELONGS TO THE
+    LAST OWNER.** Our texture cache is keyed on the fetch constant, so two textures that use one
+    address in turn share an image. The refresh clamped its copies to the levels the image has
+    and never asked about the opposite case, a new chain SHORTER than the image: the crowbar
+    decoded one level into an eight-level image and drew seven levels of another object, from
+    any distance where level 0 is not sampled. A comment above that code named this very
+    danger and the code covered half of it. Two traps on the way. A census of "the chain
+    changed under us" read 25 textures on screen and was false: it hashed past the end of
+    non-square chains into a neighbour, and read 0 once its span was checked against the
+    shipped sizes. And a content key made of a texture's first 4 KB matched another texture,
+    because both open with a blank block. (Case Zero, 2026-12-26, issue #21,
+    `CZ_VK_TEX_FORCE_REUSE`.)

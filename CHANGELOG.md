@@ -2,6 +2,13 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
+## [Unreleased]
+
+### Picture
+
+- The crowbar no longer shows bands of white, black or another object's colours after you have
+  played for a while. Other objects could be affected in the same way.
+
 ## [1.4.1] - 2026-12-26
 
 ### Shorter hitches

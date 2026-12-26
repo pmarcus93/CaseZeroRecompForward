@@ -3719,6 +3719,24 @@ CZ_NO_OVERLAY_GEN=1  **the off switch for first-run overlay generation** (releas
                   first-run producing files it will ignore. `cz_runtime --gen-overlays`
                   runs the same generation by hand and is the identity-gate driver.
 
+CZ_VK_NO_LEVEL_REBUILD=1  **the control arm for the crowbar fix (issue #21, 2026-12-26).** By
+                  default a texture refresh whose mip chain decodes to another length than
+                  its image has builds a new image in a new slot. With this set it writes the
+                  levels it has into the old image, and the rest keep the previous
+                  texture's pixels. Counted in both arms: "texture: refreshed with FEWER
+                  levels than its image" (and MORE), and "texture: image rebuilt"
+CZ_VK_TEX_FORCE_REUSE=1  **the positive control for that fix.** The real case needs an address
+                  to be reused, which took 5 to 15 minutes of play. This gives every
+                  short-chained DXT1/DXT5 texture a first image whose missing levels are solid
+                  MAGENTA, then refreshes it. Magenta on screen is the defect. On the crowd
+                  route's walk, 422 textures each: 17,516 magenta pixels at 1920x1080 with the
+                  rebuild off, 0 with it on
+CZ_VK_TEX_WATCH=WxH:<base>:<mips>=name[,...]  follow named textures by CONTENT, since a
+                  streamed texture has no fixed address. `tools/tex_watch_key.py` prints the
+                  entries for a `.tex` from your own archives. Every upload and refresh prints
+                  `[texwatch]` with the address, the slot, the levels decoded against the
+                  levels in the image, and whether base and chain are the texture's own. Pair
+                  the slot with an F9 census (`CZ_CAPTURE_KEY`) to say what a draw sampled
 CZ_VK_NO_TEX_LRU=1  **the control arm for bindless texture-slot recycling** (imported
                   from Case West c24176f, 2026-09-05). By default a full bindless heap
                   evicts the least-recently-used texture whose slot no in-flight frame
