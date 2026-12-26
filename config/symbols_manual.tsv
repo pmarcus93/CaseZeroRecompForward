@@ -24,4 +24,10 @@
 827C4DF8	Render_WaitUntilIdle	read: waits without a timeout for the Draw Thread to finish, then resumes it; 74 call sites
 82787908	Thread_Sleep	read: (ms, alertable) forwards to the sleep import wrapper
 8276D588	File_PollUntilDone	read: calls a callback in a loop, sleeping 0 ms between tries, until it reports success
-8270FFD0	Audio_AllocMessage	read: when told to wait and the pool is empty, sleeps 1 ms and retries, up to 32 times
+8270FFD0	Audio_AllocParameter	read: takes a named parameter for an audio message; when told to wait and the pool is empty, sleeps 1 ms and retries, up to 32 times
+8248F728	Update_RunLoadCallbacks	read: early in the update, runs every finished-load callback from both loaders; no time limit
+82771D70	Load_RunFileCallbacks	caller read, and the hook in guest_probe.cpp: the dispatch loop of the part-100 freeze
+82778108	Load_RunArchiveCallbacks	read: runs every queued callback with the queue lock held; no time limit
+82269E40	Load_ZoneTexturesOrCollision	read: a load callback found only in a table; hands the item to 822696D0
+82753D00	Audio_AskAndWait	read in part: sends the audio thread a question, then pumps and sleeps 1 ms until the answer
+82596F10	Character_ReleaseSharedModel	callers only: reaches Render_WaitUntilIdle when a streamed character model is released

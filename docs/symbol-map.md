@@ -34,7 +34,7 @@ python3 tools/symbol_map.py --check    # exit 1 if your generated file is stale
 
 | level | functions | what it is worth |
 |---|---|---|
-| `manual` | 17 | read by hand, in `config/symbols_manual.tsv` |
+| `manual` | 23 | read by hand, in `config/symbols_manual.tsv` |
 | `scope` | 47 | times itself under that name; the label may belong to an inlined callee |
 | `log` | 85 | names itself in a debug string; now and then the string names an object instead (`824289F0`) |
 | `vtable` | 2,036 | the class is a fact, `vfN` is only a slot; nearly all Havok |
@@ -91,21 +91,42 @@ Three cautions for whoever builds it:
 
 ## What can hold up the Main Thread (read 2026-12-26, none of it measured)
 
-Found by following direct calls down from the update and the render to every wait, sleep and
-allocation, then reading what was there. These are candidates for a hitch, not causes: no
-gameplay recording has blamed any of them yet. Calls through a pointer (virtual functions,
-callbacks) were not followed, so the list is not complete.
+Found by following calls down from the update and the render, then reading what was there.
+These are candidates for a hitch, not causes: no gameplay recording has blamed any of them
+yet. Calls through a pointer were followed only in places, so the list is not complete.
+"Checked" means the calls were confirmed in the image; the rest is one reading.
 
-| suspect | what it does | why it could hitch |
+| # | suspect | what it does | why it could hitch |
+|---|---|---|---|
+| 1 | load callbacks, `sub_8248F728` (checked) | early in each update, runs EVERY finished-load callback from two queues | no time limit, and the second queue's lock is held throughout. A zone's collision data (up to 1.9 MB) is set up here. The title does not time it by itself, so it shows only as `Update(ms)` |
+| 2 | finishing streamed assets, `sub_8226FF00` (checked) | up to 2 ms a frame (the float at `0x829DD3B4`) | the clock is checked only after each asset, so one asset overruns by all of its own cost. See the table below |
+| 3 | releasing a streamed character model, `sub_825A9628` (checked) | destroys the model's copies, and `Render_WaitUntilIdle` runs for them | the main thread stands still until the Draw Thread has finished, possibly several times in a row. Can also happen inside 2 |
+| 4 | asking the audio thread, `sub_82753D00` | sends a question and sleeps in 1 ms steps until the answer comes | most callers set no time limit. Used around cinematics |
+| 5 | clothing change, `sub_82226920` (checked) | one `Render_WaitUntilIdle` for each part replaced | appears to be the players' own outfits only |
+| 6 | waiting for a file, `sub_8276D588` | polls until a read is done, yielding between tries | no ordinary gameplay path to it was proven; first use of a prop and the end of a cutscene are possible ones |
+
+`Render_WaitUntilIdle` (`sub_827C4DF8`) has 74 call sites, and most belong to loading, menus,
+movies and cinematics. The two in the per-frame render sit behind settings that seem never
+to change in play.
+
+**What one streamed asset costs (suspect 2).** The type is the top four bits of the word at
+item +4.
+
+| type | work on the Main Thread | could it be spread over frames? |
 |---|---|---|
-| `Streaming_FinishLoadedAssets` (`sub_8226FF00`) | each frame, finishes assets that streamed in, for up to 2 ms (the float at `0x829DD3B4`, read nowhere else by a direct access) | the clock is checked only AFTER each asset, so one expensive asset overruns the budget by all of its own cost |
-| `Render_WaitUntilIdle` (`sub_827C4DF8`) | stops until the Draw Thread has finished everything | costs up to a frame or more each time. 74 call sites; clothing, cinematics and screen changes are among them, and so is the per-frame render when either of two settings has changed |
-| `Audio_AllocMessage` (`sub_8270FFD0`) | sleeps 1 ms and retries, up to 32 times, when the audio message pool is empty | up to 32 ms at best, longer where the system rounds a 1 ms sleep up |
-| `File_PollUntilDone` (`sub_8276D588`) | polls a file operation until it is done | the caller waits as long as the disk takes |
+| 3, world object | creates models and textures, then builds the object; up to 17 additional files in one item | between files, the best candidate. The item's shared buffer and its queue entry must be kept alive, and a zone unload must be able to cancel it |
+| 8, object textures | creates and copies each texture; the largest set is 61 textures, 3.4 MB | per texture looks possible. An entry must never be done twice, because creating a texture edits its header in place |
+| 9, common textures | up to 17 textures, 2.2 MB | harder: the set can be found by name before it is full |
+| 10, colour texture | one texture | nothing to split |
+| 6, clothing | see suspect 5 | the wait protects memory the Draw Thread may be using, so it cannot simply be removed |
 
-Checked and set aside: the two 3 ms sleeps in the zone loader (`sub_8226DB60`). The one at
-`0x8226E668` is on the path taken when a file fails to open; the other was not read closely.
+**Checked and set aside.**
+- *Unpacking.* The asset path contains the decompressor, but a background thread unpacks
+  first and the main thread is handed the result.
+- *`Audio_AllocMessage`* (named so here for a few hours): `sub_8270FFD0` allocates a named
+  PARAMETER of a message, not a message. It sleeps only when all 5,120 are in use.
+- *Our own file layer.* Reads hold a lock per file and no global one.
 
-What a recording should show if one of these is guilty: `Create Streamed Asset(ms)` well
-over 2 ms for the first, and for the others a long wait on the Main Thread, inside whichever
-scope made the call.
+**How to settle it.** Time suspects 1, 2 (by type), 4 and 6 and every renderer wait next to
+the title's own scopes, and look at the late frames. The recorder for that is being tested
+and is not in the tree yet.
