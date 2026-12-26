@@ -41,7 +41,9 @@ XenosRecomp with `patches/` applied, XenonLive, XenonLive_Launcher) and a **fres
      `If something goes wrong`.
    - `What is new` is one plain line per change, with no bold topic in front. The details are in
      the changelog, which the page links to.
-3. Merge to `master`, then:
+3. Check `recomplauncher.json` against RecompLauncher's current schema (`recomplauncher.md`,
+   Checking). `release_check.sh` checks it only against our own code.
+4. Merge to `master`, then:
 
 ```
 tools/release_check.sh --untagged

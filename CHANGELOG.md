@@ -7,6 +7,10 @@ Releases of **Case Zero Recomp Forward**, newest first.
 - The project's page is now
   [pmarcus93/CaseZeroRecompForward](https://github.com/pmarcus93/CaseZeroRecompForward), so it is
   not mistaken for the original project's. Old links still work.
+- The downloads now work with [RecompLauncher](https://recomplauncher.com): it can check your game
+  package, set the game up, change its settings and start it. Started from there, the game keeps
+  its saves and settings in that launcher's folder, so saves you already have must be
+  [copied by hand](https://github.com/pmarcus93/CaseZeroRecompForward#saves-and-settings).
 
 ## [1.4.1] - 2026-12-26
 

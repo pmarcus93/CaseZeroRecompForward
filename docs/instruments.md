@@ -3553,6 +3553,12 @@ CZ_WIN_FIRSTCHANCE=1  (Windows) log every FIRST-CHANCE SEH exception with module
                    completes
 CZ_NO_FIRST_RUN_CHECK=1  skip the package/game/shader-cache checks (release A.2). A check
                    that cannot be turned off gets deleted rather than fixed
+--play             (argument) start the game without the launcher; CZ_LAUNCHER=0 as a flag, and
+                   a failed start still shows its window
+--prepare [--game=<package or folder>]  (argument) the first-run setup with no window:
+                   progress on stdout, exit 0 when the game is ready (docs/recomplauncher.md)
+RECOMPLAUNCHER_DATA=<dir>  set by RecompLauncher: the game, saves, settings, logs, caches and
+                   captures all go in this folder. CZ_ROOT and CZ_SAVE_DIR still win
 CZ_ROOT=<dir>      override the installation root that every asset path derives from.
                    Used verbatim; if it is not a directory the runtime SAYS SO and falls
                    back, because an override silently ignored is worse than one that fails
