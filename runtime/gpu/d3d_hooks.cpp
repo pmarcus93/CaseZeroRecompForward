@@ -96,8 +96,8 @@
     X(8283F990, SetViewportF)               /* the worker */                         \
     X(8283E950, SetShaderConstantF_A_q)     /* (reg+0x30)*0x18 shadow; VS or PS */   \
     X(8283EAF8, SetShaderConstantF_B_q)     /* the twin */                           \
-    X(82839830, SetTexture)                 /* fetch consts, dev+(smp+0x78)*16 */    \
-    X(82836958, SetStreamSource)            /* vb ptr at dev+0x31B0+stream*4 */      \
+    X(82839830, SetShaderConstantF_q)       /* float4s to dev+(reg+0x78)*16 */       \
+    X(82836958, SetTexture)                 /* dev+0x31B0+smp*4, slot dev+0x480 */   \
     X(82839D38, SetVertexShader_q)          /* dev+0x3248 — the flush bails if 0 */  \
     X(82839B78, SetPixelShader_q)           /* dev+0x3244 — nullable at the flush */ \
     X(82839F08, SetVertexDeclaration_q)     /* dev+0x2ED8, 5-instr passive setter */ \
@@ -353,7 +353,7 @@ constexpr CostKind CostKindOf(HookId id)
         return CostKind::Content;
     case kH_SetRenderTarget: case kH_SetDepthStencilSurface: case kH_SetViewport:
     case kH_SetViewportF: case kH_SetShaderConstantF_A_q: case kH_SetShaderConstantF_B_q:
-    case kH_SetTexture: case kH_SetStreamSource: case kH_SetVertexShader_q:
+    case kH_SetTexture: case kH_SetShaderConstantF_q: case kH_SetVertexShader_q:
     case kH_SetPixelShader_q: case kH_SetVertexDeclaration_q: case kH_SetClipPlane_q:
         return CostKind::Setter;
     default:
