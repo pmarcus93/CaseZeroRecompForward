@@ -1266,6 +1266,8 @@ CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). Fo
                          Cost, one run each way at the crowd: +0.2 ms of Main Thread CPU a
                          frame (4.2 to 4.4), frame time unchanged at the 30 fps cap.
                          Windows: the CPU split is written but not yet built or run there
+CZ_SPAWN_SHORT_SEARCH=1  off by default (docs/zombie-fill.md): the search for a new zombie's place ends at
+                         the first good point. CZ_SPAWN_TRACE=1 prints one line per fill of the stock
 CZ_AUDIO_ASK_FAST=1      off by default (docs/audio-wait.md): a question the main thread puts to the
                          audio thread is read at once, not at its next 10 ms tick
 CZ_IDLE_DRAIN=1          off by default (docs/idle-wait.md): while the title waits for an idle

@@ -72,4 +72,4 @@ Every session also has frames with 80 to 130 ms of computing in the update, just
 starts and again some seconds later. A profile of the first one puts about nine tenths of the
 main thread's time there under one call: a broadcast event (`sub_8247ECB0`) that reaches code in
 `missionspawnzombie.cpp` and `zombiewarehouse.cpp` and builds zombies one after another. The later
-one was not profiled; it has the same 229 or so audio questions in it. Nothing was changed.
+one was not profiled; it has the same 229 or so audio questions in it. See `zombie-fill.md`.

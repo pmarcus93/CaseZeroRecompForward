@@ -406,6 +406,7 @@ add_executable(cz_runtime
     cpu/hitch_recorder.cpp           # CZ_HITCH_LOG: the title's own timings for every frame
     cpu/update_once.cpp              # the level is updated once a frame, not twice
     cpu/audio_ask.cpp                # a question to the audio thread is read at once
+    cpu/zombie_fill.cpp              # the zombie stock is filled without unused picks
     cpu/fence_wait.cpp               # part 107: the Draw Thread fence wait, parked on a futex
     cpu/trial_flag.cpp               # co-op part 6: enable_trial_experience follows the licence
     cpu/storage_device_button.cpp    # the console's storage device prompts stay hidden
