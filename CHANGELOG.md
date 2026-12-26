@@ -1,18 +1,12 @@
 # Changelog
 
-Releases of **Case Zero Recomp Forward**, newest first. The numbering continues from the
-[original project](https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp) by
-**wivi514**, which made the port and released v1.0.0 to v1.1.3.
-
-Frame times were measured on two machines: a Mac with an M4 Pro, and a Windows
-laptop (i5-13420H, RTX 4050). Each figure comes from the test of that one change, at the
-game's busiest street crowd. They do not add up, and your machine will differ.
+Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [1.4.1] - 2026-12-26
 
 ### Shorter hitches
 
-Measured on the Mac at 30 fps.
+Measured on a Mac with an M4 Pro at 30 fps.
 
 - When the game waits for the renderer, for example as the pause menu or the map opens: from about
   65 ms to between 5 and 14 ms. It needs VSync, a frame cap and a display driver that accepts exact
