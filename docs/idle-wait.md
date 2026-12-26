@@ -1,7 +1,8 @@
 # The title's wait for an idle renderer
 
-Status (2026-12-26): works in automated runs on macOS at 30 fps; `CZ_IDLE_DRAIN=1` turns it on,
-OFF by default until it has been played. Owed: a play session, 60 fps, the frame cap off, Windows.
+Status (2026-12-26): works in automated runs on macOS at 30 fps and in one play session (30, then
+60 fps); `CZ_IDLE_DRAIN=1` turns it on, OFF by default. Owed: the delay that moves to the next
+frame (see "Played"), the frame cap off, Windows.
 
 ## The problem
 
@@ -78,3 +79,14 @@ update is left, with the whole step. It is on whether or not `CZ_IDLE_DRAIN` is;
 | control | 2 in 218 of 220 | zombies missing or in pieces in several |
 
 Why two updates break the picture was not traced.
+
+## Played (2026-12-26, M4 Pro)
+
+About 2.5 minutes of play, the last 50 s at 60 fps. The player saw nothing wrong. 49 renderer
+waits of 3 ms or more in the whole session, median 8.1 ms, longest 27.9 (66 ms each before). The
+level was updated once in every frame.
+
+**Not finished: part of the delay moves to the next frame.** In play, 5 frames that came right
+after such a wait took 65 to 96 ms, in `WaitForDraw` (steps 33 33 35 65 34). All were at 30 fps.
+Three more frames over 45 ms had other causes: the audio thread (147 ms), the update itself (146 ms),
+and the frame after the first of those (51 ms).
