@@ -63,6 +63,13 @@ What changed since v1.1.3:
   with CPU, GPU, memory and heat readings, a settings row and F6 (`instruments.md`).
 - **Controller layouts** (v1.3.0): buttons are read by position, and the prompts match an Xbox,
   PlayStation or Nintendo pad (`settings-menu.md`).
+- **Shorter hitches** (v1.4.1): the game's waits for the renderer (`idle-wait.md`) and the audio
+  thread (`audio-wait.md`), and the first frames of the menu and the world
+  (`first-world-frame.md`). Measured on macOS.
+- **Memory in long sessions** (v1.4.1, issue #54): textures are limited to 512 MB
+  (`CZ_VK_TEX_LIMIT_MB`), the golden texture store is off, and the streaming world heap has
+  8 MB more. Checked on Windows, in sessions of up to 24 minutes. Owed: an hour or more, macOS,
+  Linux and the Deck.
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).
