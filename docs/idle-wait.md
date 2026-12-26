@@ -50,3 +50,31 @@ frames were shown for 33 ms on both sides.
 recorder's `D` lines come from `vkWaitForPresentKHR`, which on MoltenVK returns up to about 80 ms
 before the frame is shown when it was presented early. An earlier version of this page read them
 and said the released frames passed too fast. They did not in the runs traced since.
+
+## The menu flicker (2026-12-26, fixed)
+
+The first person to try the switch saw the zombies behind the main menu flicker: whole, missing,
+or only heads, arms and feet. Every recording with the switch on updated the menu's level twice
+a frame (7 of 7), and none with it off did (0 of 13).
+
+The title keeps 18 update lists, each with its own clock (`sub_82497280`), and the menu's level is
+in 17 of them. A member is updated whenever a list's clock is past the one it was last updated to.
+Five of the lists are held for a moment while the menu opens and stay behind by that much. Held
+for more than a frame (50 ms with the switch off) they never catch the level and do nothing. Held
+for less (16.5 ms with it on) they do: the level is updated for them, then again for the rest,
+every frame from then on. The steps add up to the right time, but the picture breaks.
+
+So this is the title's own fault, waiting for a short enough hold. The original project recorded
+the same symptom, "zombie flicker from showing to not showing but only in main menu"
+(phase5-notes.md), and never explained it. This may be the cause; it was not tested there.
+
+`cpu/update_once.cpp` hides a list that is behind another one holding the same level, so one
+update is left, with the whole step. It is on whether or not `CZ_IDLE_DRAIN` is;
+`CZ_LEVEL_UPDATE_ONCE=0` is the control. Same build, switch on, at the menu:
+
+| | updates a frame | pictures (12 a side) |
+|---|---|---|
+| kept to one | 1 in all 238 | every zombie whole |
+| control | 2 in 218 of 220 | zombies missing or in pieces in several |
+
+Why two updates break the picture was not traced.

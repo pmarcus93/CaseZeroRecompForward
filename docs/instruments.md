@@ -1267,6 +1267,9 @@ CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). Fo
 CZ_IDLE_DRAIN=1          off by default (docs/idle-wait.md): while the title waits for an idle
                          renderer, queued frames are released at once, shown in their usual
                          places, and the title's next steps are kept a cap period apart
+CZ_LEVEL_UPDATE_ONCE=0   the control for keeping the level to one update a frame (on by default,
+                         docs/idle-wait.md, "The menu flicker")
+CZ_LAYER_TRACE=file      the number of level updates in every frame, one line each
 CZ_IDLE_INJECT=N         the test for it: ask for that wait every N game frames in play
 CZ_HITCH_INJECT=N        the control for it: a 40 ms sleep every N zombie updates. The report
                          must show one game hitch every N frames, all `stopped`, under

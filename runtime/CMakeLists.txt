@@ -404,6 +404,7 @@ add_executable(cz_runtime
     cpu/thread_budget.cpp
     cpu/thread_counters.cpp          # CZ_THREAD_COUNTERS: instructions, clock and core type per thread
     cpu/hitch_recorder.cpp           # CZ_HITCH_LOG: the title's own timings for every frame
+    cpu/update_once.cpp              # the level is updated once a frame, not twice
     cpu/fence_wait.cpp               # part 107: the Draw Thread fence wait, parked on a futex
     cpu/trial_flag.cpp               # co-op part 6: enable_trial_experience follows the licence
     cpu/storage_device_button.cpp    # the console's storage device prompts stay hidden
