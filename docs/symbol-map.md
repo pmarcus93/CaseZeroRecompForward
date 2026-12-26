@@ -152,3 +152,12 @@ update, not yet named. So suspect 3, or its relatives, is the first one play has
 Not every one of them was seen: 5 frames stayed on screen too long, 3 of them the game's, 1
 behind the renderer and 1 after the game. A late game frame can still show as a jump in
 movement when no frame was late on screen.
+
+**RETRACTED the same day: "a slowdown, cause unknown".** In the third session the game ran at 0.15
+to 0.6 s a frame for about 27 s, all of it inside `cLevel::Render`, and this section said no debug
+option had been switched on. One had: the log shows F4's `ENABLE COLLISION VIEWER` going ON and
+OFF around that stretch, and the cost starts and stops between one frame and the next with the
+same scene on screen (33 ms, then 624; 474, then 33). It was missed because the search for
+`[debug]` lines dropped every line holding a `0x82A5....` address, to hide the start-up list. The
+viewer is a debug drawing aid, so this says nothing about the game in play. Not reproduced on
+purpose.
