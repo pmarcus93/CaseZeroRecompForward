@@ -15,6 +15,8 @@
 //
 // CZ_HITCH_INJECT=<n> is the control: every n game frames the main thread sleeps 40 ms just
 // before the zombie update. The report must find those, or its silence means nothing.
+struct PPCContext;
+
 namespace HitchRecorder
 {
 bool On();
@@ -27,6 +29,10 @@ void Waited(int kind, uint64_t ns);            // a guest wait on the calling th
 void Present(uint32_t draws, double ms);       // a present call; ms since the last, -1 first
 void Displayed(double ms);                     // a frame reached the screen; ms since the last
 void DisplayLost();                            // the wait for a frame gave up (100 ms)
+
+// CZ_IDLE_INJECT=N, a test arm: the title's own wait for an idle renderer, asked for by us
+// every N game frames in play. The real ones there need a player to cause them.
+void InjectIdleWait(const PPCContext& ctx, uint8_t* base);
 
 // Times the enclosing block as "cz:load callbacks (files)". For sub_82771D70, whose hook
 // lives in guest_probe.cpp; the other places we time are hooked in hitch_recorder.cpp.

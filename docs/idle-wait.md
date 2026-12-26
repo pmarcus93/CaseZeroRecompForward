@@ -1,7 +1,7 @@
 # The title's wait for an idle renderer
 
-Status (2026-12-26): in progress on macOS, `CZ_IDLE_DRAIN=1` turns it on, OFF by default. It
-removes the wait and does not yet keep the screen even, so it is not a fix.
+Status (2026-12-26): works in automated runs on macOS at 30 fps; `CZ_IDLE_DRAIN=1` turns it on,
+OFF by default until it has been played. Owed: a play session, 60 fps, the frame cap off, Windows.
 
 ## The problem
 
@@ -18,25 +18,35 @@ measured in 19 of 21 late game frames of one play session and 12 of 13 of the ne
 
 ## What the switch does
 
-While that call runs, a queued frame gets its vblank at once (`gpu/vd.cpp`). The fence is still
-reached only after all the drawing before it, so what the title is protected from is unchanged.
+1. **Release.** While that call runs, a queued frame gets its vblank at once (`gpu/vd.cpp`). The
+   fence is still reached only after all the drawing before it, so what the title is protected
+   from is unchanged.
+2. **Pay back.** A vblank brought forward does not move the later ones, so the next frame is
+   released when it would have been. The display pacer is told how far ahead the released frames
+   are (`Vd_BorrowedNs`) and keeps their places; without that it took them for a schedule that had
+   drifted and showed them at once.
+3. **Step.** With its queue empty the title would run its next frames in a burst and then stand
+   still, which only moves the jump to a later frame (17, 1, then 82 ms). In play, the next frames
+   are held a cap period apart (`Vd_StepAfterIdle`).
 
-## Measured (M4 Pro, crowd route, 30 fps, 720p, one run a side, the machine not quite idle)
+## Measured (M4 Pro, crowd route, 30 fps, 720p)
 
-| | off | on |
+The route has no such wait in play, so `CZ_IDLE_INJECT=61` asks for the title's own wait every 61
+game frames. One run a side, 22 waits in each:
+
+| in play | off | on |
 |---|---|---|
-| waits of 3 ms or more | 20 | 10 |
-| their total | 1,131 ms | 63 ms |
-| the median | 66.0 ms | 5.6 ms |
-| frames near a wait that left the screen after under 25 ms | 2 of 111 | 41 of 69 |
+| the wait, median / longest | 66.5 / 66.8 ms | 10.7 / 22.6 ms |
+| the title's steps around one | 33 72 4 25 33 | 33 36 41 24 33 |
+| longest step | 72 ms | 43 ms |
+| steps under 25 ms | 46 | 16 |
+| frames shown for over 45 ms | 1 | 1 |
 
-The waits on this route are all in loading and menus, none in play.
+Without the injected waits, before step 3 was added (two runs a side): waits of 3 ms or more went
+from 20 and 20 to 12 and 9, their total from 1,172 and 1,204 ms to 113 and 92, and 95 to 97% of
+frames were shown for 33 ms on both sides.
 
-**The last row is the open problem.** The prediction was that present pacing would hold the
-frames released early for their full time. It does not: they pass within a few milliseconds,
-so two frames of movement are skipped instead of the title standing still for two. Some of the
-times read are below one refresh of the 120 Hz screen (8.3 ms), so they cannot all be real
-flips, and the display times need a second source before the next conclusion.
-
-Next: make the pacer keep a released frame's place in the cadence, then repeat with several
-runs a side, then a picture check, then play.
+**The display times come from `CZ_VK_PACE_TRACE`** (`VK_GOOGLE_display_timing`). The hitch
+recorder's `D` lines come from `vkWaitForPresentKHR`, which on MoltenVK returns up to about 80 ms
+before the frame is shown when it was presented early. An earlier version of this page read them
+and said the released frames passed too fast. They did not in the runs traced since.

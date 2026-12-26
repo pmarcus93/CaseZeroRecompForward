@@ -9306,6 +9306,9 @@ PaceRequest Pace_Target()
         P.lead.NoteGpu(g_gpuNsOfFrame);
     if (!P.relative)
     {
+        // Two vblanks of slack: the present comes a little after the release it is for.
+        const uint64_t borrowed = Vd_BorrowedNs();
+        P.sched.borrowedNs = borrowed ? borrowed + frameNs : 0;
         req.absNs = P.sched.Next(pol, P.lastActualNs, PresentPacing::ClockNowNs(P.clock),
                                  P.lowLatency ? &P.lead : nullptr);
         return req;

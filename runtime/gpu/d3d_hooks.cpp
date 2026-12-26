@@ -53,6 +53,8 @@
 #include "../cpu/fence_probe.h"
 #include "../cpu/guest_thread.h"
 #include "../cpu/hitch_recorder.h"
+#include "../cpu/speedrun_block.h"
+#include "vd.h"
 #include "../cpu/thread_budget.h"
 #include "../host/window.h"
 
@@ -825,7 +827,11 @@ CZ_D3D_HOOKS(X)
     PPC_FUNC(sub_##addr)                                                             \
     {                                                                                \
         if (phase == kPhUpdate)                                                      \
+        {                                                                            \
+            Vd_StepAfterIdle(!strcmp(SpeedrunBlock_StateName(), "InGame"));          \
             HitchRecorder::GameFrame();                                              \
+            HitchRecorder::InjectIdleWait(ctx, base);                                \
+        }                                                                            \
         if (phase == kPhZombies)                                                     \
             HitchRecorder::BeforeZombies();                                          \
         if (!Observe()) {                                                            \

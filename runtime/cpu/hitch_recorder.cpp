@@ -608,6 +608,7 @@ CZ_TIMED(8226D4C8, [&] {
 
 // Render_WaitUntilIdle. Not only timed: Vd_IdleWait is what lets it end early (gpu/vd.cpp).
 extern "C" PPC_FUNC(__imp__sub_827C4DF8);
+static std::atomic<uint32_t> g_renderer{ 0 };   // the object the title last waited with
 PPC_FUNC(sub_827C4DF8)
 {
     struct Waiting
@@ -619,7 +620,23 @@ PPC_FUNC(sub_827C4DF8)
     if (HitchRecorder::On())
         timed.emplace(base, HitchRecorder::kRendererIdle);
     const Waiting waiting;
+    g_renderer.store(ctx.r3.u32, std::memory_order_relaxed);
     __imp__sub_827C4DF8(ctx, base);
+}
+
+void HitchRecorder::InjectIdleWait(const PPCContext& ctx, uint8_t* base)
+{
+    static const long every = [] {
+        const char* e = getenv("CZ_IDLE_INJECT");
+        return e ? atol(e) : 0L;
+    }();
+    static long n = 0;
+    if (every <= 0 || strcmp(SpeedrunBlock_StateName(), "InGame") || ++n % every)
+        return;
+    PPCContext call = ctx;   // never the caller's registers
+    call.r3.u64 = g_renderer.load(std::memory_order_relaxed);
+    if (call.r3.u32)
+        sub_827C4DF8(call, base);
 }
 
 // Profiler_Submit(counter, value): the end of every timed scope in the title.

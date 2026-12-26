@@ -150,6 +150,11 @@ void Vd_FillVideoMode(_XVIDEO_MODE* mode);
 // Around the title's own wait for an idle renderer (cpu/hitch_recorder.cpp hooks it): while one
 // runs, CZ_IDLE_DRAIN=1 releases queued frames without waiting for their vblanks.
 void Vd_IdleWait(bool begin);
+uint64_t Vd_BorrowedNs();   // how far ahead of the cap's schedule frames are being released
+// At the start of a game frame, on the Main Thread. After frames were released early the title
+// has nothing to hold it back and would run the next ones in a burst; this keeps its steps a
+// cap period apart until it is held back as usual. In play only: a load should run ahead.
+void Vd_StepAfterIdle(bool inPlay);
 uint64_t Vd_IdleTicks();   // vblanks brought forward so far
 
 // The settings panel's Frame Cap row (part 60): re-cap the game live by moving the

@@ -108,6 +108,9 @@ struct Scheduler
     uint64_t lastTargetNs = 0;  // the last target handed out (0: none yet / rebuilt)
     uint64_t idealNs = 0;       // the exact ideal time of that frame
     uint64_t rebases = 0, scheduled = 0;
+    // Frames were released ahead of the cap on purpose, by this much (Vd_BorrowedNs): that
+    // much more distance is their place in the cadence, not a reason to rebase.
+    uint64_t borrowedNs = 0;
 
     void Reset()
     {

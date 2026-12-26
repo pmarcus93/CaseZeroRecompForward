@@ -353,6 +353,12 @@ int CapLateArm()
 // CZ_IDLE_DRAIN=1 turns it on; unset or 0 is the control.
 std::atomic<int> g_idleWaiters{ 0 };
 std::atomic<uint64_t> g_idleTicks{ 0 };
+// THE TIME IS BORROWED, NOT GIVEN. A vblank brought forward leaves the schedule of the later
+// ones alone, so once the wait is over the next one comes when it would have. The title gets
+// the time of its wait back to make the next frame in, and the frames released early keep
+// their places on screen (Vd_BorrowedNs tells the pacer how far ahead they are).
+std::atomic<uint64_t> g_borrowedNs{ 0 };
+constexpr int kMaxBorrowedVblanks = 6;   // two queued frames are four; the rest is slack
 
 bool IdleDrainOn()
 {
@@ -910,15 +916,24 @@ void GraphicsInterruptPump()
                     }
                 }
             }
+            bool early = false;
+            const auto period = std::chrono::microseconds(periodUs);
+            if (IdleDrainOn())
+                g_borrowedNs.store(nextVblankAt - now > period
+                                       ? uint64_t(std::chrono::nanoseconds(
+                                                      nextVblankAt - now - period).count())
+                                       : 0,
+                                   std::memory_order_release);
             if (now < nextVblankAt && userData && IdleDrainOn() &&
+                nextVblankAt - now < period * kMaxBorrowedVblanks &&
                 g_idleWaiters.load(std::memory_order_acquire) > 0 &&
                 PPC_LOAD_U32(userData + kDeviceSwapHead) !=
                     PPC_LOAD_U32(userData + kDeviceSwapTail))
             {
-                nextVblankAt = now;
+                early = true;
                 g_idleTicks.fetch_add(1, std::memory_order_relaxed);
             }
-            if (now < nextVblankAt)
+            if (now < nextVblankAt && !early)
                 continue;
             // Advance by exactly one period so a walk that overran delivers the
             // vblanks it owes on the following ticks rather than losing them — but
@@ -1294,6 +1309,34 @@ void Vd_IdleWait(bool begin)
     g_idleWaiters.fetch_add(begin ? 1 : -1, std::memory_order_acq_rel);
 }
 
+void Vd_StepAfterIdle(bool inPlay)
+{
+    using Clock = std::chrono::steady_clock;
+    static Clock::time_point last{};
+    static uint64_t seen = 0;
+    static int framesLeft = 0;
+    if (!IdleDrainOn())
+        return;
+    if (const uint64_t n = g_idleTicks.load(std::memory_order_relaxed); n != seen)
+    {
+        seen = n;
+        framesLeft = 4;   // two to fill the queue again, and slack
+    }
+    if (framesLeft > 0)
+    {
+        --framesLeft;
+        const auto due = last + std::chrono::microseconds(VblankPeriodUs() * 2);
+        if (inPlay && due > Clock::now())
+        {
+            std::this_thread::sleep_until(due);
+            last = due;   // not the wake-up time, or its lateness would add up
+            return;
+        }
+    }
+    last = Clock::now();
+}
+
+uint64_t Vd_BorrowedNs() { return g_borrowedNs.load(std::memory_order_acquire); }
 uint64_t Vd_IdleTicks() { return g_idleTicks.load(std::memory_order_relaxed); }
 
 void Vd_SetFpsCapLive(int fps)

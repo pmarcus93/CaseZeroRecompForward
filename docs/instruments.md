@@ -1257,15 +1257,17 @@ CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). Fo
                          folder gets one timestamped file per run. Read it with
                          `tools/hitch_report.py <log>`, which has a --selftest. Names that
                          start with `cz:` are places we time and the title does not.
+                         On macOS the display times are when a present was handed over, not
+                         when it was shown: use CZ_VK_PACE_TRACE for that
                          A renderer, audio or file wait of 3 ms or more also logs which guest
                          functions asked for it (not on Windows: no symbol lookup there yet).
                          Cost, one run each way at the crowd: +0.2 ms of Main Thread CPU a
                          frame (4.2 to 4.4), frame time unchanged at the 30 fps cap.
                          Windows: the CPU split is written but not yet built or run there
-CZ_IDLE_DRAIN=1          EXPERIMENT, off by default (docs/idle-wait.md): while the title waits
-                         for an idle renderer, queued frames are released at once instead of
-                         one per two vblanks. The waits go from about 66 ms to about 6 at
-                         30 fps, but the released frames are not yet evenly spaced on screen
+CZ_IDLE_DRAIN=1          off by default (docs/idle-wait.md): while the title waits for an idle
+                         renderer, queued frames are released at once, shown in their usual
+                         places, and the title's next steps are kept a cap period apart
+CZ_IDLE_INJECT=N         the test for it: ask for that wait every N game frames in play
 CZ_HITCH_INJECT=N        the control for it: a 40 ms sleep every N zombie updates. The report
                          must show one game hitch every N frames, all `stopped`, under
                          `Update(ms)`. 2026-12-26, N=97: 13 of 13 found, none in the run
