@@ -30,6 +30,9 @@ void Present(uint32_t draws, double ms);       // a present call; ms since the l
 void Displayed(double ms);                     // a frame reached the screen; ms since the last
 void DisplayLost();                            // the wait for a frame gave up (100 ms)
 
+// The end of a wait for the ring to reach a fence (sub_82845160), on whatever thread.
+void RingWait(double ms, uint32_t target, uint32_t issued, uint32_t reached);
+
 // CZ_IDLE_INJECT=N, a test arm: the title's own wait for an idle renderer, asked for by us
 // every N game frames in play. The real ones there need a player to cause them.
 void InjectIdleWait(const PPCContext& ctx, uint8_t* base);

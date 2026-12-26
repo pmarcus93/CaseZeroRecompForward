@@ -1,8 +1,7 @@
 # The title's wait for an idle renderer
 
 Status (2026-12-26): works in automated runs on macOS at 30 fps and in one play session (30, then
-60 fps); `CZ_IDLE_DRAIN=1` turns it on, OFF by default. Owed: the delay that moves to the next
-frame (see "Played"), the frame cap off, Windows.
+60 fps); `CZ_IDLE_DRAIN=1` turns it on, OFF by default. Owed: the frame cap off, Windows.
 
 ## The problem
 
@@ -86,7 +85,24 @@ About 2.5 minutes of play, the last 50 s at 60 fps. The player saw nothing wrong
 waits of 3 ms or more in the whole session, median 8.1 ms, longest 27.9 (66 ms each before). The
 level was updated once in every frame.
 
-**Not finished: part of the delay moves to the next frame.** In play, 5 frames that came right
-after such a wait took 65 to 96 ms, in `WaitForDraw` (steps 33 33 35 65 34). All were at 30 fps.
-Three more frames over 45 ms had other causes: the audio thread (147 ms), the update itself (146 ms),
-and the frame after the first of those (51 ms).
+In play, 5 frames that came right after such a wait took 65 to 96 ms, in `WaitForDraw` (steps
+33 33 35 65 34), all at 30 fps. Three more frames over 45 ms had other causes: the audio thread
+(147 ms), the update itself (146 ms), and the frame after the first of those (51 ms).
+
+**RETRACTED the same day: "part of the delay moves to the next frame".** It was there before the
+switch. When the pause menu opens or closes, the title draws two frames in one step, one of them very
+light (48 draws). Each has its own 33 ms on screen, so a later step waits for the extra one, in
+its `Swap` (`sub_82841F00`) or in `WaitForDraw`. Pause menu opened and closed three times by script,
+30 fps, 720p, one run a side, 9 waits in each:
+
+| | off | on |
+|---|---|---|
+| the wait | 64 to 66 ms | 5 to 13 ms |
+| the title's steps, typical | 33 71 35 11 55 27 34 | 33 35 42 29 36 58 34 |
+| longest step around a wait, median / worst | 71 / 76 ms | 60 / 66 ms |
+| longest time a frame was shown, worst | 67 ms | 33 ms |
+
+What the switch removes is the wait. The extra frame's step stays, and on screen every frame
+around the 9 waits was shown for 33 ms. Removing that step too would mean not showing the extra
+frame; not tried. The hitch log's `R` lines (long waits for the ring to reach a fence, with the
+fence numbers) are what showed the second swap.

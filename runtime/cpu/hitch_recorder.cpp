@@ -89,6 +89,7 @@ struct Record
     const char* state = "";
     std::vector<std::pair<int, Row>> rows;   // name id, values
     std::vector<void*> stack;                // W: host return addresses, innermost first
+    uint32_t fence[3] = {};
 };
 
 FILE* g_file = nullptr;
@@ -249,6 +250,9 @@ void Writer()
             else if (r.kind == 'W')
                 fprintf(g_file, "W %.3f %.3f %s|%s\n", r.t, r.ms, GuestCallers(r.stack).c_str(),
                         r.state);
+            else if (r.kind == 'R')
+                fprintf(g_file, "R %.3f %.3f %s %u/%u/%u\n", r.t, r.ms,
+                        GuestCallers(r.stack).c_str(), r.fence[0], r.fence[1], r.fence[2]);
             else if (r.kind == 'C')
                 fprintf(g_file, "C %.3f %.3f %.3f\n", r.t, r.ms, r.cpu);
             else if (r.kind == 'X')
@@ -288,6 +292,7 @@ bool Open()
           "# P t_ms ms draws (present call)   D t_ms ms (on the screen)\n"
           "# X t_ms (the display took over 100 ms, or could not say: no D for this frame)\n"
           "# W t_ms ms callers|name (a long wait on the Main Thread, and who asked for it)\n"
+          "# R t_ms ms callers target/issued/reached (a wait for the ring to reach a fence)\n"
           "# C t_ms cycles_ms thread_times_ms (Windows: two totals of cpu_ms that must agree)\n",
           g_file);
     g_epoch = Clock::now();
@@ -561,6 +566,26 @@ void NoteLongWait(uint32_t id, double ms)
 #endif
 }
 
+}   // namespace
+
+void HitchRecorder::RingWait(double ms, uint32_t target, uint32_t issued, uint32_t reached)
+{
+#if !defined(_WIN32)
+    if (!On() || ms < kLongWaitMs)
+        return;
+    void* pcs[40];
+    const int n = backtrace(pcs, 40);
+    Record r{ 'R', NowMs(), ms };
+    r.fence[0] = target, r.fence[1] = issued, r.fence[2] = reached;
+    r.stack.assign(pcs, pcs + std::max(0, n));
+    Push(std::move(r));
+#else
+    (void)ms, (void)target, (void)issued, (void)reached;
+#endif
+}
+
+namespace
+{
 struct Timed
 {
     const uint8_t* base;
