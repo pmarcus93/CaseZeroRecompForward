@@ -17,6 +17,7 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 - Shorter hitches when you open the pause menu or the map, when the main menu and the game world first appear, and when many objects with sounds are set up or removed.
 - Old textures no longer pile up in memory or on disk. This could improve the slowdown in long sessions on devices like the Steam Deck ([#54](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/issues/54)), but I haven't confirmed it on a Deck yet.
 - More memory for loading the world around you.
+- The crowbar no longer shows white, black or another object's colours after you have played for a while.
 
 See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.1/CHANGELOG.md) for the full list.
 
