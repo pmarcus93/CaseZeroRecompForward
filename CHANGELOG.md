@@ -17,7 +17,6 @@ game's busiest street crowd. They do not add up, and your machine will differ.
   needs VSync, a frame cap and a display driver that accepts exact frame times.
 - Shorter hitches when the game sets up or removes many objects with sounds. It waited up to 10 ms
   for each answer from its own audio thread, and now gets it at once.
-- The long frame when a level starts is shorter: on the Mac, 148 ms of work instead of 183.
 
 ## [1.4.0] - 2026-12-26
 

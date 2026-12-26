@@ -11,6 +11,11 @@ stock of zombies: for each spawn mission a broadcast event (`sub_823A6310`) reac
 `cZombieWarehouse` (`sub_8240B3F8`, then `sub_82403E60`), which picks places and builds the
 zombies. On the route measured here that is 21 fills in a row, 885 zombies, 1 to 24 ms a fill.
 
+It is not a hitch a player sees (found 2026-12-26, after the change below): on the debug jump and
+on a new game from the menu it falls while the loading screen is still up, about 50 frames before
+the scene. In four recorded sessions a second one follows an area's teardown by 12.4 s every time,
+which looks like the end of that area's load; no picture of it was taken.
+
 ## Picks nobody reads
 
 `sub_823E1CF8` looks for each zombie's place in a loop of 32 turns: pick a random point in a
