@@ -23,6 +23,12 @@ game's busiest street crowd. They do not add up, and your machine will differ.
 - Textures from places you have left no longer pile up in graphics memory. They grew to 2 GB after
   an hour and a half of play; the game now frees the oldest ones past 512 MB.
 
+### World detail
+
+- The game has 16 MB more room for the textures of the world around you. With world detail at its
+  maximum that room was almost used up. It had been set aside for mods that add zombie types;
+  `CZ_ZOMBIE_HEAP_GROWTH_MB=16` sets it aside again.
+
 ## [1.4.0] - 2026-12-26
 
 For Windows, macOS, Linux and the Steam Deck.
