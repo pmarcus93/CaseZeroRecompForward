@@ -777,8 +777,18 @@ bool g_texGuardPoison = false;
 // from them on its next hit. It can only ever replace an all-zero (black) upload, so it
 // cannot change any surface that renders today. Bounded to small textures (the streamed
 // detail maps this class appears in) so the memory cost is negligible.
-// CZ_VK_NO_GOLDEN_TEX=1 is the same-binary control arm (brings the black pit back).
-bool g_noGolden = false;
+//
+// OFF BY DEFAULT SINCE 2026-12-26; CZ_VK_GOLDEN_TEX=1 is the arm that brings it back.
+// * The surface it was built for is no longer drawn: part 96 found the pit's 32x32 texture
+//   covering the real gravel floor, and skips that draw.
+// * "The memory cost is negligible" was wrong. The store never dropped anything and was
+//   read whole at boot: 103,360 textures, 1,012 MB of memory and disk on one machine.
+// * In each of nine sessions on that machine, up to 88 minutes long, it served ONE upload.
+// * An entry it could not repair (a black texture whose stored bytes are another size)
+//   was decoded and uploaded again about once a frame: 325,822 times in 88 minutes.
+// * The signature holds the guest ADDRESS, which this title reuses, so the bytes served
+//   can belong to another texture.
+bool g_noGolden = true;
 constexpr size_t kGoldenTexCap = 64 * 1024;   // only remember detail-sized textures
 std::unordered_map<uint64_t, std::vector<uint8_t>> g_goldenTex;
 uint64_t g_goldenStored = 0, g_goldenServed = 0;
@@ -1038,9 +1048,58 @@ void Drain()
 }
 } // namespace goldenwriter
 
+// The store is off: delete what earlier versions left on the player's disk. Only files this
+// code wrote (the pack by its header, loose files by their 16-digit names), only in the
+// default place, and the folder only if that empties it.
+void GoldenRemoveOld()
+{
+    if (const char* x = getenv("CZ_GOLDEN_DIR"); x && *x)
+        return;
+    std::error_code ec;
+    const std::filesystem::path dir = GoldenDir();
+    uint64_t bytes = 0;
+    size_t files = 0;
+    const auto drop = [&](const std::filesystem::path& p) {
+        const uintmax_t size = std::filesystem::file_size(p, ec);
+        if (!ec && std::filesystem::remove(p, ec))
+        {
+            bytes += size;
+            ++files;
+        }
+    };
+    uint32_t magic = 0;
+    {
+        std::ifstream f(GoldenPackPath(), std::ios::binary);
+        f.read(reinterpret_cast<char*>(&magic), sizeof magic);
+    }
+    if (magic == kGoldenPackMagic)
+        drop(GoldenPackPath());
+    std::vector<std::filesystem::path> loose;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end;
+         it.increment(ec))
+    {
+        const std::string name = it->path().filename().string();
+        if (name.size() >= 20 && name.compare(16, 4, ".bin") == 0 &&
+            name.find_first_not_of("0123456789abcdef") == 16 &&
+            (name.size() == 20 || name.compare(20, std::string::npos, ".tmp") == 0))
+            loose.push_back(it->path());
+    }
+    for (const auto& p : loose)
+        drop(p);
+    std::filesystem::remove(dir, ec);   // refuses a folder that still holds something
+    if (files)
+        fprintf(stderr, "[vk] golden texture store: off, and the old store was deleted (%zu "
+                        "files, %.1f MB in %s)\n",
+                files, double(bytes) / 1048576.0, dir.string().c_str());
+}
+
 void GoldenLoad()
 {
-    if (g_noGolden) return;
+    if (g_noGolden)
+    {
+        GoldenRemoveOld();
+        return;
+    }
     g_noGoldenPack = getenv("CZ_VK_NO_GOLDEN_PACK") != nullptr;
     // TIMED (part 103 item 5). This runs on the boot path before the first frame. A boot
     // cost with no number beside it cannot be ranked, so the line below carries the wall
@@ -33158,8 +33217,8 @@ bool InitCommon()
         g_texGuard = !noRevalidate || EnvOn("CZ_VK_TEX_GUARD");
         g_texRevalidate = !noRevalidate;
     }
-    g_noGolden = EnvOn("CZ_VK_NO_GOLDEN_TEX");
-    GoldenLoad();   // preload any texture bytes a prior session captured to disk
+    g_noGolden = !EnvOn("CZ_VK_GOLDEN_TEX");
+    GoldenLoad();   // off by default: this then deletes the store of an earlier version
     // The pre-part-47 cadence — revalidate on every fetch instead of once a frame per
     // cache entry. A control arm, not a fix; see its declaration.
     g_texGuardEveryFetch = EnvOn("CZ_VK_TEX_GUARD_EVERY_FETCH");
