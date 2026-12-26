@@ -81,6 +81,15 @@ std::filesystem::path QueryExePath()
 
 const char* g_rootSource = "unresolved";
 
+void SetEnv(const char* key, const std::filesystem::path& value)
+{
+#if defined(_WIN32)
+    _wputenv_s(std::filesystem::path(key).c_str(), value.c_str());
+#else
+    setenv(key, value.c_str(), 1);
+#endif
+}
+
 std::filesystem::path ResolveRoot()
 {
     std::error_code ec;
@@ -99,6 +108,14 @@ std::filesystem::path ResolveRoot()
                      "[paths] CZ_ROOT=%s is not a directory — ignoring it and falling "
                      "back to the executable walk.\n",
                      env);
+    }
+
+    // Before the AppImage and the walk: RecompLauncher runs an AppImage unpacked, with
+    // APPIMAGE unset, so the walk would end in a folder that every update replaces.
+    if (const std::filesystem::path& data = HostPaths::LauncherData(); !data.empty())
+    {
+        g_rootSource = "recomplauncher";
+        return data;
     }
 
 #if defined(__APPLE__) && TARGET_OS_IPHONE
@@ -198,6 +215,47 @@ const std::filesystem::path& ShippedDir()
     return dir;
 }
 
+const std::filesystem::path& LauncherData()
+{
+    static const std::filesystem::path dir = [] {
+        std::filesystem::path p;
+#if defined(_WIN32)
+        // The wide variable: a library folder's name need not fit the ANSI code page.
+        if (const wchar_t* env = _wgetenv(L"RECOMPLAUNCHER_DATA"); env && *env)
+            p = env;
+#else
+        if (const char* env = std::getenv("RECOMPLAUNCHER_DATA"); env && *env)
+            p = env;
+#endif
+        if (p.empty())
+            return p;
+        // The launcher makes the folder before it starts anything.
+        std::error_code ec;
+        if (p.is_absolute())
+            std::filesystem::create_directories(p, ec);
+        if (p.is_absolute() && std::filesystem::is_directory(p, ec))
+            return p;
+        std::fprintf(stderr, "[paths] RECOMPLAUNCHER_DATA=%s is not a folder this can use — "
+                             "ignoring it.\n", HostPaths::Utf8(p).c_str());
+        return std::filesystem::path();
+    }();
+    return dir;
+}
+
+void ApplyLauncherData()
+{
+    const std::filesystem::path& data = LauncherData();
+    if (data.empty())
+        return;
+    // Overwritten, not defaulted: a desktop that sets XDG_CACHE_HOME for every program
+    // would otherwise move the caches out of the game's folder. The caches have their own
+    // overrides (CZ_VK_PIPELINE_CACHE_FILE). Folders called `cache` are left out of the
+    // launcher's save backups.
+    SetEnv("XDG_CACHE_HOME", data / "cache");
+    if (const char* x = std::getenv("XLIVE_DATA_DIR"); !x || !*x)
+        SetEnv("XLIVE_DATA_DIR", data / "xenonlive"); // the F8/F9 captures' folder
+}
+
 const std::filesystem::path& Root()
 {
     static const std::filesystem::path root = ResolveRoot();
@@ -239,6 +297,8 @@ std::filesystem::path SavedGames()
     // See the header for the doctrine. The game-folder NAME is the human one on
     // purpose — this directory is meant to be found by a player.
     static const char* kGameFolder = "Dead Rising 2 Case Zero";
+    if (!LauncherData().empty())
+        return LauncherData() / "saves";
 #ifdef _WIN32
     // The real Saved Games known folder, not Documents: FOLDERID_SavedGames has been
     // the OS's answer to exactly this question since Vista, and it follows the user's
