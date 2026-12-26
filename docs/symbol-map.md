@@ -34,12 +34,12 @@ python3 tools/symbol_map.py --check    # exit 1 if your generated file is stale
 
 | level | functions | what it is worth |
 |---|---|---|
-| `manual` | 11 | read by hand, in `config/symbols_manual.tsv` |
+| `manual` | 17 | read by hand, in `config/symbols_manual.tsv` |
 | `scope` | 47 | times itself under that name; the label may belong to an inlined callee |
 | `log` | 85 | names itself in a debug string; now and then the string names an object instead (`824289F0`) |
 | `vtable` | 2,036 | the class is a fact, `vfN` is only a slot; nearly all Havok |
-| `label` | 13 | submits a counter that names no single method |
-| `file` | 1,030 | no name, but an assert gives the source file |
+| `label` | 12 | submits a counter that names no single method |
+| `file` | 1,029 | no name, but an assert gives the source file |
 | `near` | 3,794 | source file inferred from the neighbours |
 
 That is about 2,180 named functions and 4,840 placed ones. **The other 50,800 are unknown**, so a
@@ -88,3 +88,24 @@ Three cautions for whoever builds it:
 - **Some counters are counts**, not times: their names end in `(num)` or in nothing.
 - **A wait inside a scope is charged to that scope.** A slow scope may have been blocked or
   descheduled rather than busy, so pair it with thread CPU time.
+
+## What can hold up the Main Thread (read 2026-12-26, none of it measured)
+
+Found by following direct calls down from the update and the render to every wait, sleep and
+allocation, then reading what was there. These are candidates for a hitch, not causes: no
+gameplay recording has blamed any of them yet. Calls through a pointer (virtual functions,
+callbacks) were not followed, so the list is not complete.
+
+| suspect | what it does | why it could hitch |
+|---|---|---|
+| `Streaming_FinishLoadedAssets` (`sub_8226FF00`) | each frame, finishes assets that streamed in, for up to 2 ms (the float at `0x829DD3B4`, read nowhere else by a direct access) | the clock is checked only AFTER each asset, so one expensive asset overruns the budget by all of its own cost |
+| `Render_WaitUntilIdle` (`sub_827C4DF8`) | stops until the Draw Thread has finished everything | costs up to a frame or more each time. 74 call sites; clothing, cinematics and screen changes are among them, and so is the per-frame render when either of two settings has changed |
+| `Audio_AllocMessage` (`sub_8270FFD0`) | sleeps 1 ms and retries, up to 32 times, when the audio message pool is empty | up to 32 ms at best, longer where the system rounds a 1 ms sleep up |
+| `File_PollUntilDone` (`sub_8276D588`) | polls a file operation until it is done | the caller waits as long as the disk takes |
+
+Checked and set aside: the two 3 ms sleeps in the zone loader (`sub_8226DB60`). The one at
+`0x8226E668` is on the path taken when a file fails to open; the other was not read closely.
+
+What a recording should show if one of these is guilty: `Create Streamed Asset(ms)` well
+over 2 ms for the first, and for the others a long wait on the Main Thread, inside whichever
+scope made the call.

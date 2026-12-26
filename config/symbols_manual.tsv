@@ -17,3 +17,11 @@
 824975F0	Frame_ProfilerReport	submits Frame(ms) and GPU(ms), names nearly every counter; called only by Frame_Render
 827D3898	Frame_Draw	the "Draw(ms)" scope, root of the Draw Thread tree (perf-plan-part116.md 4.1)
 827CC6A8	Frame_WaitForDraw	read: waits on the handle at +2480, submits the wait as WaitForDraw(ms)
+#
+# Places that can hold up the Main Thread (docs/symbol-map.md)
+8226FF00	Streaming_FinishLoadedAssets	read: finishes streamed-in assets until a time budget is spent; the clock is only checked after each asset
+8226D4C8	Streaming_FinishOneAsset	read its caller only: the call timed as "Create Streamed Asset(ms)"
+827C4DF8	Render_WaitUntilIdle	read: waits without a timeout for the Draw Thread to finish, then resumes it; 74 call sites
+82787908	Thread_Sleep	read: (ms, alertable) forwards to the sleep import wrapper
+8276D588	File_PollUntilDone	read: calls a callback in a loop, sleeping 0 ms between tries, until it reports success
+8270FFD0	Audio_AllocMessage	read: when told to wait and the pool is empty, sleeps 1 ms and retries, up to 32 times
