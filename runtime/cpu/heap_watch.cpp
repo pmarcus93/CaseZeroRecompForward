@@ -1,0 +1,129 @@
+// Names the title's heap that runs out, and measures how full each one gets.
+//
+// WHY THIS EXISTS (2026-12-26). A play session at WORLD DETAIL 2.5 (4.0 for its first ten
+// minutes) faulted at guest 0x1C in sub_8277E778, the title's allocator, on its "AsyncLoader
+// Update Thread". That address means "Failed to allocate memory!": the title asserts on the
+// null block, its assert prints nowhere, and it then reads the block. The crash report cannot
+// say WHICH of the ~78 heaps was full (gotcha 644 needed gdb for it), and that is the whole
+// question. Two parts:
+//
+//   * ALWAYS ON: a failed assert inside the allocator logs its text, the heap's number and
+//     name, the bytes asked, and the free and largest-free bytes. sub_8277BE30 is the
+//     title's assert (r3 = heap, r4 = condition, r5 = text), and 0 is the failure.
+//   * CZ_HEAP_WATCH=1: once a second, on whichever thread allocates next, every heap's total
+//     and largest free bytes, printed when a heap reaches a new low. A sample walks the free
+//     lists under the title's own heap lock, so quote no frame time from such a run.
+//
+// The tables (read from sub_8277DD40, which makes a heap, and sub_8277DF48, the title's own
+// "out of memory" print): size 0x82A73ED0[i], base 0x82A8AA98[i], name 0x829ECD28[i].
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+
+#include "ppc_recomp_shared.h"
+
+extern "C" PPC_FUNC(__imp__sub_8277E778);   // allocate(size, flags, heap, ...)
+extern "C" PPC_FUNC(__imp__sub_8277BE30);   // assert(heap, condition, text)
+extern "C" PPC_FUNC(__imp__sub_8277C288);   // total free bytes of a heap
+extern "C" PPC_FUNC(__imp__sub_8277C1A8);   // largest free block of a heap, at an alignment
+
+namespace
+{
+constexpr uint32_t kHeaps = 128;
+constexpr uint32_t kSizes = 0x82A73ED0, kBases = 0x82A8AA98, kNames = 0x829ECD28;
+
+thread_local uint32_t t_size = 0;     // the allocation in progress on this thread
+thread_local bool t_inside = false;   // our own queries assert too: no recursion
+
+const char* Name(uint8_t* base, uint32_t heap)
+{
+    const uint32_t p = heap < kHeaps ? PPC_LOAD_U32(kNames + heap * 4) : 0;
+    return p >= 0x82000000u && p < 0x82B40000u ? reinterpret_cast<const char*>(base + p) : "?";
+}
+
+// Ask on a COPY of the context: the title's registers must not move under its caller.
+uint32_t Ask(PPCFunc* fn, const PPCContext& ctx, uint8_t* base, uint32_t heap)
+{
+    PPCContext c = ctx;
+    c.r1.u64 = c.r1.u32 - 0x200;
+    c.r3.u64 = heap;
+    c.r4.u64 = 16;
+    fn(c, base);
+    return c.r3.u32;
+}
+
+void Sample(const PPCContext& ctx, uint8_t* base)
+{
+    static uint32_t low[kHeaps];
+    static bool seen[kHeaps];
+    static const auto start = std::chrono::steady_clock::now();
+    const double at =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    for (uint32_t h = 0; h < kHeaps; ++h)
+    {
+        if (!PPC_LOAD_U32(kBases + h * 4))
+            continue;
+        const uint32_t size = PPC_LOAD_U32(kSizes + h * 4);
+        const uint32_t largest = Ask(__imp__sub_8277C1A8, ctx, base, h);
+        if (seen[h] && largest >= low[h])
+            continue;
+        const bool first = !seen[h];
+        // A new low is a line only when it moved by 1% of the heap, or the log is all lows.
+        if (!first && low[h] - largest < size / 100)
+            continue;
+        seen[h] = true;
+        low[h] = largest;
+        fprintf(stderr, "[heapwatch] %.0f s heap %u \"%s\": size %u, free %u, largest free %u%s\n",
+                at, h, Name(base, h), size, Ask(__imp__sub_8277C288, ctx, base, h), largest,
+                first ? " (first)" : "");
+    }
+}
+}   // namespace
+
+PPC_FUNC(sub_8277BE30)
+{
+    if (ctx.r4.u32 == 0 && !t_inside)
+    {
+        static std::atomic<uint32_t> logged{ 0 };
+        const uint32_t heap = ctx.r3.u32, text = ctx.r5.u32;
+        if (logged.fetch_add(1) < 20 && heap < kHeaps && PPC_LOAD_U32(kBases + heap * 4))
+        {
+            t_inside = true;
+            const uint32_t free = Ask(__imp__sub_8277C288, ctx, base, heap);
+            const uint32_t largest = Ask(__imp__sub_8277C1A8, ctx, base, heap);
+            t_inside = false;
+            fprintf(stderr, "[gameheap] \"%s\" heap %u \"%s\" (size %u): asked %u bytes, free %u, "
+                            "largest free %u\n",
+                    text >= 0x82000000u && text < 0x82B40000u
+                        ? reinterpret_cast<const char*>(base + text) : "?",
+                    heap, Name(base, heap), PPC_LOAD_U32(kSizes + heap * 4), t_size, free, largest);
+            fflush(stderr);
+        }
+    }
+    __imp__sub_8277BE30(ctx, base);
+}
+
+PPC_FUNC(sub_8277E778)
+{
+    static const bool watch = [] {
+        const char* e = getenv("CZ_HEAP_WATCH");
+        return e && *e && *e != '0';
+    }();
+    if (watch)
+    {
+        static std::atomic<int64_t> next{ 0 };
+        const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        int64_t due = next.load(std::memory_order_relaxed);
+        if (now >= due && next.compare_exchange_strong(due, now + 1000))
+        {
+            t_inside = true;
+            Sample(ctx, base);
+            t_inside = false;
+        }
+    }
+    t_size = ctx.r3.u32;
+    __imp__sub_8277E778(ctx, base);
+}
