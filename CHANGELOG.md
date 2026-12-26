@@ -2,13 +2,6 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
-## [Unreleased]
-
-### Picture
-
-- The crowbar no longer shows bands of white, black or another object's colours after you have
-  played for a while. Other objects could be affected in the same way.
-
 ## [1.4.1] - 2026-12-26
 
 ### Shorter hitches
@@ -22,6 +15,11 @@ Measured on a Mac with an M4 Pro at 30 fps.
   up to 10 ms, and now comes at once.
 - When the main menu and the game world first appear: from 67 to 50 ms for the menu, and from 58 to
   between 42 and 50 ms for the world.
+
+### Picture
+
+- The crowbar no longer shows bands of white, black or another object's colours after you have
+  played for a while. Other objects could be affected in the same way.
 
 ### Memory
 
