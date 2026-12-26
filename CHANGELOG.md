@@ -23,6 +23,8 @@ game's busiest street crowd. They do not add up, and your machine will differ.
 
 ### Long sessions
 
+- The crowbar no longer shows bands of white, black or another object's colours after you have
+  played for a while. Other objects could be affected in the same way.
 - Textures from places you have left no longer pile up in graphics memory. They grew to 2 GB after
   an hour and a half of play; the game now frees the oldest ones past 512 MB.
 - The game no longer keeps a copy of every small texture it has ever shown. The copies were loaded

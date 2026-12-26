@@ -5222,6 +5222,7 @@ struct TextureEntry
     uint32_t va = 0;
     uint64_t srcBytes = 0;
     uint64_t guard = 0;
+    uint32_t watch = 0;   // CZ_VK_TEX_WATCH: which watched texture this is, 0 = none
     // Six for a cube map, one for everything else. Needed on the REFRESH path, which
     // re-copies into the same image and would otherwise write face 0 and leave the
     // other five holding their first-upload pixels.
@@ -6404,6 +6405,9 @@ struct Renderer
     // one it meant by its own FORMAT: `k_24_8` and `k_24_8_FLOAT` are depth surfaces.
     std::unordered_map<uint32_t, Snapshot> snapshots;
     std::deque<RetiredImage> retired;   // see RetiredImage
+    // 2D texture slots whose image was replaced, with the frame that happened in: reusable
+    // on the same terms as a retired image.
+    std::deque<std::pair<uint64_t, uint32_t>> retiredSlots;
     uint32_t nextTextureSlot = 1; // slot 0 is the dummy
     // Descriptor set 2 is its OWN unbounded array of TextureCube views, so it has its own
     // slot space. Sharing `nextTextureSlot` would work but would waste the sparser heap's
@@ -12255,6 +12259,8 @@ void RefreshSnapshotView(VkCommandBuffer cb, Image& src, SnapshotView& view,
     Barrier(cb, src, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, aspect);
 }
 
+void BindDummyTextureSlot(bool isCube, uint32_t shaderDim, uint32_t slot);
+
 // See RetiredImage: queue an image for destruction once no in-flight or
 // in-recording command buffer can reference it, and clear the owner's handle.
 void RetireImage(Image& im)
@@ -12269,6 +12275,14 @@ void RetireImage(Image& im)
 // fence wait — the one moment the age arithmetic below is known true.
 void DrainRetiredImages()
 {
+    while (!R->retiredSlots.empty() &&
+           R->retiredSlots.front().first + R->framesInFlight + 1 <= R->frame)
+    {
+        // Off the image before the image is destroyed below, then free for the next texture.
+        BindDummyTextureSlot(false, 1, R->retiredSlots.front().second);
+        R->freeTextureSlots.push_back(R->retiredSlots.front().second);
+        R->retiredSlots.pop_front();
+    }
     while (!R->retired.empty() &&
            R->retired.front().retireFrame + R->framesInFlight + 1 <= R->frame)
     {
@@ -12805,6 +12819,7 @@ struct TexUploadWork
     std::vector<VkBufferImageCopy> copies;
     uint32_t levelCount = 1;
     bool decodeFailed = false;
+    bool forceReuse = false;    // CZ_VK_TEX_FORCE_REUSE
     bool createImageOnWorker = false;
     bool imageFailed = false;
     Image image;
@@ -12913,6 +12928,114 @@ uint64_t MipSourceUpperBound(const xenos::TextureFetch& t, uint32_t blockDim,
         total += uint64_t(lPitch) * lRows * bytesPerUnit;
     }
     return total;
+}
+
+// CZ_VK_TEX_WATCH=<W>x<H>:<base hash>:<mip hash>=<name>[,...] — follow named textures by
+// CONTENT, because a streamed texture has no fixed address. The hashes are FNV-1a over
+// the big-endian words of the whole base level and of the chain's first 4096 bytes; whole,
+// because a texture often opens with a blank block that many others share
+// (tools/tex_watch_key.py prints the entry for a texture out of the player's archives). Every upload and refresh of
+// one says where it is and whether the chain uploaded with it is its own.
+struct TexWatch { uint32_t w = 0, h = 0; uint64_t base = 0, mip = 0; std::string name; };
+const std::vector<TexWatch>& TexWatches()
+{
+    static const std::vector<TexWatch> list = [] {
+        std::vector<TexWatch> v;
+        const char* e = Env("CZ_VK_TEX_WATCH");
+        for (std::string rest = e ? e : ""; !rest.empty();)
+        {
+            const size_t comma = rest.find(',');
+            const std::string one = rest.substr(0, comma);
+            rest = comma == std::string::npos ? "" : rest.substr(comma + 1);
+            TexWatch x;
+            unsigned long long b = 0, m = 0;
+            char name[64] = {};
+            if (sscanf(one.c_str(), "%ux%u:%llx:%llx=%63s", &x.w, &x.h, &b, &m, name) == 5)
+            {
+                x.base = b;
+                x.mip = m;
+                x.name = name;
+                fprintf(stderr, "[texwatch] watching %s, %ux%u\n", name, x.w, x.h);
+                v.push_back(std::move(x));
+            }
+            else
+                fprintf(stderr, "[texwatch] cannot read \"%s\"\n", one.c_str());
+        }
+        return v;
+    }();
+    return list;
+}
+uint64_t WatchHash(const uint8_t* p, uint64_t bytes)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (uint64_t i = 0; i + 4 <= bytes; i += 4)
+        h = (h ^ (uint32_t(p[i]) << 24 | uint32_t(p[i + 1]) << 16 | uint32_t(p[i + 2]) << 8 |
+                  p[i + 3])) * 1099511628211ull;
+    return h;
+}
+void TexWatchUpload(TextureEntry& e, const TexUploadWork& w, const char* what)
+{
+    const std::vector<TexWatch>& list = TexWatches();
+    if (list.empty() || w.srcBytes < 4096)
+        return;
+    const uint32_t was = e.watch;
+    e.watch = 0;
+    uint64_t h = 0;
+    for (size_t i = 0; i < list.size() && !e.watch; ++i)
+    {
+        if (list[i].w != w.t.width || list[i].h != w.t.height)
+            continue;
+        if (!h)
+            h = WatchHash(w.srcBase, w.srcBytes);
+        if (h == list[i].base)
+            e.watch = uint32_t(i + 1);
+    }
+    if (!e.watch && !was)
+        return;
+    const TexWatch& x = list[(e.watch ? e.watch : was) - 1];
+    const bool mipOk = w.mipBase && w.mipLimit >= 4096 && WatchHash(w.mipBase, 4096) == x.mip;
+    fprintf(stderr, "[texwatch] frame %llu %s %s: base %08X mips %08X slot %u, levels %u "
+                    "decoded / %u in the image, base %s, mips %s\n",
+            (unsigned long long)R->frame, x.name.c_str(), what, w.t.address, w.t.mipAddress,
+            e.slot, w.levelCount, e.image.levels, e.watch ? "ITS OWN" : "ANOTHER TEXTURE'S",
+            mipOk ? "ITS OWN" : "NOT ITS OWN");
+}
+
+// CZ_VK_TEX_FORCE_REUSE=1 — THE POSITIVE CONTROL for the rebuild in FinishDecodedTexture. The
+// defect needs a texture with a short chain to land on the address, size and format of one
+// with a long chain, which took 5 to 15 minutes of play. This makes every short-chained
+// texture such a case at once: its first image gets a full chain whose missing levels are
+// solid MAGENTA, standing in for the previous owner, and the next check refreshes it. Magenta
+// left on screen is the defect; with the rebuild there must be none.
+bool TexForceReuse()
+{
+    static const bool on = EnvOn("CZ_VK_TEX_FORCE_REUSE");
+    return on;
+}
+void ForceReuseLevels(TexUploadWork& w)
+{
+    const xenos::TextureFetch& t = w.t;
+    if (!w.forceReuse || w.layers != 1 || w.decodeFailed ||
+        (t.format != xenos::kFmt_DXT1 && t.format != xenos::kFmt_DXT4_5))
+        return;
+    w.forceReuse = false;
+    for (uint32_t level = w.levelCount; level <= t.mipMax && level < 16; ++level)
+    {
+        const uint32_t lw = t.width >> level, lh = t.height >> level;
+        if (lw < 4 || lh < 4)
+            break;
+        VkBufferImageCopy c{};
+        c.bufferOffset = w.pixels.size();
+        c.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1 };
+        c.imageExtent = { lw, lh, 1 };
+        w.copies.push_back(c);
+        static const uint8_t kBlock[16] = { 0xFF, 0xFF, 0, 0, 0, 0, 0, 0,
+                                            0x1F, 0xF8, 0x1F, 0xF8, 0, 0, 0, 0 };
+        for (uint32_t n = ((lw + 3) / 4) * ((lh + 3) / 4); n; --n)
+            w.pixels.insert(w.pixels.end(), kBlock + 16 - w.bytesPerUnit, kBlock + 16);
+        w.levelCount = level + 1;
+        w.forceReuse = true;        // it did something, so the entry must be refreshed
+    }
 }
 
 uint32_t AllocateTextureSlot(bool isCube, bool& slotFromCounter)
@@ -13633,6 +13756,7 @@ void DecodeTextureCore(TexUploadWork& w)
         w.decGuardNs += CycNow() - gT0;
     }
     w.faceDstBytes = faceDstBytes;
+    ForceReuseLevels(w);
     if (w.createImageOnWorker)
     {
         const uint64_t imT0 = CycNow();
@@ -13985,6 +14109,42 @@ uint32_t FinishDecodedTexture(TexUploadWork& w, uint8_t* base, bool refresh,
         }
     }
 
+    // THE CROWBAR (issue #21). A refresh whose chain decodes to another LENGTH cannot reuse
+    // the image. The cache key is a descriptor, so the image may have been built for another
+    // texture that lived at this address with the same size and format, and a refresh writes
+    // only the levels the NEW texture decodes: the rest keep the previous owner's pixels, and
+    // the levels are what anything not close to the camera samples. The crowbar's colour map
+    // is mostly black background, so the "mostly empty" test ends its chain at level 0; put
+    // into an eight-level image it drew seven levels of something else (red paint shown as
+    // white, black and orange bands). With MORE levels than the image there is nowhere to
+    // put them. Build a new image in a new slot, and give the old pair up once no frame can
+    // be using it. CZ_VK_NO_LEVEL_REBUILD=1 is the control.
+    if (refresh && cached && layers == 1 &&
+        uint32_t(copies.size()) != cached->image.levels &&
+        pixels.size() <= StagingUsableBytes())
+    {
+        static const bool noRebuild = EnvOn("CZ_VK_NO_LEVEL_REBUILD");
+        if (copies.size() < cached->image.levels)
+            COUNT("texture: refreshed with FEWER levels than its image — the rest are the "
+                  "previous texture's");
+        else
+            COUNT("texture: refreshed with MORE levels than its image");
+        if (!noRebuild)
+        {
+            COUNT("texture: image rebuilt, the new chain has another length");
+            R->retiredSlots.push_back({ R->frame, cached->slot });
+            g_texLiveBytes -= cached->image.bytes;
+            RetireImage(cached->image);
+            if (!g_flatCacheOff)
+                R->textures.Erase(key);
+            else
+                R->texturesMap.erase(key);
+            TexGenBump();   // the memo holds entry pointers and slots
+            cached = nullptr;
+            refresh = false;
+        }
+    }
+
     // The refresh arm: same image, same slot, new pixels. No allocation, so it can run
     // every fetch without exhausting the bindless heap.
     if (refresh && cached)
@@ -13998,6 +14158,7 @@ uint32_t FinishDecodedTexture(TexUploadWork& w, uint8_t* base, bool refresh,
         cached->va = va;
         cached->srcBytes = srcBytes;
         cached->guard = w.guard;
+        TexWatchUpload(*cached, w, "refreshed");
         // Re-stamped: this IS a validation, freshly computed. Without it a refresh under
         // CZ_VK_TEX_REFRESH_ALL — which bypasses the guard block entirely — would leave
         // guardFrame at an older frame and cost the next fetch a redundant hash.
@@ -14100,7 +14261,7 @@ uint32_t FinishDecodedTexture(TexUploadWork& w, uint8_t* base, bool refresh,
     // keyed on. See TextureEntry for why the cache needs both.
     entry.va = va;
     entry.srcBytes = srcBytes;
-    entry.guard = w.guard;
+    entry.guard = w.forceReuse ? ~w.guard : w.guard;
     // ...and that guard IS this frame's validation. A texture uploaded during a frame is
     // fetched again by later draws of the same frame, and without this stamp the very
     // first of those re-hashes bytes that were read a few microseconds ago. Same `frame +
@@ -14276,6 +14437,7 @@ uint32_t FinishDecodedTexture(TexUploadWork& w, uint8_t* base, bool refresh,
     }
 
     const uint32_t slot = entry.slot;
+    TexWatchUpload(entry, w, "uploaded");
     TexInsert(key, std::move(entry));
     if (isCube)
     {
@@ -15286,6 +15448,7 @@ uint32_t UploadTextureUncached(uint8_t* base, const uint32_t* regs, uint32_t con
         w.va = va;
         w.shaderDim = shaderDim;
         w.base = base;
+        w.forceReuse = !refresh && TexForceReuse();
     };
 
     // The first-sight texture path: snapshot the source and hand the decode to the

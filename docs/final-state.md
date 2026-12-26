@@ -38,8 +38,16 @@ What changed since v1.1.3:
   display; the settings panel no longer steps twice on one press; the fall guard reads
   the clock on 1 firing in 64; the mouse camera captures the right object;
   `CZ_SETTINGS_FILE` selects another settings file.
-- **Issue #21 (a held crowbar showing other objects' textures), fixed in-tree and not yet
-  confirmed in play:** a failed texture build no longer hands a live bindless slot to the
+- **Issue #21 (a held crowbar showing other objects' textures), cause found 2026-12-26, fix
+  not yet confirmed in play.** A texture that reuses a heap address with the same size and
+  format is refreshed into the existing image, and the refresh wrote only the levels the new
+  texture decoded. The crowbar's colour map decodes one level (it is mostly black background,
+  which our "mostly empty" test takes for the end of the chain), so in an eight-level image
+  the other seven stayed the previous owner's. Six F9 captures show the held crowbar sampling
+  such an image, in white, black and orange bands; its real texture is plain red. The image is
+  now rebuilt when the chain's length changes (`CZ_VK_NO_LEVEL_REBUILD=1` the control,
+  `CZ_VK_TEX_FORCE_REUSE=1` the forced case, gotcha 651). Two earlier fixes for the same
+  report stay, though neither was its cause here: a failed texture build no longer hands a live bindless slot to the
   next texture (`CZ_VK_NO_TEX_LRU=1` is the slot-recycling control), and a
   block-compressed fetch is never served from a resolve snapshot
   (`CZ_VK_SNAPSHOT_ANY_FORMAT=1` the control). `instruments.md` has both records.
