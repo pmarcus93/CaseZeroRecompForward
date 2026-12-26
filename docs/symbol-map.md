@@ -13,7 +13,7 @@ Nothing taken from the game. The rule for this work:
 
 - **Never committed:** decompiled or disassembled code, assets, and bulk extracts of the
   image, `config/symbols.tsv` included. They are generated from your own copy of the game
-  and gitignored, like `ppc/`.
+  and gitignored, like `ppc/`. Decompiler projects and exports go in `decomp/`, also ignored.
 - **Committed:** our tools, our hooks, the names we chose (`config/symbols_manual.tsv`), and
   findings described in our own words, citing only the few names a finding needs.
 
