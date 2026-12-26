@@ -197,7 +197,10 @@ Next, in order:
       4.0 and the title played on for the rest of an 80 s run. The likelier one is heap 65,
       the "Streaming world heap" (27.0 MB), with 1.3 MB free on the same load at 1.0 and at
       4.0. Made 3 MB smaller, it faulted at the same guest 0x1C, on the main thread.
-      `[gameheap]` in the log names the heap next time. **Owed:** more room for heap 65.
+      `[gameheap]` in the log names the heap next time. Heap 65 now takes
+      8 MiB from the texture heap (`runtime/cpu/stream_heap.cpp`): 7.0 and 9.7 MB free in two
+      runs at 4.0, with 9.4 MB of the texture heap free. **Owed:** a play session of an hour
+      or more with it.
 
 0zh. **[CLOSED 2026-12-19 audit: ZOMBIE DETAIL shipped in v1.1.3 (default 2.0, 1.0 on the Deck); `lod-and-quality-options.md`]** **ZOMBIES STAY ON THE FAR MODEL UNTIL CHUCK IS NEARLY TOUCHING THEM — ZOMBIE DETAIL
     SHIPPED 2026-10-08, OPERATOR-VERIFIED BY EYE ("looks way better").** The title's own

@@ -28,8 +28,9 @@ game's busiest street crowd. They do not add up, and your machine will differ.
 
 ### World detail
 
-- The game has 16 MB more room for the textures of the world around you. With world detail at its
-  maximum that room was almost used up. It had been set aside for mods that add zombie types;
+- The game has 8 MB more room for loading the world around you, and 8 MB more for its textures.
+  Loading the main street left only 1.3 MB of the first free, and the game crashes when that
+  runs out. The 16 MB had been set aside for mods that add zombie types;
   `CZ_ZOMBIE_HEAP_GROWTH_MB=16` sets it aside again.
 
 ## [1.4.0] - 2026-12-26

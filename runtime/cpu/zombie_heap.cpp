@@ -34,6 +34,7 @@
 #include <cstdlib>
 
 #include "ppc_recomp_shared.h"
+#include "stream_heap.h"
 
 extern "C" PPC_FUNC(__imp__sub_82483860);
 extern "C" PPC_FUNC(__imp__sub_8277F0B8);
@@ -69,6 +70,7 @@ bool g_blockGrown = false;      // this level's Zombie heap block was asked bigg
 PPC_FUNC(sub_82483860)
 {
     __imp__sub_82483860(ctx, base);
+    ctx.r3.u64 = ctx.r3.u32 - StreamHeapGrowth();   // stream_heap.cpp already took these
     const uint32_t g = Growth();
     if (!g)
         return;
