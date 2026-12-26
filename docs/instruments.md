@@ -1253,6 +1253,8 @@ CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). Fo
                          folder gets one timestamped file per run. Read it with
                          `tools/hitch_report.py <log>`, which has a --selftest. Names that
                          start with `cz:` are places we time and the title does not.
+                         A renderer, audio or file wait of 3 ms or more also logs which guest
+                         functions asked for it (not on Windows: no symbol lookup there yet).
                          Cost, one run each way at the crowd: +0.2 ms of Main Thread CPU a
                          frame (4.2 to 4.4), frame time unchanged at the 30 fps cap.
                          Windows: the CPU split is written but not yet built or run there

@@ -11,6 +11,7 @@
 // tables in memory. Formatting and file writes happen on a thread of their own.
 #include "hitch_recorder.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -36,6 +37,11 @@
 #endif
 #include <windows.h>
 #include <intrin.h>
+#endif
+
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#include <execinfo.h>
 #endif
 
 #include "guest_thread.h"
@@ -72,7 +78,7 @@ struct PerThread
 };
 struct Record
 {
-    char kind;   // F, P, D, X, C
+    char kind;   // F, P, D, X, C, W
     double t, ms;
     uint64_t frame = 0;
     double cpu = -1, wait = 0, longest = 0;
@@ -80,6 +86,7 @@ struct Record
     uint32_t draws = 0;
     const char* state = "";
     std::vector<std::pair<int, Row>> rows;   // name id, values
+    std::vector<void*> stack;                // W: host return addresses, innermost first
 };
 
 FILE* g_file = nullptr;
@@ -98,6 +105,7 @@ thread_local std::shared_ptr<PerThread> t_mine;
 // Main Thread's is read.
 thread_local double t_waitMs = 0, t_longestMs = 0;
 thread_local int t_longestKind = -1;
+thread_local bool t_isMain = false;   // set by the first GameFrame
 
 double NowMs()
 {
@@ -180,6 +188,35 @@ double CpuSinceLastMs() { return -1; }   // Windows on Arm: no time stamp counte
 bool CpuCheck(double&, double&) { return false; }
 #endif
 
+// The guest functions on a host stack, innermost first, as "8226D4C8<8226FF00<...". Looked up
+// by symbol name, because the recompiled code does not keep the guest's return addresses
+// (docs/register-locals.md). A lookup is slow, so it is done here on the writer's thread.
+std::string GuestCallers(const std::vector<void*>& stack)
+{
+    std::string out;
+#if !defined(_WIN32)
+    std::string last;
+    int found = 0;
+    for (void* pc : stack)
+    {
+        Dl_info di{};
+        const char* at = dladdr(pc, &di) && di.dli_sname ? strstr(di.dli_sname, "sub_") : nullptr;
+        if (!at || strlen(at) < 12)
+            continue;
+        const std::string fn(at + 4, 8);
+        if (fn == last)   // a hook and the function it wraps
+            continue;
+        last = fn;
+        if (found++ == 0)   // the wait itself
+            continue;
+        if (found > 9)
+            break;
+        out += (out.empty() ? "" : "<") + fn;
+    }
+#endif
+    return out.empty() ? "?" : out;
+}
+
 void Writer()
 {
     std::vector<Record> batch;
@@ -207,6 +244,9 @@ void Writer()
             }
             else if (r.kind == 'P')
                 fprintf(g_file, "P %.3f %.3f %u\n", r.t, r.ms, r.draws);
+            else if (r.kind == 'W')
+                fprintf(g_file, "W %.3f %.3f %s|%s\n", r.t, r.ms, GuestCallers(r.stack).c_str(),
+                        r.state);
             else if (r.kind == 'C')
                 fprintf(g_file, "C %.3f %.3f %.3f\n", r.t, r.ms, r.cpu);
             else if (r.kind == 'X')
@@ -245,6 +285,7 @@ bool Open()
           "# F t_ms frame ms cpu_ms wait_ms longest_wait_ms wait_kind state id:ms:self_ms:calls...\n"
           "# P t_ms ms draws (present call)   D t_ms ms (on the screen)\n"
           "# X t_ms (the display took over 100 ms, or could not say: no D for this frame)\n"
+          "# W t_ms ms callers|name (a long wait on the Main Thread, and who asked for it)\n"
           "# C t_ms cycles_ms thread_times_ms (Windows: two totals of cpu_ms that must agree)\n",
           g_file);
     g_epoch = Clock::now();
@@ -391,6 +432,7 @@ void GameFrame()
 {
     if (!On())
         return;
+    t_isMain = true;
     static double lastT = -1;
     static uint64_t frame = 0;
     static std::map<std::pair<const PerThread*, uint32_t>, int> ids;
@@ -499,13 +541,36 @@ void DisplayLost()
 
 namespace
 {
+// A wait worth explaining: who asked for it goes in the log too. Main Thread only.
+constexpr double kLongWaitMs = 3;
+void NoteLongWait(uint32_t id, double ms)
+{
+#if !defined(_WIN32)
+    if (id < HitchRecorder::kRendererIdle || ms < kLongWaitMs || !HitchRecorder::t_isMain)
+        return;
+    void* pcs[40];
+    const int n = backtrace(pcs, 40);
+    HitchRecorder::Record r{ 'W', HitchRecorder::NowMs(), ms };
+    r.state = HitchRecorder::kOurs[id];
+    r.stack.assign(pcs, pcs + std::max(0, n));
+    HitchRecorder::Push(std::move(r));
+#else
+    (void)id, (void)ms;
+#endif
+}
+
 struct Timed
 {
     const uint8_t* base;
     uint32_t id;
     double t0;
     Timed(const uint8_t* b, uint32_t i) : base(b), id(i), t0(HitchRecorder::NowMs()) {}
-    ~Timed() { HitchRecorder::Submitted(base, id, HitchRecorder::NowMs() - t0); }
+    ~Timed()
+    {
+        const double ms = HitchRecorder::NowMs() - t0;
+        HitchRecorder::Submitted(base, id, ms);
+        NoteLongWait(id, ms);
+    }
 };
 }   // namespace
 

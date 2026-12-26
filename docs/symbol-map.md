@@ -140,3 +140,15 @@ under 0.1 ms. No file wait and no renderer wait was seen in play.
 The one late frame on screen was not the game's: when the world first appears, one frame
 uploads about 705 textures (41 MB), with 33 to 50 ms booked to decoding them. It happened in
 three runs of three, and the frame stayed up 56 to 59 ms in the two that were recorded.
+
+**First play session (2026-12-26, same machine, 30 fps, 76 s of settled play).** 21 late game
+frames, and 19 of them were `Render_WaitUntilIdle`: the wait nearly always took about 66.5 ms,
+two frames at 30 fps. That fits the title running two frames ahead of the screen and the wait
+lasting until both have been shown, rather than the renderer having 66 ms of work; the
+mechanism is not confirmed. The other two were one wait for the audio thread (129 ms, with
+106 ms of renderer waits in the same frame) and one frame of 110 ms of computing in the
+update, not yet named. So suspect 3, or its relatives, is the first one play has blamed.
+
+Not every one of them was seen: 5 frames stayed on screen too long, 3 of them the game's, 1
+behind the renderer and 1 after the game. A late game frame can still show as a jump in
+movement when no frame was late on screen.

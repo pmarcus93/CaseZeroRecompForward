@@ -55,6 +55,7 @@ LOST_MS = 100.0                 # the runtime stops waiting for a frame after th
 WAIT_KIND = {0: 'one object', 1: 'several objects', 2: 'a sleep', 3: 'the GPU fence'}
 PLAY = {'InGame', 'InGameTut1', 'GameShow'}
 RENDERER_WAIT = 'WaitForDraw(ms)'
+RENDERER_WAITS = (RENDERER_WAIT, 'cz:wait until the renderer is idle')
 FENCE = 3
 OUTSIDE = 'outside every scope'
 GAME, BEHIND, AFTER = 'the game', 'behind the renderer', 'after the game'
@@ -137,7 +138,7 @@ def stopped(f):
 def behind_renderer(f, split, grew):
     """Was this frame late because the game stood waiting for the Draw Thread or the GPU?"""
     return split['waiting'] > max(split['working'], split['stopped']) and (
-        grew[0][0] == RENDERER_WAIT or f.kind == FENCE)
+        grew[0][0] in RENDERER_WAITS or f.kind == FENCE)
 
 
 def playing(frames, everything):
@@ -252,6 +253,26 @@ def report(r, listing):
                 f'{t / 1000:.1f}s +{e:.0f}' for t, _, e, _ in other[:listing]) or 'none'))
 
 
+def long_waits(lines, frames, ok):
+    """{(what, callers): [ms, ...]} for the long waits inside the frames judged. A W line is
+    written inside its frame, and a frame's time is its end."""
+    ends, out = [f.t for f in frames], collections.defaultdict(list)
+    for line in lines:
+        if line.startswith('W ') and '|' in line:
+            t, ms, rest = line[2:].rstrip('\n').split(' ', 2)
+            if bisect.bisect_left(ends, float(t)) in ok:
+                callers, name = rest.split('|', 1)
+                out[name, callers].append(float(ms))
+    return out
+
+
+def report_waits(waits):
+    if waits:
+        print('\nwho asked for the long waits (innermost caller first)')
+        for (name, callers), ms in sorted(waits.items(), key=lambda kv: -sum(kv[1])):
+            print(f'  {len(ms):3d} x {statistics.median(ms):6.1f} ms  {name}\n        {callers}')
+
+
 def selftest():
     """Synthetic 30 fps play with a planted hitch of every kind. Each has to be found, named
     and put on the right side. The last four are mistakes an earlier version made."""
@@ -306,6 +327,10 @@ def selftest():
         bad.append('CPU figures kept although the cross-check failed')
     if got != want:
         bad.append(f'causes: got {got}, want {want}')
+    w = long_waits(['W 66.5 20.0 AAAAAAAA<BBBBBBBB|cz:x', 'W 9999999 5 C|cz:x'], r['frames'],
+                   set(range(5)))
+    if w != {('cz:x', 'AAAAAAAA<BBBBBBBB'): [20.0]}:
+        bad.append(f'long waits: got {dict(w)}')
     if sides != want_sides:
         bad.append(f'screen hitches: got {sides}, want {want_sides}')
     print('selftest: ' + ('; '.join(bad) or 'ok'))
@@ -325,7 +350,10 @@ def main():
     if not args.log:
         ap.error('a log file is needed')
     with open(args.log, encoding='utf-8', errors='replace') as fh:
-        report(analyse(*parse(fh), args.all), args.list)
+        lines = fh.readlines()
+    result = analyse(*parse(lines), args.all)
+    report(result, args.list)
+    report_waits(long_waits(lines, result['frames'], set(result['ok'])))
 
 
 if __name__ == '__main__':
