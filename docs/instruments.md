@@ -3927,6 +3927,10 @@ CZ_VK_NO_TEX_WORKERS=1  **the control arm for async texture decode.** First-sigh
                   decode on `cz-draw` (the pre-change path byte for byte). Prints
                   `[texasync] ON|OFF` once. Also forced off by `CZ_VK_NO_SUBMIT` and the mip
                   guard verifier arms, which write shared diagnostic globals.
+CZ_VK_TEX_BARRIER_EACH=1  the control arm for the upload batch's barriers
+                  (`docs/first-world-frame.md`): a barrier pair per texture, not one for all.
+CZ_VK_TEX_FREE_INLINE=1  the control arm for freeing a burst's decode buffers on a worker
+                  (`docs/first-world-frame.md`): `cz-draw` frees them before the submit.
 CZ_VK_NO_COPY_QUEUE=1  the control arm for the dedicated texture-upload transfer queue.
                   When the device exposes a non-graphics queue family with TRANSFER and
                   timeline semaphores, texture copies are submitted there and the frame's
