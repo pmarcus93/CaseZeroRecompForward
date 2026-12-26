@@ -9,6 +9,7 @@
 
 #include "../cpu/guest_thread.h"
 #include "../gpu/pump_split.h"
+#include "../kernel/heap.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -86,6 +87,43 @@ double MemoryMb()
     }
     return mb;
 #endif
+}
+
+// Windows: what the process has committed. The working set above leaves out pages the system
+// has taken back, so a leak nobody touches would not show in it. -1 elsewhere.
+double PrivateMb()
+{
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS_EX m{};
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(),
+                                reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m), sizeof m))
+        return double(m.PrivateUsage) / 1048576.0;
+#endif
+    return -1.0;
+}
+
+// What the system could still give out without swapping. -1 where it is not told.
+double SystemFreeMb()
+{
+#if defined(_WIN32)
+    MEMORYSTATUSEX m{};
+    m.dwLength = sizeof m;
+    if (GlobalMemoryStatusEx(&m))
+        return double(m.ullAvailPhys) / 1048576.0;
+#elif !defined(__APPLE__)
+    double mb = -1.0;
+    if (FILE* f = fopen("/proc/meminfo", "r"))
+    {
+        char line[128];
+        unsigned long long kb = 0;
+        while (mb < 0.0 && fgets(line, sizeof line, f))
+            if (sscanf(line, "MemAvailable: %llu kB", &kb) == 1)
+                mb = double(kb) / 1024.0;
+        fclose(f);
+    }
+    return mb;
+#endif
+    return -1.0;
 }
 
 struct Totals
@@ -169,6 +207,34 @@ Snapshot Read()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_shown;
+}
+
+bool MemoryLogDue()
+{
+    static Clock::time_point next{};
+    const auto now = Clock::now();
+    if (now < next)
+        return false;
+    next = now + std::chrono::seconds(10);
+    return true;
+}
+
+void MemoryLog(const GpuMemory& gpu)
+{
+    static const Clock::time_point start = Clock::now();
+    char priv[32] = "", sys[40] = "", used[64] = "";
+    if (const double mb = PrivateMb(); mb >= 0.0)
+        snprintf(priv, sizeof priv, " (private %.0f)", mb);
+    if (const double mb = SystemFreeMb(); mb >= 0.0)
+        snprintf(sys, sizeof sys, ", system free %.0f", mb);
+    if (gpu.usedMb >= 0.0)
+        snprintf(used, sizeof used, " | gpu %.0f of %.0f", gpu.usedMb, gpu.budgetMb);
+    fprintf(stderr,
+            "[mem] %.0f s, MB: process %.0f%s, game heap %.0f%s%s | textures %zu in %.0f "
+            "(blocks %.0f) | pipelines %zu\n",
+            std::chrono::duration<double>(Clock::now() - start).count(), MemoryMb(), priv,
+            double(g_heap.UsedBytes()) / 1048576.0, sys, used, gpu.textures, gpu.textureMb,
+            gpu.blockMb, gpu.pipelines);
 }
 
 }   // namespace PerfStats
