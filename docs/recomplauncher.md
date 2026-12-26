@@ -57,8 +57,14 @@ then **Add a build** and pick the unpacked download. Its Developer tab lists any
 
 ## State (2026-12-26)
 
-- **Windows:** `--prepare` and `--play` checked by hand with the launcher's variables set. Not yet
-  run from RecompLauncher itself.
+- **Windows:** run from RecompLauncher 0.95 Beta 2, with the packaged build added under Developer
+  tools: a wrong file was refused with our message, the setup finished (34 s; a first one took about
+  80 s and that was not explained), settings changed on its page reached the game, and Play went to
+  the title screen. Its Developer tab had no errors. Not tried there: gameplay, saves and backups,
+  and updating from one release to the next.
+- **A wrong `.iso` tag** shows beside our package in its setup window. It is what that launcher
+  shows for any file with no extension, and `extensions` cannot say "none". Its file picker does
+  show every file, and our label says that the file has no extension.
 - **Linux and Steam Deck:** not run. It installs the AppImage, never our Steam Deck archive, so a
   Deck player gets the desktop defaults (1280x720 in a window, zombie detail 2.0) and changes them
   in its settings page.
