@@ -1845,6 +1845,11 @@ CZ_VK_RES=WxH      **the internal resolution**, and since part 71 it PRINTS `[vk
                    not. The present readback costs the scale SQUARED: 3.5 MB/frame at 1x,
                    14.1 at 2x, so read `readback` in `CZ_VK_PROFILE` before blaming
                    anything else for a frame time here
+(always on)        **`[mem]`, one line every 10 s in every log**: the process, the game's own
+                   heap, the system's free memory, the GPU's use and budget over all heaps
+                   (`VK_EXT_memory_budget`), the texture cache's count and size, the 32 MB
+                   blocks its images live in, and the pipelines. For growth over a long
+                   session (issue #54): read which column climbs with `process` or `gpu`
 CZ_FPS_LOG=N       the frame rate, every N seconds, mean AND median, and nothing else.
                    The point is the BILL: every other frame-rate instrument here costs
                    enough to change the answer (`CZ_VK_PROFILE` 2-4 ms/frame,
