@@ -4201,7 +4201,7 @@ CZ_ZOMBIE_HEAP_GROWTH_MB=N  move N MiB (1..64) from the SW Texture heap (sub_824
 ## The title's heaps: which one ran out, and how full each gets (2026-12-26)
 
 ```
-[gameheap] "..."    always on, 20 lines at most: a failed assert inside the title's allocator
+[gameheap] "..."    always on, 6 lines a heap at most: a failed assert inside the title's allocator
                     (sub_8277E778), with the heap's number and name, the bytes asked, and the
                     total and largest free bytes. The title's own print of this goes nowhere,
                     and the fault that follows is guest 0x1C (gotcha 644).

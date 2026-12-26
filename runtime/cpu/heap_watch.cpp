@@ -86,9 +86,11 @@ PPC_FUNC(sub_8277BE30)
 {
     if (ctx.r4.u32 == 0 && !t_inside)
     {
-        static std::atomic<uint32_t> logged{ 0 };
+        // The limit is per heap, and counted only for a line that prints: one noisy heap must
+        // not use up the line that names the heap a crash is about.
+        static std::atomic<uint32_t> logged[kHeaps];
         const uint32_t heap = ctx.r3.u32, text = ctx.r5.u32;
-        if (logged.fetch_add(1) < 20 && heap < kHeaps && PPC_LOAD_U32(kBases + heap * 4))
+        if (heap < kHeaps && PPC_LOAD_U32(kBases + heap * 4) && logged[heap].fetch_add(1) < 6)
         {
             t_inside = true;
             const uint32_t free = Ask(__imp__sub_8277C288, ctx, base, heap);
@@ -124,6 +126,10 @@ PPC_FUNC(sub_8277E778)
             t_inside = false;
         }
     }
+    // Restored after: a failed assert dumps the heap (sub_8277AEE8), and that allocates too,
+    // before the failed allocation's own assert logs its size.
+    const uint32_t outer = t_size;
     t_size = ctx.r3.u32;
     __imp__sub_8277E778(ctx, base);
+    t_size = outer;
 }
