@@ -14,6 +14,8 @@
 // more, and zombie_heap.cpp's sub_82483860 returns GROWTH less.
 //
 // CZ_STREAM_HEAP_GROWTH_MB=N picks another amount (0..32); 0 is the title's size, the control.
+// With CZ_ZOMBIE_HEAP_GROWTH_MB set (mods) the default is 0: that setup takes its bytes from
+// the same heap, and was measured without this.
 #include "stream_heap.h"
 
 #include <cstdio>
@@ -34,7 +36,8 @@ uint32_t StreamHeapGrowth()
                 return uint32_t(v) << 20;
             fprintf(stderr, "[streamheap] CZ_STREAM_HEAP_GROWTH_MB=%s ignored (0..32)\n", e);
         }
-        return 8u << 20;
+        const char* mods = getenv("CZ_ZOMBIE_HEAP_GROWTH_MB");
+        return mods && *mods ? 0u : 8u << 20;
     }();
     return g;
 }

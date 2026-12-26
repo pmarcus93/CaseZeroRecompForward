@@ -4204,7 +4204,8 @@ CZ_ZOMBIE_HEAP_GROWTH_MB=N  move N MiB (1..64) from the SW Texture heap (sub_824
 CZ_STREAM_HEAP_GROWTH_MB=N  MiB (0..32, default 8) moved from the SW Texture heap
                     (sub_82483860) to the "Streaming world heap" (sub_82483848), which the
                     title makes 27,036,672 bytes and which crashes it when it runs out
-                    (guest 0x1C). 0 = the title's sizes, the control. Logs "[streamheap]
+                    (guest 0x1C). 0 = the title's sizes, the control, and the default when
+                    CZ_ZOMBIE_HEAP_GROWTH_MB is set. Logs "[streamheap]
                     Streaming world heap: 27036672 -> 35425280 bytes" once.
 ```
 
