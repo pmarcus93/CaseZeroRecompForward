@@ -10,34 +10,28 @@ game's busiest street crowd. They do not add up, and your machine will differ.
 
 ## [1.4.1] - 2026-12-26
 
-For Windows, macOS, Linux and the Steam Deck.
+### Shorter hitches
 
-### Smoother play
+Measured on the Mac at 30 fps.
 
-- Shorter hitches when the game waits for the renderer, for example when the pause menu or the
-  map opens. On the Mac at 30 fps those waits went from about 65 ms to between 5 and 14 ms. It
-  needs VSync, a frame cap and a display driver that accepts exact frame times.
-- Shorter hitches when the game sets up or removes many objects with sounds. It waited up to 10 ms
-  for each answer from its own audio thread, and now gets it at once.
-- Shorter hitches when the main menu and the game world first appear. On the Mac at 30 fps the
-  menu's first frame stayed on screen for 50 ms instead of 67, and the world's for 42 to 50 instead
-  of 58.
+- When the game waits for the renderer, for example as the pause menu or the map opens: from about
+  65 ms to between 5 and 14 ms. It needs VSync, a frame cap and a display driver that accepts exact
+  frame times.
+- When the game sets up or removes many objects with sounds. Each answer from its audio thread took
+  up to 10 ms, and now comes at once.
+- When the main menu and the game world first appear: from 67 to 50 ms for the menu, and from 58 to
+  between 42 and 50 ms for the world.
 
-### Long sessions
+### Memory
 
 - Textures from places you have left no longer pile up in graphics memory. They grew to 2 GB after
   an hour and a half of play; the game now frees the oldest ones past 512 MB.
-- The game no longer keeps a copy of every small texture it has ever shown. The copies were loaded
-  at every start and had no limit: 1 GB of memory and disk on one PC. The old file is deleted the
-  first time you start this version.
-
-### World detail
-
-- The game has 8 MB more room for loading the world around you, and 8 MB more for its textures.
-  Loading the main street left only 1.3 MB of the first free, and the game crashes when that
-  runs out.
-- Mods that add zombie types now crash the game unless you set `CZ_ZOMBIE_HEAP_GROWTH_MB=16`. The
-  16 MB above had been set aside for them, and this gives it back to them.
+- The game no longer keeps a copy of every small texture it has ever shown, which took 1 GB of
+  memory and disk on one PC. The old file is deleted the first time you start this version.
+- There is 8 MB more for loading the world around you, and 8 MB more for its textures. Loading the
+  main street left only 1.3 MB of the first free, and the game crashes when that runs out.
+- Mods that add zombie types used that 16 MB, and now crash the game unless you set
+  `CZ_ZOMBIE_HEAP_GROWTH_MB=16`.
 
 ## [1.4.0] - 2026-12-26
 

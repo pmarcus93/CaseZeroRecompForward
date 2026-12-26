@@ -12,17 +12,11 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 
 ---
 
-**Case Zero Recomp Forward** v1.4.1 is a small update with fixes for Windows, macOS, Linux and the Steam Deck.
-
 ## What is new since v1.4.0
 
-- Shorter hitches when you open the pause menu or the map, and when the main menu and the game world first appear.
-- Shorter hitches when the game sets up or removes many objects with sounds.
-- Textures from places you have left no longer pile up in graphics memory during long sessions.
-- The game no longer keeps a copy of every small texture it has ever shown, which took 1 GB of memory and disk on one PC.
+- Shorter hitches when you open the pause menu or the map, when the main menu and the game world first appear, and when many objects with sounds are set up or removed.
+- Old textures no longer pile up in memory or on disk. This could improve the slowdown in long sessions on devices like the Steam Deck ([#54](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/issues/54)), but I haven't confirmed it on a Deck yet.
 - More memory for loading the world around you.
-
-The memory changes could improve the slowdown some players may see in long sessions on devices like the Steam Deck ([#54](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/issues/54)). I haven't confirmed this on a Deck yet.
 
 See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.1/CHANGELOG.md) for the full list.
 
@@ -43,7 +37,7 @@ See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_R
 
 Saves and settings carry over. To skip reinstalling the game, move the `assets` folder from your old game folder into the new one, replacing the one there.
 
-**If you use a mod that adds zombie types**, set `CZ_ZOMBIE_HEAP_GROWTH_MB=16`, or the game will crash. On Windows, Linux and the Steam Deck, add it as a line in `cz_defaults.env`, next to the game's executable. The memory that was set aside for those mods now goes to the world.
+**If you use a mod that adds zombie types**, set `CZ_ZOMBIE_HEAP_GROWTH_MB=16`, or the game will crash. On Windows, Linux and the Steam Deck, add it as a line in `cz_defaults.env`, next to the game's executable.
 
 ## If something goes wrong
 
