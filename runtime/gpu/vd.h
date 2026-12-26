@@ -147,6 +147,10 @@ VdGraphicsState Vd_GetState();
 struct _XVIDEO_MODE;
 void Vd_FillVideoMode(_XVIDEO_MODE* mode);
 
+// The renderer says, at every present, whether it asked for a time on screen. Queued frames are
+// released early only while it does.
+void Vd_FramesSpaced(bool spaced);
+
 // Around the title's own wait for an idle renderer (cpu/hitch_recorder.cpp hooks it): while one
 // runs, queued frames are released without waiting for their vblanks (CZ_IDLE_DRAIN=0: not).
 void Vd_IdleWait(bool begin);

@@ -1,7 +1,8 @@
 # The title's wait for an idle renderer
 
 Status (2026-12-26): works in automated runs on macOS at 30 fps and in one play session (30, then
-60 fps); on by default on every platform since 2026-12-26, `CZ_IDLE_DRAIN=0` is the control. Owed: the frame cap off, Windows.
+60 fps); on by default since 2026-12-26, `CZ_IDLE_DRAIN=0` is the control. It acts only while
+frames are given an exact time on screen (last section). Owed: Windows.
 
 ## The problem
 
@@ -106,3 +107,30 @@ What the switch removes is the wait. The extra frame's step stays, and on screen
 around the 9 waits was shown for 33 ms. Removing that step too would mean not showing the extra
 frame; not tried. The hitch log's `R` lines (long waits for the ring to reach a fence, with the
 fence numbers) are what showed the second swap.
+
+## Where it acts, and the late-frame rule (review, 2026-12-26)
+
+A frame released early needs something to space it on screen. The renderer says at each present
+whether it asked for an absolute display time (`Vd_FramesSpaced`), and queued frames are released
+early only while it does. So the wait keeps its full length with VSync off, with the cap off, and
+on a display that takes only relative times (NVIDIA's Windows driver on an Optimus laptop panel),
+where nobody has tried it. The log says which: `[vd] a wait for the renderer ...`. With VSync off
+on the Mac the waits are back at 64 to 66 ms.
+
+`CZ_CAP_LATE`, on by default on Windows and iPadOS and off on macOS, releases a late frame early.
+It timed a frame from the last release, and a release brought forward made the next frames look
+late, so it took back the borrowed time. A release now counts from when its vblank was due.
+Pause menu route on the Mac with `CZ_CAP_LATE=1`, 9 waits, one run each, refreshes (120 Hz) each of
+the last 900 frames was held:
+
+| | 2 | 4 (even) | 6 |
+|---|---|---|---|
+| before | 43 | 843 | 13 |
+| after | 14 | 871 | 14 |
+| `CZ_IDLE_DRAIN=0` | 2 | 895 | 2 |
+| after, `CZ_CAP_LATE=0` (the Mac's default) | 3 | 893 | 3 |
+
+The pairs left (17 then 50 ms) are not in the targets, which are 4 refreshes apart in 896 of 899.
+In that run most frames were handed over 18 to 22 ms before their target and shown 26 ms after it,
+two refreshes later than frames handed over earlier. A frame released early is one of those, so it
+comes out on time between late ones. Not fixed: it needs a longer lead in the present pacing.

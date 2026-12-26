@@ -358,6 +358,10 @@ std::atomic<uint64_t> g_idleTicks{ 0 };
 // the time of its wait back to make the next frame in, and the frames released early keep
 // their places on screen (Vd_BorrowedNs tells the pacer how far ahead they are).
 std::atomic<uint64_t> g_borrowedNs{ 0 };
+// Only while presents carry a display time of their own. Without one (VSync off, no cap, a
+// display that takes no targets, or relative ones, which nobody has tried this with) the
+// frames released early would be shown as they come, with a gap after them.
+std::atomic<bool> g_framesSpaced{ false };
 constexpr int kMaxBorrowedVblanks = 6;   // two queued frames are four; the rest is slack
 
 bool IdleDrainOn()
@@ -900,7 +904,9 @@ void GraphicsInterruptPump()
                 if (done != releasesSeen)
                 {
                     releasesSeen = done;
-                    releasedAt = now;
+                    // A release brought forward (the idle wait, below) counts from the time
+                    // its vblank was due, or the rule here would take back the borrowed time.
+                    releasedAt = std::max(now, nextVblankAt - std::chrono::microseconds(periodUs));
                 }
                 const uint32_t head = PPC_LOAD_U32(userData + kDeviceSwapHead);
                 if (head != PPC_LOAD_U32(userData + kDeviceSwapTail) && CapLateArm())
@@ -925,6 +931,7 @@ void GraphicsInterruptPump()
                                        : 0,
                                    std::memory_order_release);
             if (now < nextVblankAt && userData && IdleDrainOn() &&
+                g_framesSpaced.load(std::memory_order_relaxed) &&
                 nextVblankAt - now < period * kMaxBorrowedVblanks &&
                 g_idleWaiters.load(std::memory_order_acquire) > 0 &&
                 PPC_LOAD_U32(userData + kDeviceSwapHead) !=
@@ -1334,6 +1341,17 @@ void Vd_StepAfterIdle(bool inPlay)
         }
     }
     last = Clock::now();
+}
+
+void Vd_FramesSpaced(bool spaced)
+{
+    if (g_framesSpaced.exchange(spaced, std::memory_order_relaxed) == spaced)
+        return;
+    static int lines = 0;   // one caller, the presenting thread
+    if (IdleDrainOn() && lines++ < 8)
+        fprintf(stderr, "[vd] a wait for the renderer %s\n",
+                spaced ? "releases queued frames at once: each has its own time on screen"
+                       : "lets queued frames wait for their vblanks: nothing spaces them on screen");
 }
 
 uint64_t Vd_BorrowedNs() { return g_borrowedNs.load(std::memory_order_acquire); }

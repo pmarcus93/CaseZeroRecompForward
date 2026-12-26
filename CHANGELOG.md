@@ -13,7 +13,8 @@ game's busiest street crowd. They do not add up, and your machine will differ.
 ### Smoother play
 
 - Shorter hitches when the game waits for the renderer, for example when the pause menu or the
-  map opens. On the Mac at 30 fps those waits went from about 65 ms to between 5 and 13 ms.
+  map opens. On the Mac at 30 fps those waits went from about 65 ms to between 5 and 14 ms. It
+  needs VSync, a frame cap and a display driver that accepts exact frame times.
 - Shorter hitches when the game sets up or removes many objects with sounds. It waited up to 10 ms
   for each answer from its own audio thread, and now gets it at once.
 - The long frame when a level starts is shorter: on the Mac, 148 ms of work instead of 183.
