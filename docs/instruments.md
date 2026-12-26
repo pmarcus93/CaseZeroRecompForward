@@ -451,6 +451,8 @@ CZ_NO_XMA_DECODE=1 **the control arm for sound.** Contexts still allocate, the r
                    on the SAME binary, and it is what established that the prologue
                    cinematic's freeze was audio: 10,527 frames on one camera fingerprint
                    with it set, 159 without
+CZ_AUDIO_DUMP=file  every frame the title mixed, raw 48 kHz stereo floats (front and centre),
+                   also with CZ_NO_AUDIO_OUT=1: for comparing the sound of two runs
 CZ_NO_AUDIO_OUT=1  keep the whole pipeline — pump, decode, mix — and open no device.
                    Separates "the guest produced audio" from "we played it", and it is
                    what a headless gate run wants: a machine with no sound card must not
