@@ -109,6 +109,26 @@ bool ValidFpsCap(long v)
     return v == 0 || (v >= 20 && v <= 500);
 }
 
+// What a fresh install has. Settings_UseLauncherDefaults replaces it.
+State g_fresh;
+
+// Every Steam Deck model names itself in its firmware tables. SteamDeck=1 is Steam's own
+// variable, for a system that hides those.
+bool OnSteamDeck()
+{
+    if (const char* e = getenv("SteamDeck"); e && !strcmp(e, "1"))
+        return true;
+    char name[32] = {};
+    if (FILE* f = fopen("/sys/devices/virtual/dmi/id/product_name", "r"))
+    {
+        if (!fgets(name, sizeof name, f))
+            name[0] = 0;
+        fclose(f);
+    }
+    name[strcspn(name, "\r\n")] = 0;
+    return !strcmp(name, "Jupiter") || !strcmp(name, "Galileo");   // LCD, OLED
+}
+
 std::mutex g_mutex;
 State g_state;
 std::string g_path;
@@ -209,9 +229,10 @@ static void LoadLocked(const std::string& path)
         // where the player has nothing else to read.
         static const char* const kModeName[4] = { "windowed", "borderless fullscreen",
                                                   "fullscreen", "?" };
-        fprintf(stderr, "[settings] no %s yet — using defaults (%s, %ux%u, "
-                        "vsync off, shadow high)\n", g_path.c_str(),
-                kModeName[unsigned(g_state.displayMode) & 3], g_state.resW, g_state.resH);
+        fprintf(stderr, "[settings] no %s yet — using defaults (%s, %ux%u, vsync %s, "
+                        "msaa %d, fps cap %d, shadow high)\n", g_path.c_str(),
+                kModeName[unsigned(g_state.displayMode) & 3], g_state.resW, g_state.resH,
+                g_state.vsync ? "on" : "off", g_state.msaa, g_state.fpsCap);
         return;
     }
     char line[256];
@@ -741,9 +762,36 @@ const char* Settings_MetalFxModeName(int mode)
     return mode > 0 ? "ON" : "OFF";
 }
 
+void Settings_UseLauncherDefaults()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    State d;
+    d.displayMode = CzDisplayMode::Borderless;
+    d.resW = 1920;
+    d.resH = 1080;
+    d.fpsCap = 60;
+    d.vsync = true;
+    d.msaa = 0;
+    d.shadowBiasX100 = 100;
+    // One Linux download serves the Deck too there, so its panel and its GPU are known only
+    // at run time. The same two values as the Deck build's.
+    const bool deck = OnSteamDeck();
+    if (deck)
+    {
+        d.resH = 800;
+        d.resW = 1280;
+        d.crowdLodX10 = 10;
+    }
+    g_fresh = d;
+    g_state = d;
+    fprintf(stderr, "[settings] RecompLauncher defaults, for a %s\n",
+            deck ? "Steam Deck" : "PC or Mac");
+}
+
 CzSettingsDefaults Settings_Defaults()
 {
-    const State d;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const State& d = g_fresh;
     return { d.displayMode, d.resW, d.resH, d.vsync, d.shadowTier, d.msaa, d.fpsCap, d.fov,
              d.exposureX10, d.crowdLodX10, d.worldLodX10, d.shadowBiasX100, d.metalfx,
              d.mouseSens, d.language, d.skipIntroLogos, d.padLayout, d.perfPanel,

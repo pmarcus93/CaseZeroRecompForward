@@ -39,6 +39,28 @@ The unpack writes `default.xex` last, so a setup stopped halfway is never taken 
 **Why `--play` is an argument** and not implied by `RECOMPLAUNCHER=1`: that variable is also set when
 the player skipped the setup, and then our own launcher is what installs the game.
 
+## Default settings
+
+A start with `RECOMPLAUNCHER_DATA` has defaults of its own (`Settings_UseLauncherDefaults`), because
+that launcher is also a TV and handheld front end, where a 1280x720 window with no cap is a poor
+first start. `--prepare` writes them when there is no settings file. A saved setting always wins, so
+an update never changes one.
+
+| setting | our own downloads | PC and Mac | Steam Deck |
+|---|---|---|---|
+| display mode | window | borderless | borderless |
+| resolution | 1280x720 | 1920x1080 | 1280x800 |
+| frame cap | off | 60 | 60 |
+| VSync | off | on | on |
+| MSAA | 2x | off | off |
+| shadow bias | 0.25 | 1.00 (the game's own) | 1.00 |
+| zombie detail | 2.0 | 2.0 | 1.0 |
+
+They are in the runtime because the manifest's `new` block has one set for every system, and one
+Linux download serves the Deck too. A Deck is recognised by its firmware's product name, `Jupiter`
+or `Galileo`, or by Steam's `SteamDeck=1`. The manifest's `defaults` repeat the PC column, for the
+settings page before the setup has run: change both together.
+
 ## Saves from before
 
 A player who already has saves starts without them there, because the folder is a new one. Its rules
@@ -55,6 +77,18 @@ python3 tools/check_recomplauncher.py --schema schema.json   # and against their
 To try a build before it is released: RecompLauncher, Settings, Developers, turn on Developer tools,
 then **Add a build** and pick the unpacked download. Its Developer tab lists any problem.
 
+On each system, with a build that was not set up before:
+
+1. The Developer tab shows no error.
+2. A wrong file is refused with our message, and the real package sets up.
+3. The settings page shows the defaults above, and a change there reaches the game.
+4. Play goes straight to the game. A save made there loads after a restart.
+5. Nothing new is outside the game's folder: no `Dead Rising 2 Case Zero` folder in the usual places
+   (README, Saves and settings), nor a new pipeline cache.
+6. Mac: the app opens with no security message. Do this one with a build that the launcher
+   downloaded, because adding a folder does not test it.
+7. Steam Deck: the settings page shows 1280 x 800 and zombie detail 1.0, in desktop and in game mode.
+
 ## State (2026-12-26)
 
 - **Windows:** run from RecompLauncher 0.95 Beta 2, with the packaged build added under Developer
@@ -66,10 +100,10 @@ then **Add a build** and pick the unpacked download. Its Developer tab lists any
   shows for any file with no extension, and `extensions` cannot say "none". Its file picker does
   show every file, and our label says that the file has no extension.
 - **Linux and Steam Deck:** not run. It installs the AppImage, never our Steam Deck archive, so a
-  Deck player gets the desktop defaults (1280x720 in a window, zombie detail 2.0) and changes them
-  in its settings page.
-- **Mac:** not run. Open question: whether the app still needs the `xattr` step when that launcher
-  downloaded it.
+  Deck's defaults (above) come from recognising it at run time. That was checked only with
+  `SteamDeck=1` on Windows, not on a Deck, and whether a Deck holds 60 fps in crowds is unknown.
+- **Mac:** not run. Its source says that files it downloads carry no quarantine mark, so the `xattr`
+  step should not be needed there. A build copied to the Mac by hand can still need it.
 - **MetalFX** has no row in its settings page, because the file cannot limit a row to one system.
   It is in the in-game settings menu.
 - **Listing:** its catalogue has the original project's v1.1.3. This fork has to be submitted from

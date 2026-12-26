@@ -65,7 +65,7 @@
         { "label": "3840 x 1600", "set": {"res_w": "3840", "res_h": "1600"} },
         { "label": "3840 x 2160", "set": {"res_w": "3840", "res_h": "2160"} }
       ],
-      "defaults": { "res_w": "1280", "res_h": "720" }
+      "defaults": { "res_w": "1920", "res_h": "1080" }
     },
     {
       "id": "display_mode",
@@ -77,7 +77,7 @@
         { "label": "Borderless", "set": {"display_mode": "1"} },
         { "label": "Fullscreen", "set": {"display_mode": "2"} }
       ],
-      "defaults": { "display_mode": "0" }
+      "defaults": { "display_mode": "1" }
     },
     {
       "id": "vsync",
@@ -85,7 +85,7 @@
       "help": "Shows each frame in step with the screen.",
       "group": "Display",
       "choices": [{"label": "Off", "set": {"vsync": "0"}}, {"label": "On", "set": {"vsync": "1"}}],
-      "defaults": { "vsync": "0" }
+      "defaults": { "vsync": "1" }
     },
     {
       "id": "frame_cap",
@@ -103,7 +103,7 @@
         { "label": "144", "set": {"fps_cap": "144"} },
         { "label": "240", "set": {"fps_cap": "240"} }
       ],
-      "defaults": { "fps_cap": "0" }
+      "defaults": { "fps_cap": "60" }
     },
     {
       "id": "fov",
@@ -135,7 +135,7 @@
         { "label": "2x", "set": {"msaa": "2"} },
         { "label": "4x", "set": {"msaa": "4"} }
       ],
-      "defaults": { "msaa": "2" }
+      "defaults": { "msaa": "0" }
     },
     {
       "id": "zombie_detail",

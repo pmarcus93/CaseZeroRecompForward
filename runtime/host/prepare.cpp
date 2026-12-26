@@ -177,7 +177,7 @@ int Run(int argc, char** argv)
                         ? "The game's shaders could not be prepared. The lines above say why."
                         : "The game could not be set up. The lines above say why.");
 
-    // 5. The settings file, with this build's defaults, so that a launcher's settings page
+    // 5. The settings file, with the defaults of this start (Settings_UseLauncherDefaults), so that a launcher's settings page
     // shows what the game will really use.
     ContentSetRootFromGameDir(HostPaths::Game().string());
     const fs::path settings = ContentSettingsDir() / "cz_settings.txt";

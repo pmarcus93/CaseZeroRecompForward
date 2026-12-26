@@ -271,6 +271,11 @@ struct CzSettingsDefaults
 };
 CzSettingsDefaults Settings_Defaults();
 
+// The defaults for a game that RecompLauncher starts (docs/recomplauncher.md): full screen at
+// 1080p and 60 fps, or the Steam Deck's own size on a Deck. A saved setting wins as ever. Call
+// it before Settings_Load.
+void Settings_UseLauncherDefaults();
+
 // What the file said when it was last loaded, for the two settings the title reads once
 // while booting. A later change to either applies at the next launch, and the in-game
 // menu compares against these to say so.
