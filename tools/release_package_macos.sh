@@ -225,6 +225,8 @@ Keep this assets folder next to CaseZeroRecompForward.app: the app finds it by l
 folder it sits in.
 TXT
 cp "$ROOT/LICENSE" "$ROOT/CHANGELOG.md" "$STAGE/"
+# What RecompLauncher reads, beside the app (docs/recomplauncher.md).
+cp "$ROOT/recomplauncher.json" "$STAGE/"
 cp "${CZ_PKG_README:-$ROOT/tools/release/README.md}" "$STAGE/README.md"
 
 mkdir -p "$RES/licenses"

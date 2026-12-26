@@ -213,6 +213,8 @@ Copy-Item (Join-Path $Root "tools\extract_stfs.py") (Join-Path $Stage "tools")
 Copy-Item (Join-Path $Root "LICENSE") $Stage
 Copy-Item (Join-Path $Root "CHANGELOG.md") $Stage
 Copy-Item (Join-Path $Root "tools\release\README.md") $Stage
+# What RecompLauncher reads, at the top of the archive (docs/recomplauncher.md).
+Copy-Item (Join-Path $Root "recomplauncher.json") $Stage -ErrorAction Stop
 Copy-Item (Join-Path $Root "tools\licenses\LICENSE.DXC.txt") (Join-Path $Stage "LICENSE.DXC")
 Copy-Item (Join-Path $Root "tools\licenses\LICENSE.XENIA.txt") (Join-Path $Stage "LICENSE.XENIA")
 
