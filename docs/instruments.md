@@ -1247,6 +1247,10 @@ CZ_DETERMINISTIC_CLOCK=1  the guest clock advances a fixed quantum per PRESENTED
                    never be on for a gate run. PARTIAL: it halves the distinct camera
                    count and takes one pair of runs from 0.2% to 49.6% identical
                    cameras, but a third run still diverges (phase5-notes §6p)
+CZ_AWARD_PP=N            award N PP once, as soon as a player is in a level. 20000000 takes a new
+                         game to level 50 with its skills (45 level-ups seen, 5 to 50). The same
+                         award is on F4 > PLAYER PROGRESSION, and since 2026-12-26 neither needs
+                         the game to have awarded PP first. Use it with CZ_SAVE_DIR
 CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). For every game
                          frame, the title's own timing of each of its subsystems, the main
                          thread's CPU and wait time, and the presents and display times. A
