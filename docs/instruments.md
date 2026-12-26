@@ -1883,8 +1883,21 @@ CZ_VK_RES=WxH      **the internal resolution**, and since part 71 it PRINTS `[vk
 (always on)        **`[mem]`, one line every 10 s in every log**: the process, the game's own
                    heap, the system's free memory, the GPU's use and budget over all heaps
                    (`VK_EXT_memory_budget`), the texture cache's count and size, the 32 MB
-                   blocks its images live in, and the pipelines. For growth over a long
+                   blocks its images live in, how many textures the limit below has freed and
+                   how many of those were built again, and the pipelines. For growth over a long
                    session (issue #54): read which column climbs with `process` or `gpu`
+CZ_VK_TEX_LIMIT_MB=N  **the texture memory limit** (issue #54), 512 by default; `0` = no limit, the
+                   control arm. Past it the textures not drawn for longest are freed, down to a
+                   tenth below it, 16 a frame. A texture drawn in the last 120 frames is always
+                   kept, so a limit too low for the scene is exceeded instead of rebuilding
+                   every frame. Before it, 88 minutes of play held 54,283 textures in 2,080 MB,
+                   and the title's own texture heap is about 184 MB: it streams a place back in
+                   at other addresses, so the old images are rarely asked for again. A freed
+                   slot is reused before a new one, which also keeps a long session away from
+                   the 65,536 slots that resolve snapshots share. Checked on Windows with
+                   `CZ_VK_SYNC_VALIDATION=1` at 32 MB on an unattended roam: 1,133 freed, 60
+                   built again, 7 blocks given back (1 MB blocks in a test build), the same
+                   validation messages as with `0`
 CZ_FPS_LOG=N       the frame rate, every N seconds, mean AND median, and nothing else.
                    The point is the BILL: every other frame-rate instrument here costs
                    enough to change the answer (`CZ_VK_PROFILE` 2-4 ms/frame,
@@ -3397,7 +3410,7 @@ of them at the cache, and only a genuine upload pays these.
 [vk]  base untile: N units over M uploads, X ns/unit
 [vk]  CreateImage xN (D MB device): vkCreateImage ..  memReq ..  vkAllocateMemory ..
                                     bind ..  view ..  -> U us each
-[vk]  image memory: P pooled into B blocks, D dedicated allocations (W KB lost to alignment)
+[vk]  image memory: P pooled into B blocks, D dedicated allocations; G blocks given back, F textures freed by the limit, R of them built again (worst call W ms)
 ```
 
 **Read the RESIDUAL first.** The seven named columns are scopes inside `g_texDecodeNs`, so
@@ -3712,7 +3725,8 @@ CZ_VK_NO_TEX_LRU=1  **the control arm for bindless texture-slot recycling** (imp
                   g_maxDescriptors-1 while a live texture or snapshot still owned it.**
                   The staging-size refusal now runs before a slot is chosen, and a
                   recycled slot after a CreateImage failure goes to a free list, counted
-                  as "texture: slot reused from the failed-build free list" when reused.
+                  as "texture: slot reused from the free list" when reused (the texture memory
+                  limit's freed slots go there too, and are taken before new ones).
                   Re-measured at CZ_VK_MAX_TEXTURES=256 on the DebugJump route, windowed
                   at 720p/30 fps: 277 recycles, no fault (the picture is broken at that
                   cap because resolve snapshots share the counter and are refused).

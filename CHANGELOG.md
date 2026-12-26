@@ -18,6 +18,11 @@ game's busiest street crowd. They do not add up, and your machine will differ.
 - Shorter hitches when the game sets up or removes many objects with sounds. It waited up to 10 ms
   for each answer from its own audio thread, and now gets it at once.
 
+### Long sessions
+
+- Textures from places you have left no longer pile up in graphics memory. They grew to 2 GB after
+  an hour and a half of play; the game now frees the oldest ones past 512 MB.
+
 ## [1.4.0] - 2026-12-26
 
 For Windows, macOS, Linux and the Steam Deck.

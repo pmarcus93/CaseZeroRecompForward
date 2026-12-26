@@ -140,7 +140,10 @@ an M4 Pro, not on the original M1.
   present pacing below): the same pair on the crowd route, then `CZ_VK_PRESENT_PACING=0`.
 - **Two cz-draw items owe an idle-machine A/B/A** (`perf-plan-macos-cz-draw.md` items 2
   and 3, entries below): both campaigns ran on a loaded machine.
-- **Memory growth in long play** is open; resolution changes are ruled out (entry below).
+- **Memory growth in long play**: the texture part has a limit since 2026-12-26
+  (`CZ_VK_TEX_LIMIT_MB` in `instruments.md`; not run on a Mac yet). Private memory outside the
+  textures still grew by 1.3 to 1.4 GB in two sessions of 88 and 64 minutes on Windows.
+  Resolution changes are ruled out (entry below).
 - **Notarisation.** v1.1.3's app is ad-hoc signed; players run
   `xattr -dr com.apple.quarantine` once (issue #8). It needs the paid account.
 - **The gates on this platform (C.5)**, in part: the release gates (below) were run for
