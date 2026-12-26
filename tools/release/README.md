@@ -26,7 +26,7 @@ distance); none block progress.
 * **Keyboard/mouse or a controller — both are first-class.** The keyboard uses the
   Dead Rising 2 PC scheme (WASD + mouse look, left-click attack, right-click aim,
   Space jump, E use; a `kbmap.txt` in this folder, beside
-  `assets`, changes it; [this page](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.1/docs/keyboard-map.md) says how). PlayStation,
+  `assets`, changes it; [this page](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.4.1/docs/keyboard-map.md) says how). PlayStation,
   Xbox and Nintendo Switch Pro controllers get their own button icons, except on the game's
   controls screen, and any other controller SDL recognises works too. On-screen prompts
   switch between keys and buttons depending on which device you touched last.
@@ -116,7 +116,7 @@ itself.
 **Reporting a bug from inside the game: press F9.** The game saves a report: the picture on
 screen, the log for the 60 s before and 15 s after, and your machine (OS, CPU, GPU, driver,
 settings). The last `[bugreport]` line of `cz_runtime.log` says which folder it is in. Open an
-issue at <https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/issues>, say what
+issue at <https://github.com/pmarcus93/CaseZeroRecompForward/issues>, say what
 happened, and attach those files. Nothing is sent by itself. F8 does the same with several
 frames in a row, for something that moves. The oldest reports are deleted past 256 MB, and
 `CZ_BUG_REPORTS=0` turns the keys off.

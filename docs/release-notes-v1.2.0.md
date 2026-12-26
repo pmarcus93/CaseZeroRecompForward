@@ -36,7 +36,7 @@ v1.1.3.
 - **A new launcher and settings menu**: the same three tabs in both, with mouse support, and
   an install that tells you what is wrong when it refuses a file.
 
-The [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.2.0/CHANGELOG.md)
+The [changelog](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.2.0/CHANGELOG.md)
 has the full list.
 
 ## Which file
@@ -55,7 +55,7 @@ start on yours, please open an issue.
 
 **You need your own copy of the game**, as its Xbox 360 package. No game data is
 included. Unpack the download, open it, and choose **Install the Game**.
-[How to install](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.2.0/README.md#how-to-install)
+[How to install](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.2.0/README.md#how-to-install)
 has every step.
 
 **On a Mac**, before the first start, open Terminal, type `xattr -dr com.apple.quarantine` and a

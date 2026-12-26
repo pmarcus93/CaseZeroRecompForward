@@ -21,7 +21,7 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 - Cleaned up unused options in the menus (Leaderboards and Achievements in the pause menu, and the storage device prompts).
 - Connecting a DualSense or DualShock 4 with a USB cable on Windows no longer silences the game.
 
-See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.0/CHANGELOG.md) for the full list.
+See the [changelog](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.4.0/CHANGELOG.md) for the full list.
 
 ## Downloads
 
@@ -32,7 +32,7 @@ See the [changelog](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_R
 | Linux, 64-bit (Ubuntu 22.04 or newer, or equivalent) | `CaseZeroRecompForward-linux-x86_64.AppImage` or `.tar.zst` |
 | Steam Deck | `CaseZeroRecompForward-steamdeck-x86_64.tar.gz` |
 
-**You need your own copy of the game**, as its Xbox 360 package. Unpack the download, open it and choose **Install the Game**. Macs need one extra step first: see [how to install](https://github.com/pmarcus93/Dead_Rising_2_Case_Zero_Xenon_Recomp/blob/v1.4.0/README.md#how-to-install).
+**You need your own copy of the game**, as its Xbox 360 package. Unpack the download, open it and choose **Install the Game**. Macs need one extra step first: see [how to install](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.4.0/README.md#how-to-install).
 
 **On Steam Deck** there is no launcher: follow the README inside the download to add your game package.
 

@@ -13,7 +13,7 @@ reuses tools/synth_shader_container.py's own CF walk — the parser the shader c
 actually built with — so every instruction it reads is one the translator also reads.
 """
 import sys, os, glob, struct, collections
-sys.path.insert(0, os.path.expanduser('~/GithubRepo/Dead_Rising_2_Case_Zero_Xenon_Recomp/tools'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import synth_shader_container as S
 
 def vfetch_exp(data):

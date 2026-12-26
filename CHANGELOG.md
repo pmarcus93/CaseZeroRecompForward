@@ -2,6 +2,12 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
+## [Unreleased]
+
+- The project's page is now
+  [pmarcus93/CaseZeroRecompForward](https://github.com/pmarcus93/CaseZeroRecompForward), so it is
+  not mistaken for the original project's. Old links still work.
+
 ## [1.4.1] - 2026-12-26
 
 ### Shorter hitches

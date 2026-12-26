@@ -31,18 +31,18 @@ vulkan-tools glslang spirv-tools zstd`. Every ssh command starts with
 ## Layout and how source moves
 
 ```
-~/cz/Dead_Rising_2_Case_Zero_Xenon_Recomp   clone of the public repo
+~/cz/CaseZeroRecompForward                  clone of the public repo
 ~/cz/{XenonRecomp,XenosRecomp,XenonLive}    rsynced from Linux (patched / private)
 ```
 Commit on Linux, then
-`git push -f czmac:cz/Dead_Rising_2_Case_Zero_Xenon_Recomp <branch>:refs/heads/from-linux`
+`git push -f czmac:cz/CaseZeroRecompForward <branch>:refs/heads/from-linux`
 and `git reset --hard from-linux` there. `assets/game` and `assets/shader_spv` were rsynced.
 
 ## Build
 
 ```
 cd ~/cz/XenonRecomp && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && ninja -C build
-cd ~/cz/Dead_Rising_2_Case_Zero_Xenon_Recomp && mkdir -p ppc && cd config && \
+cd ~/cz/CaseZeroRecompForward && mkdir -p ppc && cd config && \
   ~/cz/XenonRecomp/build/XenonRecomp/XenonRecomp CaseZero.toml ~/cz/XenonRecomp/XenonUtils/ppc_context.h
 cmake -S runtime -B runtime/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DXENON_ROOT=$HOME/cz/XenonRecomp -DXENOS_ROOT=$HOME/cz/XenosRecomp -DXLIVE_ROOT=$HOME/cz/XenonLive
