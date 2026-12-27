@@ -4062,6 +4062,10 @@ CZ_VK_VERIFY_PATCH_MEMO=1  run both patches anyway on every memo hit and compare
 CZ_VK_VERIFY_PATCH_MEMO_POISON=1  perturb the compare side of one served float (the
                   served data is untouched) so the verifier MUST report; implies the
                   verify arm. Measured: fires on 100% of hits.
+                  Since 2026-12-27 the memo entry also carries the depth line
+                  (CZ_VK_NO_DEPTH_FROM_W below). The verify arm recomputes it and
+                  counts it apart ("N depth lines disagreed"), and this arm perturbs
+                  it apart, so neither zero hides the other.
 ```
 
 ## Part 92 — the native keyboard/mouse (docs/archive/native-kbm-phaseA.md is the record)
@@ -4127,6 +4131,19 @@ CZ_VK_DEPTH_FLOAT=1  create the EDRAM depth buffer as D32_SFLOAT_S8_UINT instead
                    Part 92: fixes depth-precision look questions but NOT the hair flicker
                    (the cards genuinely cross in depth; the console hides it with MSAA).
                    Off by default = same-binary control. Everything reads R->depth.format.
+CZ_VK_NO_DEPTH_FROM_W=1  **the control arm for rebuilding world depth from w** (2026-12-27,
+                   the "Las Vegas 46" sign, open item 0zj). By default a world draw's clip z
+                   is q*w + c, with q and c taken from its own matrix, because z and w
+                   rounded separately cost about 1 cm of depth at 70 m. With this set every
+                   draw gets q = c = 0 and keeps the z its matrix row produced: the old
+                   picture, from the same shader modules. The counter `draw: depth line (z from w)
+                   sent to the vertex shader` is absent under this arm. It counts draws GIVEN
+                   the line, including those whose shader keeps its own z or was translated
+                   before recipe `zw=1`: check `shader_recipe.txt` in the cache first.
+                   CZ_VK_VERIFY_CONST_MEMO counts a stale line apart from stale constants,
+                   and its _POISON arm makes both fire. The shader
+                   half is `XeDepthFromW` (XenosRecomp patch 0024) and the arithmetic can
+                   be replayed without the game: `tools/depth_from_w_sim.py`.
 CZ_VK_MSAA=N       TRUE MULTISAMPLED EDRAM (part 93, docs/archive/msaa-plan.md). **DEFAULT 2x
                    as of part 93** (operator decision). **A SETTING since part 108:**
                    the in-game panel's MSAA row (OFF/2X/4X) and the launcher's persist

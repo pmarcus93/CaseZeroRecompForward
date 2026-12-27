@@ -149,7 +149,7 @@ number.
 |---|---|---|
 | ~~macOS freezes after ~15 min left idle~~; ~40 fps on an M1 | **freeze fixed (`e9e0766`, 2026-10-19), in v1.2.0**; the M1 frame rate was never re-measured (an M4 Pro runs the crowd at ~8 ms) | `open-items.md` 0zk, `macos-build-setup.md`, issue #7 |
 | macOS is not notarised | players must run `xattr -dr com.apple.quarantine` once, or the app is translocated and cannot find `assets/` | `release-notes-v1.1.3.md`, `release-plan.md` C.4, issue #8 |
-| the "LAS VEGAS 46" sign shows holes while the camera moves | parked; 11 arms refuted; next step a draw-ID F9 of a bad frame | `las-vegas-sign-holes.md`, `open-items.md` 0zj, issue #6 |
+| the "LAS VEGAS 46" sign shows holes while the camera moves | cause measured 2026-12-27, fix in and on by default, in-game check owed | `las-vegas-sign-holes.md`, `open-items.md` 0zj, issue #6 |
 | rooftop props / sign lettering pop at streaming boundaries | open, never compared at WORLD DETAIL 1.0 | `lod-and-quality-options.md` §5, `open-items.md` 0zi, GitHub issue #5 |
 | Chuck blinks off and back on the motorcycle during the military escape | reported by eye 2026-10-14, not investigated; solo vs co-op unknown | GitHub issue #3 |
 | speedrun block: updates 1-2 s late; never updates on the co-op client (host untested) | reported by a runner 2026-10-14, not investigated | GitHub issue #4, `speedrun-block.md` |

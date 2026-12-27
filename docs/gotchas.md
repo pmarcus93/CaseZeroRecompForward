@@ -7415,3 +7415,16 @@ From phase C part 18 (the frame rate — and none of it was work):
     shipped sizes. And a content key made of a texture's first 4 KB matched another texture,
     because both open with a blank block. (Case Zero, 2026-12-26, issue #21,
     `CZ_VK_TEX_FORCE_REUSE`.)
+
+652. **A DEPTH READ BACK FROM THE BUFFER CARRIES THE VERTEX SHADER'S ROUNDING, SO "ON THE SAME
+    PLANE" DOES NOT MEAN "IN THE SAME PLACE".** A view-projection composite has a z row that is
+    almost its w row (here 1.0001 times it, plus -0.1). Evaluated apart in float32 on terms near
+    190, they round apart, and the little that is left after they cancel is all the distance
+    there is: 1 cm rms of error at 70 m, 51 mm at worst. We read a hole's depth to 1.6e-7, called it
+    "within 5 mm of the panel" and so ruled out the poles behind it; a later draw-ID map showed
+    a pole winning those pixels.
+    Price the arithmetic UPSTREAM of a value before turning its spread into a distance. Two
+    signs of this class: it needs distance and motion but no differing input, and a wider depth
+    format changes nothing. The way out is to stop taking the small number from a difference:
+    z = q*w + c from the w already computed. (Case Zero, 2026-12-27, the Las Vegas sign,
+    `tools/depth_from_w_sim.py`; the in-game check is owed.)

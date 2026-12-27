@@ -88,7 +88,10 @@ std::string RecipeId()
     // changes 12 vertex modules under unchanged names, so a cache built before it has
     // to be dropped exactly as a define change would. Any future change to what the
     // translator emits for an existing hash adds a token here.
-    return std::string("clip=") + (ClipPlanesWanted() ? "1" : "0") + " vid=c";
+    //
+    // `zw=1`: the vertex epilogue rebuilds a world draw's clip z from its w (2026-12-27,
+    // the "Las Vegas 46" sign; XeDepthFromW in shader_common.h).
+    return std::string("clip=") + (ClipPlanesWanted() ? "1" : "0") + " vid=c zw=1";
 }
 
 namespace

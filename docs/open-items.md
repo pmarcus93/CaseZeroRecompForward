@@ -23,7 +23,7 @@ first line. Three ids are used twice in this file; the table tells them apart as
 | item | what | state | record |
 |---|---|---|---|
 | 0zk(b) | macOS frame rate on an M1 (~40 fps at 1440x900, MSAA 2x) | never re-measured on an M1; the M4 Pro runs the crowd at ~8 ms | `macos-build-setup.md`, issue #7 |
-| 0zj | the "LAS VEGAS 46" sign shows holes while the camera moves | parked; next step a draw-ID F9 of a bad frame | `las-vegas-sign-holes.md`, issue #6 |
+| 0zj | the "LAS VEGAS 46" sign shows holes while the camera moves | cause measured 2026-12-27 (float32 rounding of clip z); fix in, on by default, **in-game check owed** | `las-vegas-sign-holes.md`, issue #6 |
 | 0zi | props and sign lettering pop at streaming boundaries | never compared at WORLD DETAIL 1.0 | `lod-and-quality-options.md` §5, issue #5 |
 | 0ze | co-op guest arrives unloaded; the repair is a backstop, nothing upstream asks for his files | cure open | `coop-plan.md` Part 13, issue #11 |
 | 0zc | highlights measure ~half the brightness the engine expects | open | `lighting-plan-part120.md`, `phase5-notes.md` §6fc/§6fe, issue #9 |
@@ -151,7 +151,11 @@ Next, in order:
     signing (release-plan C.4); the gates (C.5). ~~A Linux check of the cube-face fix above
     720p~~ — DONE 2026-10-10: operator, 3440x1440, stock shaders, "reflection looks fine".
 
-0zj. **[STILL OPEN 2026-12-19 audit: parked; next step a draw-ID F9 of a bad frame]** **THE "LAS VEGAS 46" HIGHWAY SIGN LOSES PIECES WHILE THE CAMERA MOVES — OPEN,
+0zj. **[OPEN 2026-12-27: cause measured, fix in and on by default, in-game check owed.** A
+    pole behind the panel wins the depth test because clip z and w round separately in
+    float32, about 1 cm at 70 m. World draws now rebuild z from w;
+    `CZ_VK_NO_DEPTH_FROM_W=1` is the control arm. The four checks still owed are listed at
+    the top of `docs/las-vegas-sign-holes.md`. What follows is the older record.**]** **THE "LAS VEGAS 46" HIGHWAY SIGN LOSES PIECES WHILE THE CAMERA MOVES — OPEN,
     PARKED 2026-10-08 (operator: "will come back to it later").** Ours, since real hardware
     is clean. Long-standing and minor. From ~70 m, while moving, about 1 frame in 7 shows
     straight- or torn-edged holes in the panel with the mound, haze and poles visible

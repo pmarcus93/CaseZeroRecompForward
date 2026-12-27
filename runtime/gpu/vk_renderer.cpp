@@ -94,6 +94,7 @@
 //   +288 .. +351  Texture1D   descriptor index
 //   +352          g_PosScale          (float2)
 //   +360          g_PosOffset         (float2)
+//   +368          g_DepthFromW        (float2: q and c of z = q*w + c, or 0 to leave z)
 //   +384 .. +511  the 32 Xenos loop constants
 //   +512 .. +543  the 256-bit Xenos bool constant file
 //   +544 ..       per-fetch-slot dependent-vfetch table, 16 bytes each
@@ -134,6 +135,10 @@ static uint32_t CensusHash(const uint32_t* words, size_t count)
 constexpr uint32_t kSharedTex1D = 288;
 constexpr uint32_t kSharedPosScale = 352;
 constexpr uint32_t kSharedPosOffset = 360;
+// SCENE DEPTH FROM W: q and c of clip z = q*w + c for a world draw, zero for every other
+// draw (the block is zeroed per draw, and zero leaves the shader's z alone). See
+// SceneDepthFromW. Bytes 376..383 are still free.
+constexpr uint32_t kSharedDepthFromW = 368;
 constexpr uint32_t kSharedLoopConstants = 384;
 constexpr uint32_t kSharedBoolFile = 512;
 constexpr uint32_t kSharedVfetchTable = 544;
@@ -2358,6 +2363,61 @@ inline int SceneXformForm(const uint32_t* c, float& bEff)
     return 2;
 }
 
+// SCENE DEPTH FROM W (open item 0zj, the "Las Vegas 46" sign; docs/las-vegas-sign-holes.md).
+//
+// The composite's z row is 1.0001 times its w row plus about -0.1. The vertex shader
+// evaluates the two rows separately in float32, on terms near 190 units, and the only part
+// of z/w that carries distance is what is left after they cancel: about 1 cm of error at
+// 70 m, different for every vertex and every camera position. That is enough for a pole
+// just behind a panel to win the depth test for one frame while the camera moves.
+//
+// So hand the shader the line itself, z = q*w + c, and let it take z from the w it has
+// already computed (XeDepthFromW in shader_common.h). The multiply and the add still round
+// once each: tools/depth_from_w_sim.py measures 2.4 to 2.7 mm rms left at 65-75 m, against
+// 9 to 10 mm before, and z now only grows with w, so nearer stays nearer. q is the least-squares ratio of the two rows and c is what is left of
+// the translation, both in double: c is a difference of two numbers near 190.
+//
+// COMPOSITE ONLY (form 2). The UI's raw projection has no large terms to cancel, and the
+// shadow and cube-face cameras are not recognised at all, so all of them get zeros.
+// Rows 2 and 3 are not touched by the fov and aspect patches, but the recognition is, so
+// call this on the window as the guest wrote it.
+//
+// CZ_VK_NO_DEPTH_FROM_W=1 is the same-binary control arm: every draw gets zeros.
+struct DepthFromW
+{
+    float q = 0.0f, c = 0.0f;
+};
+inline bool NoDepthFromW()
+{
+    static const bool o = [] {
+        const bool v = EnvOn("CZ_VK_NO_DEPTH_FROM_W");
+        if (v)
+            fprintf(stderr, "[vk] CZ_VK_NO_DEPTH_FROM_W=1 — world draws keep the clip z "
+                            "of the matrix's own row. This is the control arm.\n");
+        return v;
+    }();
+    return o;
+}
+inline DepthFromW SceneDepthFromW(const uint32_t* window)
+{
+    DepthFromW d;
+    float bEff;
+    if (NoDepthFromW() || SceneXformForm(window, bEff) != 2)
+        return d;
+    float m[16];
+    memcpy(m, window, sizeof m);
+    double zw = 0.0, ww = 0.0;
+    for (int i = 0; i < 3; i++)
+    {
+        zw += double(m[8 + i]) * double(m[12 + i]);
+        ww += double(m[12 + i]) * double(m[12 + i]);
+    }
+    d.q = float(zw / ww);   // ww is ~1: form 2 requires a unit view row
+    // From the ROUNDED q, so that q and c describe one line.
+    d.c = float(double(m[11]) - double(d.q) * double(m[15]));
+    return d;
+}
+
 // Make a recognized scene transform correct for the wide surface. TWO FORMS, TWO
 // TREATMENTS since the culling fix (part 62, §6cu):
 //
@@ -3977,6 +4037,7 @@ uint64_t g_constMemoPsHits = 0;
 uint64_t g_constMemoMisses = 0;
 uint64_t g_constMemoChecked = 0;
 uint64_t g_constMemoStale = 0;
+uint64_t g_constMemoDepthStale = 0;   // the depth line beside the slot, counted apart
 // Draws whose memoised bone palette was shorter than the one the guest wrote for them.
 uint64_t g_constMemoShort = 0;
 // The vertex-fetch memo census (§6eb §4). A plain global compare on the hot path, not a
@@ -6545,6 +6606,10 @@ struct Renderer
     // feature working as a memo defect (the exact interaction the gather already
     // documents for its own verifier).
     uint32_t constMemoVsDynBound = 0;
+    // The depth line (SceneDepthFromW) of the window in the memoised slot. A memo hit
+    // skips the matrix step but still needs the line for its own shared block, which is
+    // zeroed per draw, so it is remembered here with the slot it describes.
+    DepthFromW constMemoVsDepth;
 
     uint64_t frame = 0;
     uint64_t drawsThisFrame = 0;
@@ -22053,6 +22118,10 @@ bool NoBoundedDynamic()
 //                              dwords against the served block; must read 0.
 // CZ_VK_VERIFY_PATCH_MEMO_POISON=1  perturb one served float so the verifier MUST fire
 //                              (gotcha 30; implies the verify arm).
+//
+// The entry also carries the depth line (SceneDepthFromW), a function of the same sixteen
+// dwords. The verify arm recomputes it and counts its disagreements separately, and the
+// poison arm perturbs it separately, so each count has its own positive control.
 struct PatchMemoEntry
 {
     uint32_t key[16];
@@ -22063,10 +22132,11 @@ struct PatchMemoEntry
     uint8_t wide = 0, cover = 0, valid = 0;
     uint32_t out[16];
     int8_t fovForm = 0, wideForm = 0;
+    DepthFromW depth;
 };
 PatchMemoEntry g_patchMemoWays[4];
 uint64_t g_patchMemoHits = 0, g_patchMemoMisses = 0, g_patchMemoChecked = 0,
-         g_patchMemoBad = 0;
+         g_patchMemoBad = 0, g_patchMemoDepthBad = 0;
 bool NoPatchMemo()
 {
     static const bool o = [] {
@@ -28199,6 +28269,9 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
             // Cached-path only — the in-place arms keep the old path bit for bit, for
             // the same reason they do at the patch-source shortcut above.
             int fovForm = 0, wideForm = 0;
+            // From `vsSrc` on every path, the in-place arms included: the line describes
+            // the registers the guest wrote, and the arena is slow to read.
+            DepthFromW depthLine;
             bool memoServed = false;
             const float fovNow = FovHalfRadThisFrame();
             const uint8_t wideNow = AspectPatchMode();   // 0 / 1 wide / 2 narrow
@@ -28237,10 +28310,21 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
                                     "block is not what the patches produce for this "
                                     "key; this draw's projection is WRONG\n",
                                     (unsigned long long)g_patchMemoBad);
+                        DepthFromW wantDepth = SceneDepthFromW(vsSrc);
+                        if (PatchMemoVerifyPoison())
+                            wantDepth.q += 1.0f;
+                        if (memcmp(&wantDepth, &e.depth, sizeof wantDepth) != 0 &&
+                            ++g_patchMemoDepthBad <= 8)
+                            fprintf(stderr,
+                                    "[vk] ** PATCH MEMO MISMATCH #%llu — the served DEPTH "
+                                    "LINE is not what this key produces; this draw's "
+                                    "depth is WRONG\n",
+                                    (unsigned long long)g_patchMemoDepthBad);
                     }
                     memcpy(patchAt, e.out, sizeof e.out);
                     fovForm = e.fovForm;
                     wideForm = e.wideForm;
+                    depthLine = e.depth;
                     memoServed = true;
                     ++g_patchMemoHits;
                     if (way)
@@ -28259,6 +28343,7 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
                 const bool store = !patchInPlace && !NoPatchMemo();
                 if (store)
                     memcpy(preKey, patchAt, sizeof preKey);
+                depthLine = SceneDepthFromW(vsSrc);
                 fovForm = PatchFovProjection(patchAt, fovNow);
                 if (wideNow)
                     wideForm = PatchWideProjection(patchAt, coverNow);
@@ -28275,6 +28360,7 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
                     e.valid = 1;
                     e.fovForm = int8_t(fovForm);
                     e.wideForm = int8_t(wideForm);
+                    e.depth = depthLine;
                     ++g_patchMemoMisses;
                 }
             }
@@ -28360,6 +28446,7 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
             R->constMemoVsVersion = vsVersion;
             R->constMemoVsBase = vsBase;
             R->constMemoVsAt = vsConstAt;
+            R->constMemoVsDepth = depthLine;
         }
         if (!psHit)
         {
@@ -28463,6 +28550,24 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
             bad = cmpStage(haveVs, scratch.data(), vs, R->constMemoVsDynBound) ||
                   cmpStage(havePs, scratch.data() + 256 * 4, ps, 0) ||
                   (vsHit && vsShort);   // the compare above stops at the slot's bound
+            // ...and the depth line the memo carries beside the slot, with its own count and
+            // its own poison, so the constants' positive control cannot stand in for it.
+            if (vsHit)
+            {
+                DepthFromW wantDepth =
+                    SceneDepthFromW(&regs[xenos::kAluConstantBase + vsBase * 4]);
+                if (g_constMemoVerifyPoison)
+                    wantDepth.q += 1.0f;
+                if (memcmp(&wantDepth, &R->constMemoVsDepth, sizeof wantDepth) != 0)
+                {
+                    if (g_constMemoDepthStale < 8)
+                        fprintf(stderr,
+                                "[vk] CONST MEMO STALE DEPTH LINE #%llu — the served line is "
+                                "not what this draw's matrix produces\n",
+                                (unsigned long long)g_constMemoDepthStale + 1);
+                    ++g_constMemoDepthStale;
+                }
+            }
             if (bad)
             {
                 if (g_constMemoStale < 8)
@@ -30031,6 +30136,15 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
     }
     memcpy(shared + kSharedPosScale, posScale, sizeof posScale);
     memcpy(shared + kSharedPosOffset, posOffset, sizeof posOffset);
+
+    // The depth line of this draw's matrix, on memo hits and misses alike. The counter says
+    // the line was SENT, not that z was rebuilt: the shader may keep its own z, and a module
+    // translated before recipe `zw=1` ignores the line. Absent under CZ_VK_NO_DEPTH_FROM_W=1.
+    if (R->constMemoVsDepth.q != 0.0f)
+    {
+        memcpy(shared + kSharedDepthFromW, &R->constMemoVsDepth, sizeof(DepthFromW));
+        COUNT("draw: depth line (z from w) sent to the vertex shader");
+    }
 
     // Half-pixel offset: the Xbox 360 samples pixel centres at integers, desktop APIs
     // at half-integers. The shaders apply this themselves; the runtime just states it.
@@ -37115,14 +37229,16 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
                 if (g_constMemoChecked)
                     fprintf(stderr,
                             "[vkprof] const memo VERIFY: %llu of %llu served draws had "
-                            "constants that disagreed with a fresh copy (%.4f%%)%s\n",
+                            "constants that disagreed with a fresh copy (%.4f%%), %llu a "
+                            "depth line that did%s\n",
                             (unsigned long long)g_constMemoStale,
                             (unsigned long long)g_constMemoChecked,
                             100.0 * double(g_constMemoStale) / double(g_constMemoChecked),
+                            (unsigned long long)g_constMemoDepthStale,
                             g_constMemoVerifyPoison ? "  [POISONED: this MUST be non-zero]"
                                                     : "");
                 g_constMemoHits = g_constMemoMisses = 0;
-                g_constMemoChecked = g_constMemoStale = 0;
+                g_constMemoChecked = g_constMemoStale = g_constMemoDepthStale = 0;
             }
             if (g_flatCacheLookups || g_flatCacheOff)
             {
@@ -38330,9 +38446,10 @@ void VkRenderer_DumpStats()
             if (g_patchMemoChecked)
                 fprintf(stderr,
                         "[vk]     patch memo verified: %llu hits re-patched and "
-                        "compared, **%llu disagreed**%s\n",
+                        "compared, **%llu disagreed**, **%llu depth lines disagreed**%s\n",
                         (unsigned long long)g_patchMemoChecked,
                         (unsigned long long)g_patchMemoBad,
+                        (unsigned long long)g_patchMemoDepthBad,
                         PatchMemoVerifyPoison()
                             ? "  (POISONED — a zero here means the verifier is BLIND)"
                             : "");

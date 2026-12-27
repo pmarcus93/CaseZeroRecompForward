@@ -5,6 +5,9 @@ Releases of **Case Zero Recomp Forward**, newest first.
 ## [Unreleased]
 
 - PlayStation 4 and PlayStation 5 controllers now vibrate over Bluetooth, not only over USB.
+- Distant objects that stand just in front of one another should no longer show through each other
+  for a moment while the camera moves, as the poles did through the "Las Vegas 46" road sign. The
+  first start after updating prepares part of the shaders again.
 
 ## [1.5.0] - 2026-12-26
 
