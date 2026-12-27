@@ -83,6 +83,9 @@ What changed since v1.1.3:
   Linux and the Deck.
 - **RecompLauncher** (v1.5.0, `recomplauncher.md`): another project's launcher can set the game up and
   start it. Tested on Windows and, up to the title screen, on a Mac.
+- **PlayStation controllers vibrate over Bluetooth** (v1.5.1; `SDL_JOYSTICK_HIDAPI_PS4_RUMBLE` in
+  `instruments.md`). Tested with a DualSense on Windows. Owed: a DualShock 4, macOS, Linux and
+  the Deck.
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).

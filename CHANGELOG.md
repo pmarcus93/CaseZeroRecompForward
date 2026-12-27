@@ -4,6 +4,10 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-27
+
+For Windows, macOS, Linux and the Steam Deck.
+
 - PlayStation 4 and PlayStation 5 controllers now vibrate over Bluetooth, not only over USB.
 - The game's page in RecompLauncher now lists what your computer needs to run it.
 
