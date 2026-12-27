@@ -36,18 +36,22 @@
 #                             release compiles against the same vulkan_core.h every recorded
 #                             measurement did; the loader jammy ships (1.3.204) is linked
 #                             against and is the host's at run time anyway.
+#   ccache                    each build compiles the game twice (the release build and the
+#                             matched one for the identity gate), and the Steam Deck build is
+#                             the same code again. The ENV lines below switch it on.
 #   squashfs-tools, file, binutils, zstd, python3
 #                             the packaging scripts' tools (mksquashfs for the AppImage,
 #                             objdump for the glibc-floor print, tar --zstd, the header
 #                             checks on prewarm.keys / vs_recipes.bin).
 #
-# Built and used by tools/release_build_oldbase.sh; nothing here is run by hand.
+# Built and used by tools/release_build_oldbase.sh; nothing here is run by hand. An image that
+# exists is not rebuilt, so a change here needs a new image name in the scripts that use it.
 FROM docker.io/library/ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl git xz-utils zstd file binutils \
         clang-15 lld-15 llvm-15 libstdc++-12-dev libc6-dev \
-        gcc cmake ninja-build make pkg-config nasm python3 \
+        gcc ccache cmake ninja-build make pkg-config nasm python3 \
         libvulkan-dev \
         libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev \
         libxss-dev libxkbcommon-dev libxxf86vm-dev \
@@ -62,6 +66,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && update-alternatives --install /usr/bin/clang clang /usr/bin/clang-15 100 \
     && update-alternatives --install /usr/bin/llvm-objcopy llvm-objcopy /usr/bin/llvm-objcopy-15 100 \
     && update-alternatives --install /usr/bin/ld.lld ld.lld /usr/bin/ld.lld-15 100
+# CMake reads the launchers when it configures. The cache is in the container's HOME, which is
+# thirdparty/oldbase/home on the host, so it outlives the container; deleting it is safe.
+# NOHASHDIR: the two builds of one release differ only in their build directory, which -g
+# would otherwise make part of the key. It changes a path in the debug info, not the code.
+ENV CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache \
+    CCACHE_NOHASHDIR=1 CCACHE_MAXSIZE=5G
 # The dev box's Vulkan headers (1.4.341), headers only, copied OVER jammy's 1.3.204 in
 # /usr/include: find_package(Vulkan) hands that directory to the compiler as -isystem,
 # which outranks /usr/local/include, so they must replace rather than shadow. Pinned by

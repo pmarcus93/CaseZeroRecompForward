@@ -124,6 +124,19 @@ and `dist-steamdeck/`. Nothing is uploaded.
 
 `--untagged` still needs `VERSION` to name a version that has no tag yet.
 
+**The compiler cache.** Each file's build compiles the game twice, the second time for the
+identity gate, and the desktop and Steam Deck builds share nearly all of that code. The
+container uses `ccache`, kept in `thirdparty/oldbase/home/.cache/ccache` (about 0.1 GB), so
+they can be built one at a time without paying twice. `CZ_OLDBASE_SKIP_DEPS=1` also reuses SDL2
+and ffmpeg; the Steam Deck build does that by itself. v1.4.0 on an M4 Pro, four cores:
+
+| build | time, checks included |
+|---|---|
+| Steam Deck, nothing cached (first compile 10 min, second 18 s) | 24 min |
+| Linux after it, with `CZ_OLDBASE_SKIP_DEPS=1` | 5 min |
+
+`CCACHE_DISABLE=1` compiles everything again.
+
 **It needs**, besides the game and the four checkouts:
 
 - Docker Desktop (Mac) or podman (Linux). `CZ_CONTAINER=docker` or `podman` chooses by hand.
