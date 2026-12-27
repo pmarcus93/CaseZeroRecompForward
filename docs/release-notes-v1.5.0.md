@@ -1,6 +1,6 @@
 # Release notes: v1.5.0
 
-**Not published yet.** The body is the text below the first `---`; `tools/release_publish.sh`
+**Published 2026-12-26.** The body is the text below the first `---`; `tools/release_publish.sh`
 sends that part to GitHub. This part is the internal record, filled in as each file is built.
 
 | artifact | machine | built from | gates | played by a person |
@@ -14,7 +14,7 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 
 ## What is new since v1.4.1
 
-- The downloads work with [RecompLauncher](https://recomplauncher.com), a launcher for many recompiled games. It can set the game up from your package, change its settings and start it. I have tested this on Windows only so far, not on a Mac, Linux or a Steam Deck.
+- The downloads work with [RecompLauncher](https://recomplauncher.com), a launcher for many recompiled games. It can set the game up from your package, change its settings and start it. I have tested this on Windows and, up to the title screen, on a Mac, but not on Linux or a Steam Deck yet.
 - The project's page has a new address, [pmarcus93/CaseZeroRecompForward](https://github.com/pmarcus93/CaseZeroRecompForward). Old links still work.
 
 If you don't use RecompLauncher, the game itself is the same as v1.4.1.

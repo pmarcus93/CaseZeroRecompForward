@@ -14,7 +14,8 @@ For Windows, macOS, Linux and the Steam Deck.
   its saves and settings in that launcher's folder, so saves you already have must be
   [copied by hand](https://github.com/pmarcus93/CaseZeroRecompForward#saves-and-settings).
   A new setup there starts full screen at 1080p and 60 fps with VSync, or at 1280x800 on a Steam
-  Deck. This was tested on Windows, and not yet in that launcher on a Mac, Linux or a Deck.
+  Deck. This was tested on Windows and, up to the title screen, on a Mac, and not yet in that
+  launcher on Linux or a Deck.
 
 ## [1.4.1] - 2026-12-26
 

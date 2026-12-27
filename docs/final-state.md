@@ -82,7 +82,7 @@ What changed since v1.1.3:
   8 MB more. Checked on Windows, in sessions of up to 24 minutes. Owed: an hour or more, macOS,
   Linux and the Deck.
 - **RecompLauncher** (v1.5.0, `recomplauncher.md`): another project's launcher can set the game up and
-  start it. Tested on Windows.
+  start it. Tested on Windows and, up to the title screen, on a Mac.
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).
