@@ -2,7 +2,9 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-26
+
+For Windows, macOS, Linux and the Steam Deck.
 
 - The project's page is now
   [pmarcus93/CaseZeroRecompForward](https://github.com/pmarcus93/CaseZeroRecompForward), so it is
@@ -12,7 +14,7 @@ Releases of **Case Zero Recomp Forward**, newest first.
   its saves and settings in that launcher's folder, so saves you already have must be
   [copied by hand](https://github.com/pmarcus93/CaseZeroRecompForward#saves-and-settings).
   A new setup there starts full screen at 1080p and 60 fps with VSync, or at 1280x800 on a Steam
-  Deck.
+  Deck. This was tested on Windows, and not yet in that launcher on a Mac, Linux or a Deck.
 
 ## [1.4.1] - 2026-12-26
 
