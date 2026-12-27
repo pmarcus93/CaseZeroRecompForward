@@ -48,7 +48,7 @@ an update never changes one.
 
 | setting | our own downloads | PC and Mac | Steam Deck |
 |---|---|---|---|
-| display mode | window | borderless | borderless |
+| display mode | window | fullscreen (a Mac has one full screen, stored as borderless) | borderless |
 | resolution | 1280x720 | 1920x1080 | 1280x800 |
 | frame cap | off | 60 | 60 |
 | VSync | off | on | on |

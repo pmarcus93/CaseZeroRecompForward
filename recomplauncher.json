@@ -77,7 +77,7 @@
         { "label": "Borderless", "set": {"display_mode": "1"} },
         { "label": "Fullscreen", "set": {"display_mode": "2"} }
       ],
-      "defaults": { "display_mode": "1" }
+      "defaults": { "display_mode": "2" }
     },
     {
       "id": "vsync",

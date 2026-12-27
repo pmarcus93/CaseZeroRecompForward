@@ -766,7 +766,9 @@ void Settings_UseLauncherDefaults()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     State d;
-    d.displayMode = CzDisplayMode::Borderless;
+    // macOS has one full screen, stored as Borderless (Settings_DisplayModeCount).
+    d.displayMode = Settings_DisplayModeCount() > 2 ? CzDisplayMode::Fullscreen
+                                                    : CzDisplayMode::Borderless;
     d.resW = 1920;
     d.resH = 1080;
     d.fpsCap = 60;
@@ -778,6 +780,7 @@ void Settings_UseLauncherDefaults()
     const bool deck = OnSteamDeck();
     if (deck)
     {
+        d.displayMode = CzDisplayMode::Borderless;
         d.resH = 800;
         d.resW = 1280;
         d.crowdLodX10 = 10;
