@@ -1,0 +1,98 @@
+From dbe9926753b1ac799ba8b39de0c3631101bd78fc Mon Sep 17 00:00:00 2001
+From: Marcus Pereira <6492177+pmarcus93@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 13:12:01 -0300
+Subject: [PATCH] feat(vs): rebuild scene depth from clip w
+
+A view-projection composite's z row is almost its w row (1.0001 times it plus -0.1 in
+Dead Rising 2: Case Zero). The vertex shader evaluates the two apart in float32 on terms
+of hundreds of units, so they round apart, and the small part of z/w that carries distance
+keeps the difference: 9 to 10 mm rms at 65-75 m, enough for a surface just behind another
+to win the depth test for one frame while the camera moves.
+
+The host supplies q and c of z = q*w + c at SharedConstants+368 and the epilogue takes z
+from the w it already has. The multiply and the add still round once each, which leaves
+2.4 to 2.7 mm rms, but z now only grows with w, so surfaces keep their order.
+
+Zero leaves z alone, so this is a no-op for a host that does not set it. A z further than
+0.00025 from the line is kept, and so is z == w, which a sky exports to sit on the far
+plane. The line is evaluated 'precise' so two shaders drawing one mesh cannot contract it
+differently and fail an EQUAL test.
+
+Emitted after the user clip plane dots, which need the raw position.
+---
+ XenosRecomp/shader_common.h       | 30 ++++++++++++++++++++++++++++++
+ XenosRecomp/shader_recompiler.cpp |  3 +++
+ 2 files changed, 33 insertions(+)
+
+diff --git a/XenosRecomp/shader_common.h b/XenosRecomp/shader_common.h
+index f9cb1d4..34d927d 100644
+--- a/XenosRecomp/shader_common.h
++++ b/XenosRecomp/shader_common.h
+@@ -59,6 +59,9 @@ struct PushConstants
+ // transform is enabled); 1D descriptor indices occupy 288..351.
+ #define g_PosScale                 vk::RawBufferLoad<float2>(g_PushConstants.SharedConstants + 352)
+ #define g_PosOffset                vk::RawBufferLoad<float2>(g_PushConstants.SharedConstants + 360)
++// SCENE DEPTH FROM W (Case Zero's "Las Vegas 46" sign). float2 (q, c), or zero for a draw
++// whose depth must be left alone. See XeDepthFromW below.
++#define g_DepthFromW               vk::RawBufferLoad<float2>(g_PushConstants.SharedConstants + 368)
+ // USER CLIP PLANES (Case Zero part 57). Six float4 plane equations at +2080, after the
+ // dependent-vfetch table (544 + 96*16 = 2080). The runtime writes only the planes
+ // PA_CL_CLIP_CNTL enables for the draw; the block is zeroed per draw and a zero plane
+@@ -213,6 +216,7 @@ float4 XeVfetchDep(uint slot, float addrVal, uint rounded, uint stride,
+     float g_AlphaThreshold : packoffset(c17.x); \
+     float2 g_PosScale : packoffset(c22.x); \
+     float2 g_PosOffset : packoffset(c22.z); \
++    float2 g_DepthFromW : packoffset(c23.x); \
+     uint4 g_LoopConstants[8] : packoffset(c24);
+ 
+ // Same 384..511 window as the SPIR-V path, addressed as 8 uint4s.
+@@ -231,6 +235,32 @@ uint g_SpecConstants();
+ 
+ #endif
+ 
++// SCENE DEPTH FROM W. A perspective camera's clip z is a linear function of its clip w,
++// z = q*w + c, but a shader fed a view-projection COMPOSITE computes the two from separate
++// matrix rows whose terms are hundreds of units large. Each dot product rounds on its own,
++// and the useful part of z/w is only the small c/w left after they cancel, so the rounding
++// moves a surface by a centimetre at 70 m and lets one just behind it win the depth test.
++// The runtime recovers q and c from the matrix and the epilogue computes z from the w it
++// already has. The multiply and the add still round once each, which leaves about 3 mm rms
++// at 70 m instead of 10, and as z now only ever grows with w, two surfaces keep their order.
++//
++// Only a z that ALREADY agrees with the line is replaced, so a shader that exports a depth
++// of its own (a biased decal, a full-screen quad) keeps it. The tolerance covers the
++// rounding being removed: at most 0.00024 up to Case Zero's far plane at coordinates of 700
++// units (the whole town). A vertex further off than that keeps the z it came with.
++// z == w is kept for the same reason and needs its own test: a sky exports it to sit on the
++// far plane, and the line crosses z = w at the far distance (1,000 units in Case Zero),
++// where a rebuilt z could land just past w and be clipped away.
++// `precise` so that two shaders drawing one mesh cannot contract the expression
++// differently and fail an EQUAL depth test against each other.
++#define XE_DEPTH_FROM_W_TOLERANCE 0.00025
++float XeDepthFromW(float z, float w)
++{
++    float2 qc = g_DepthFromW;
++    precise float rebuilt = qc.x * w + qc.y;
++    return (qc.x != 0.0 && z != w && abs(z - rebuilt) <= XE_DEPTH_FROM_W_TOLERANCE) ? rebuilt : z;
++}
++
+ // The seed for r0 of every Xenos vertex shader.
+ //
+ // ORDINARY DRAWS (g_TessGrid == 0): r0.x is the auto-loaded vertex index and
+diff --git a/XenosRecomp/shader_recompiler.cpp b/XenosRecomp/shader_recompiler.cpp
+index cb072f4..02a7f2f 100644
+--- a/XenosRecomp/shader_recompiler.cpp
++++ b/XenosRecomp/shader_recompiler.cpp
+@@ -2500,6 +2500,9 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
+                                "\toClipA = float4(dot(oPos, g_ClipPlane(0)), dot(oPos, g_ClipPlane(1)), dot(oPos, g_ClipPlane(2)), dot(oPos, g_ClipPlane(3)));\n"
+                                "\toClipB = float2(dot(oPos, g_ClipPlane(4)), dot(oPos, g_ClipPlane(5)));\n"
+                                "#endif\n";
++                        // After the dots, which need the raw position. Neither x/y nor w is
++                        // touched, so the lines below are unaffected.
++                        out += "\toPos.z = XeDepthFromW(oPos.z, oPos.w);\n";
+                         out += "\toPos.xy = oPos.xy * g_PosScale + g_PosOffset * oPos.w;\n";
+                         out += "\toPos.xy += g_HalfPixelOffset * oPos.w;\n";
+                     }
+-- 
+2.56.1.windows.2
+

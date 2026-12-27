@@ -9,7 +9,7 @@ ended at v1.1.3 they were exported here, because nobody can rebuild the port wit
 | directory | patches | upstream base commit |
 |---|---|---|
 | `XenonRecomp/` | 18 | `ddd128bcca99fe8bfbb99bea583c972351fa6ace` |
-| `XenosRecomp/` | 23 | `990d03b28a27b50277ee5d8d942e1c5f873869d1` |
+| `XenosRecomp/` | 24 | `990d03b28a27b50277ee5d8d942e1c5f873869d1` |
 
 ```
 git clone https://github.com/hedge-dev/XenonRecomp && cd XenonRecomp

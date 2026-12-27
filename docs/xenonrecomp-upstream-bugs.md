@@ -423,6 +423,25 @@ axes) but not for 2x — and this title's foliage is on a 2x surface, so the arm
 there dithers at pixel granularity and is a diagnostic rather than a default.
 A port adopting this should check which surfaces it sample-expands first.
 
+## XenosRecomp: scene depth from w (a FEATURE, 2026-12-27, open item 0zj)
+
+Patch 0024. The vertex epilogue gains one line, `oPos.z = XeDepthFromW(oPos.z, oPos.w)`,
+and `shader_common.h` the function and a new shared constant, `g_DepthFromW`, at +368.
+
+* **A no-op for a host that does not know it**, provided bytes 368..375 of its shared block
+  are zero: q = 0 returns z as it came.
+* **What it is for.** A title that hands its shaders a view-projection COMPOSITE has them
+  compute z and w from two nearly equal rows with large translations, and the float32
+  rounding of the two does not cancel. Case Zero loses about 1 cm at 70 m. A host that can
+  recognise the matrix supplies q and c, and z = q*w + c then leaves
+  2.4 to 2.7 mm rms (the multiply and the add still round) and keeps surfaces in order.
+* **What it leaves alone.** A z further than 0.00025 from that line, whatever put it there,
+  and a z that equals w (a sky on the far plane). The tolerance is in the title's own units:
+  check it against the size of your world before adopting it.
+* `line` is a reserved word in HLSL, so the constant pair is called `qc` there.
+
+The record is `docs/las-vegas-sign-holes.md`.
+
 ## XenonRecomp: arm64 — real fences, an overridable `__rdtsc`, a 64-bit FPCR write (2026-10-09, macOS)
 
 Local commit in `~/GithubRepo/XenonRecomp` ("arm64: real fences for lwsync/eieio...").

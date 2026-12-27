@@ -11,7 +11,7 @@ index e59682c..c9592ad 100644
  #include <fmt/core.h>
  #include <string>
 diff --git a/XenosRecomp/shader_common.h b/XenosRecomp/shader_common.h
-index 1c74034..f9cb1d4 100644
+index 1c74034..34d927d 100644
 --- a/XenosRecomp/shader_common.h
 +++ b/XenosRecomp/shader_common.h
 @@ -12,6 +12,16 @@
@@ -31,7 +31,7 @@ index 1c74034..f9cb1d4 100644
  #define FLT_MIN asfloat(0xff7fffff)
  #define FLT_MAX asfloat(0x7f7fffff)
  
-@@ -30,6 +40,165 @@ struct PushConstants
+@@ -30,6 +40,168 @@ struct PushConstants
  #define g_SwappedTexcoords         vk::RawBufferLoad<uint>(g_PushConstants.SharedConstants + 260)
  #define g_HalfPixelOffset          vk::RawBufferLoad<float2>(g_PushConstants.SharedConstants + 264)
  #define g_AlphaThreshold           vk::RawBufferLoad<float>(g_PushConstants.SharedConstants + 272)
@@ -54,6 +54,9 @@ index 1c74034..f9cb1d4 100644
 +// transform is enabled); 1D descriptor indices occupy 288..351.
 +#define g_PosScale                 vk::RawBufferLoad<float2>(g_PushConstants.SharedConstants + 352)
 +#define g_PosOffset                vk::RawBufferLoad<float2>(g_PushConstants.SharedConstants + 360)
++// SCENE DEPTH FROM W (Case Zero's "Las Vegas 46" sign). float2 (q, c), or zero for a draw
++// whose depth must be left alone. See XeDepthFromW below.
++#define g_DepthFromW               vk::RawBufferLoad<float2>(g_PushConstants.SharedConstants + 368)
 +// USER CLIP PLANES (Case Zero part 57). Six float4 plane equations at +2080, after the
 +// dependent-vfetch table (544 + 96*16 = 2080). The runtime writes only the planes
 +// PA_CL_CLIP_CNTL enables for the draw; the block is zeroed per draw and a zero plane
@@ -197,7 +200,7 @@ index 1c74034..f9cb1d4 100644
  
  [[vk::constant_id(0)]] const uint g_SpecConstants = 0;
  
-@@ -41,15 +210,71 @@ struct PushConstants
+@@ -41,15 +213,98 @@ struct PushConstants
      uint g_Booleans : packoffset(c16.x); \
      uint g_SwappedTexcoords : packoffset(c16.y); \
      float2 g_HalfPixelOffset : packoffset(c16.z); \
@@ -205,6 +208,7 @@ index 1c74034..f9cb1d4 100644
 +    float g_AlphaThreshold : packoffset(c17.x); \
 +    float2 g_PosScale : packoffset(c22.x); \
 +    float2 g_PosOffset : packoffset(c22.z); \
++    float2 g_DepthFromW : packoffset(c23.x); \
 +    uint4 g_LoopConstants[8] : packoffset(c24);
 +
 +// Same 384..511 window as the SPIR-V path, addressed as 8 uint4s.
@@ -223,6 +227,32 @@ index 1c74034..f9cb1d4 100644
 +
  #endif
  
++// SCENE DEPTH FROM W. A perspective camera's clip z is a linear function of its clip w,
++// z = q*w + c, but a shader fed a view-projection COMPOSITE computes the two from separate
++// matrix rows whose terms are hundreds of units large. Each dot product rounds on its own,
++// and the useful part of z/w is only the small c/w left after they cancel, so the rounding
++// moves a surface by a centimetre at 70 m and lets one just behind it win the depth test.
++// The runtime recovers q and c from the matrix and the epilogue computes z from the w it
++// already has. The multiply and the add still round once each, which leaves about 3 mm rms
++// at 70 m instead of 10, and as z now only ever grows with w, two surfaces keep their order.
++//
++// Only a z that ALREADY agrees with the line is replaced, so a shader that exports a depth
++// of its own (a biased decal, a full-screen quad) keeps it. The tolerance covers the
++// rounding being removed: at most 0.00024 up to Case Zero's far plane at coordinates of 700
++// units (the whole town). A vertex further off than that keeps the z it came with.
++// z == w is kept for the same reason and needs its own test: a sky exports it to sit on the
++// far plane, and the line crosses z = w at the far distance (1,000 units in Case Zero),
++// where a rebuilt z could land just past w and be clipped away.
++// `precise` so that two shaders drawing one mesh cannot contract the expression
++// differently and fail an EQUAL depth test against each other.
++#define XE_DEPTH_FROM_W_TOLERANCE 0.00025
++float XeDepthFromW(float z, float w)
++{
++    float2 qc = g_DepthFromW;
++    precise float rebuilt = qc.x * w + qc.y;
++    return (qc.x != 0.0 && z != w && abs(z - rebuilt) <= XE_DEPTH_FROM_W_TOLERANCE) ? rebuilt : z;
++}
++
 +// The seed for r0 of every Xenos vertex shader.
 +//
 +// ORDINARY DRAWS (g_TessGrid == 0): r0.x is the auto-loaded vertex index and
@@ -270,7 +300,7 @@ index 1c74034..f9cb1d4 100644
  SamplerState g_SamplerDescriptorHeap[] : register(s0, space3);
  
  uint2 getTexture2DDimensions(Texture2D<float4> texture)
-@@ -59,10 +284,16 @@ uint2 getTexture2DDimensions(Texture2D<float4> texture)
+@@ -59,10 +314,16 @@ uint2 getTexture2DDimensions(Texture2D<float4> texture)
      return dimensions;
  }
  
@@ -288,7 +318,7 @@ index 1c74034..f9cb1d4 100644
  }
  
  float2 getWeights2D(uint resourceDescriptorIndex, uint samplerDescriptorIndex, float2 texCoord, float2 offset)
-@@ -135,17 +366,17 @@ float4 tfetch2DBicubic(uint resourceDescriptorIndex, uint samplerDescriptorIndex
+@@ -135,17 +396,17 @@ float4 tfetch2DBicubic(uint resourceDescriptorIndex, uint samplerDescriptorIndex
      float h1y = h1(fy);
  
      float4 r =
@@ -311,7 +341,7 @@ index 1c74034..f9cb1d4 100644
  }
  
  struct CubeMapData
-@@ -156,7 +387,85 @@ struct CubeMapData
+@@ -156,7 +417,85 @@ struct CubeMapData
  
  float4 tfetchCube(uint resourceDescriptorIndex, uint samplerDescriptorIndex, float3 texCoord, inout CubeMapData cubeMapData)
  {
@@ -398,7 +428,7 @@ index 1c74034..f9cb1d4 100644
  }
  
  float4 tfetchR11G11B10(uint4 value)
-@@ -220,3 +529,37 @@ float computeMipLevel(float2 pixelCoord)
+@@ -220,3 +559,37 @@ float computeMipLevel(float2 pixelCoord)
  #endif
  
  #endif
@@ -437,7 +467,7 @@ index 1c74034..f9cb1d4 100644
 +#endif
 +#endif
 diff --git a/XenosRecomp/shader_recompiler.cpp b/XenosRecomp/shader_recompiler.cpp
-index 698a418..cb072f4 100644
+index 698a418..02a7f2f 100644
 --- a/XenosRecomp/shader_recompiler.cpp
 +++ b/XenosRecomp/shader_recompiler.cpp
 @@ -94,6 +94,32 @@ static constexpr DeclUsageLocation USAGE_LOCATIONS[] =
@@ -1525,7 +1555,7 @@ index 698a418..cb072f4 100644
  
                      indent();
                      out += "}";
-@@ -1832,8 +2491,33 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
+@@ -1832,8 +2491,36 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
                      if (!hasMtxProjection)
                  #endif
                      {
@@ -1538,6 +1568,9 @@ index 698a418..cb072f4 100644
 +                               "\toClipA = float4(dot(oPos, g_ClipPlane(0)), dot(oPos, g_ClipPlane(1)), dot(oPos, g_ClipPlane(2)), dot(oPos, g_ClipPlane(3)));\n"
 +                               "\toClipB = float2(dot(oPos, g_ClipPlane(4)), dot(oPos, g_ClipPlane(5)));\n"
 +                               "#endif\n";
++                        // After the dots, which need the raw position. Neither x/y nor w is
++                        // touched, so the lines below are unaffected.
++                        out += "\toPos.z = XeDepthFromW(oPos.z, oPos.w);\n";
 +                        out += "\toPos.xy = oPos.xy * g_PosScale + g_PosOffset * oPos.w;\n";
                          out += "\toPos.xy += g_HalfPixelOffset * oPos.w;\n";
                      }
@@ -1559,7 +1592,7 @@ index 698a418..cb072f4 100644
                  }
  
                  if (simpleControlFlow)
-@@ -1881,6 +2565,7 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
+@@ -1881,6 +2568,7 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
          out += "\t}\n";
  
      if (!isPixelShader && hasMtxProjection)

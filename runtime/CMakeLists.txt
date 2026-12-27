@@ -361,6 +361,17 @@ if(NOT EXISTS "${XENOS_ROOT}/XenosRecomp/shader_recompiler.cpp")
         "  git clone https://github.com/hedge-dev/XenosRecomp ${XENOS_ROOT}\n"
         "or point at it:  cmake -DXENOS_ROOT=/path/to/XenosRecomp ...")
 endif()
+# Patch 0024 changes only what the shaders do, so a checkout without it compiles, and the
+# runtime would stamp its cache `zw=1` over modules that never rebuild z.
+file(STRINGS "${XENOS_ROOT}/XenosRecomp/shader_common.h" CZ_XENOS_DEPTH_FROM_W
+    REGEX "XeDepthFromW")
+if(NOT CZ_XENOS_DEPTH_FROM_W)
+    message(FATAL_ERROR
+        "The XenosRecomp checkout at ${XENOS_ROOT} lacks "
+        "patches/XenosRecomp/0024-feat-vs-rebuild-scene-depth-from-clip-w.patch "
+        "(no XeDepthFromW in shader_common.h). Apply it there with git am; "
+        "patches/README.md has the whole procedure.")
+endif()
 
 # shader_common.h is EMBEDDED, not read at run time. The HLSL the translator emits
 # begins with this file's bytes, and the runtime's cache key contract is byte identity

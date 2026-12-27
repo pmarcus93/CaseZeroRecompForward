@@ -4,8 +4,8 @@
 # WHY THESE EXIST. CI (release-plan E.1) clones the UPSTREAM hedge-dev repos,
 # because they are public and this repo's checkouts are not — but both local trees
 # carry commits upstream does not have (XenonRecomp 13: the devkit AES key, the LZX
-# loader fixes, the barrier lowering; XenosRecomp 23: alpha-to-mask, user clip
-# planes, the vfetch mask skip — docs/xenonrecomp-upstream-bugs.md is the ledger),
+# loader fixes, the barrier lowering; XenosRecomp 24: alpha-to-mask, user clip
+# planes, the vfetch mask skip, scene depth from w — docs/xenonrecomp-upstream-bugs.md is the ledger),
 # and the runtime COMPILES against the patched interfaces (shader_recompiler.h,
 # xex.h, ppc_context.h all differ). An upstream clone alone does not build this
 # runtime, so CI applies these diffs over the pinned merge-base SHAs in
