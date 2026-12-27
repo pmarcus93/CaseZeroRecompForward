@@ -958,8 +958,22 @@ void ReadPadsByPosition()
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
 }
 
-// ON THE IPAD THAT HINT DOES NOTHING. There every pad comes through Apple's GameController
-// framework, which goes by the letter for Nintendo's pads, and SDL 2.32's backend for it
+// VIBRATION ON A PLAYSTATION PAD OVER BLUETOOTH IS OPT-IN IN SDL 2. A DualShock 4 or a
+// DualSense starts there in a reduced report mode with no motors, and SDL leaves it in that
+// mode unless asked: SDL_GameControllerRumble then answers "That operation is not supported".
+// Over USB it always worked. The PS4 hint covers the PS5 pads too, unless theirs is set.
+// The cost: the pad stays in the full mode until it is switched off, and a program that reads
+// it through DirectInput without SDL misreads it until then.
+// The environment outranks this hint: SDL_JOYSTICK_HIDAPI_PS4_RUMBLE=0 is the control arm.
+// Must run before SDL opens its first pad.
+void AllowPlayStationBluetoothRumble()
+{
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, "1");
+}
+
+// ON THE IPAD THE BUTTON-LABEL HINT DOES NOTHING. There every pad comes through Apple's
+// GameController framework, which goes by the letter for Nintendo's pads, and SDL 2.32's
+// backend for it
 // (SDL_mfijoystick.m) passes A, B, X and Y on without reading the hint. So the pairs are
 // swapped back here. If a later SDL honours the hint there, this must go, or it undoes it.
 constexpr uint16_t SwapFacePairs(uint16_t b)
@@ -2120,6 +2134,7 @@ bool Host_RunLauncher(const std::string& xexPath)
     // subsystem init is tolerated-on-failure — a missing controller subsystem must
     // cost the keyboard nothing.
     ReadPadsByPosition();
+    AllowPlayStationBluetoothRumble();
     const bool padSubsys = SDL_WasInit(SDL_INIT_GAMECONTROLLER)
                            || SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0;
     if (padSubsys)
@@ -2513,6 +2528,7 @@ bool Host_WindowInit()
     // early return, so that a run with no window still gets it — see the comment there.
 
     ReadPadsByPosition();
+    AllowPlayStationBluetoothRumble();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0)
     {
         fprintf(stderr,

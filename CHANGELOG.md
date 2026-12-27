@@ -2,6 +2,10 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
+## [Unreleased]
+
+- PlayStation 4 and PlayStation 5 controllers now vibrate over Bluetooth, not only over USB.
+
 ## [1.5.0] - 2026-12-26
 
 For Windows, macOS, Linux and the Steam Deck.

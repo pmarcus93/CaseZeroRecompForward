@@ -4533,6 +4533,13 @@ CZ_RUMBLE_TEST=1   the POSITIVE CONTROL: one pulse, both motors at 32768 for 500
                    driver's force feedback) and no title-side question is worth asking;
                    movement here with a silent game means the request never left the
                    guest — the title's own DISABLE VIBRATION option (F4 debug menu) first
+SDL_JOYSTICK_HIDAPI_PS4_RUMBLE=0   SDL's own variable, the control arm for vibration on
+                   PlayStation pads over Bluetooth (2026-12-26). SDL 2 leaves a DualShock 4
+                   or DualSense there in a report mode without motors unless told otherwise,
+                   and the log then reads `= -1: That operation is not supported (has-rumble:
+                   NO)`. The runtime now sets the hint to 1; the environment outranks it. The
+                   pad keeps the full mode until it is switched off, so SWITCH THE PAD OFF AND
+                   ON before running this arm
 ```
 
 ```
