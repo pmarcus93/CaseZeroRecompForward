@@ -114,6 +114,10 @@ They live outside the game folder, so you can delete or replace it freely:
 - Mac: `~/Library/Application Support/Dead Rising 2 Case Zero/`
 - Linux: `~/.local/share/Dead Rising 2 Case Zero/`
 
+**Using [RecompLauncher](https://recomplauncher.com)?** It keeps everything in the game's own folder
+instead, under `recompdata`. To bring your saves, close the game and copy the `default` folder from
+the place above into `recompdata/saves/`.
+
 **Coming from v1.1.3?** They carry over by themselves. To skip installing the game again, move
 the old folder's `assets` into the new one, replacing the one there.
 

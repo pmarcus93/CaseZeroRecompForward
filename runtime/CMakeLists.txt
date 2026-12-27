@@ -463,6 +463,7 @@ add_executable(cz_runtime
     host/host_paths.cpp              # release A.1: every path anchored to the exe
     host/first_run.cpp               # release A.2: what is missing, where it goes
     host/file_picker.cpp             # the launcher's Browse: the system's open-file window (macOS: file_picker_mac.mm)
+    host/prepare.cpp                 # --prepare: the first-run setup with no window
     host/package_install.cpp         # the launcher's install: find, check, copy, unpack
     host/stfs_extract.cpp            # release E (§2.3 step 2): the in-process unpack
     host/overlay_gen.cpp             # release-github §0: first-run overlay generation

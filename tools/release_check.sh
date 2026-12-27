@@ -38,5 +38,10 @@ grep -qE "^## \[${VERSION//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md 
 [ -f "docs/release-notes-$TAG.md" ] && ok "docs/release-notes-$TAG.md exists" \
     || no "no docs/release-notes-$TAG.md"
 
+# Tried, not only looked up: Windows has a python3 that just opens the Store.
+PY=python3; "$PY" -c "" 2>/dev/null || PY=python
+"$PY" tools/check_recomplauncher.py >/dev/null && ok "recomplauncher.json matches the code" \
+    || no "recomplauncher.json: run tools/check_recomplauncher.py"
+
 [ $bad = 0 ] && echo "RELEASE CHECK PASSED" || echo "RELEASE CHECK FAILED"
 exit $bad

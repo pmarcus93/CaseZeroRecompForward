@@ -810,6 +810,8 @@ std::filesystem::path GoldenDir()
     if (const char* x = getenv("CZ_GOLDEN_DIR"); x && *x)
         base = x;
 #if defined(_WIN32)
+    else if (!HostPaths::LauncherData().empty())
+        base = HostPaths::LauncherData() / "cache" / "cz-recomp";
     else if (const char* la = getenv("LOCALAPPDATA"); la && *la)
         base = std::filesystem::path(la) / "cz-recomp";
 #else

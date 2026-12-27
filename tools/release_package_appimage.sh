@@ -113,6 +113,8 @@ for entry in "$STAGE"/* "$STAGE"/.[!.]*; do
 done
 [ ! -e "$APPDIR/usr/assets" ] || fail "assets/ leaked into the AppDir"
 cp "$STAGE/assets/package/PUT_YOUR_GAME_HERE.txt" "$APPDIR/usr/PUT_YOUR_GAME_HERE.txt"
+# RecompLauncher reads it at the root of the image, not beside the program.
+mv "$APPDIR/usr/recomplauncher.json" "$APPDIR/recomplauncher.json"
 
 cat > "$APPDIR/AppRun" <<'SH'
 #!/bin/sh
@@ -180,6 +182,15 @@ echo "    $rootline"
 echo "$rootline" | grep -q "root $T (appimage)" || fail "the root did not resolve beside the AppImage (host_paths step 1b)"
 [ -f "$T/assets/package/PUT_YOUR_GAME_HERE.txt" ] || fail "AppRun did not seed assets/package/ beside the image"
 echo "    $T/assets/package/PUT_YOUR_GAME_HERE.txt seeded"
+echo "==> self-check: unpacked, the way RecompLauncher runs it (no APPIMAGE, data elsewhere)"
+(cd "$T" && ./cz.AppImage --appimage-extract >/dev/null 2>&1) || fail "the AppImage did not unpack"
+[ -f "$T/squashfs-root/recomplauncher.json" ] || fail "no recomplauncher.json at the image's root"
+mkdir -p "$T/data"
+# No game here, so --prepare must refuse, after resolving its root to the data folder.
+unpacked=$( (cd / && env -u APPIMAGE RECOMPLAUNCHER_DATA="$T/data" "$T/squashfs-root/AppRun" --prepare 2>&1) || true)
+echo "$unpacked" | sed 's/^/    /'
+echo "$unpacked" | grep -q "root $T/data (recomplauncher)" || fail "the unpacked AppImage does not use RECOMPLAUNCHER_DATA"
+echo "$unpacked" | grep -q "not unpacked yet" || fail "--prepare did not run from the unpacked AppImage"
 if [ -e /dev/fuse ]; then
     echo "==> self-check: the FUSE mount path (what a player's double-click does)"
     fsmoke=$( (cd "$T" && ./cz.AppImage --smoke 2>&1) | tail -1 || true)

@@ -24,6 +24,8 @@
 //   1. $CZ_ROOT, if set. Used verbatim. If it does not exist we say so and CARRY ON
 //      with the fallback rather than silently ignoring it — an override that is
 //      quietly dropped is worse than one that fails.
+//   1a. $RECOMPLAUNCHER_DATA (LauncherData below): the folder RecompLauncher gives a game
+//      for everything it writes. RootSource() reports "recomplauncher".
 //   1b. $APPIMAGE, when the executable lives inside $APPDIR (part 104): the directory
 //      BESIDE the .AppImage file. An AppImage's executable is a read-only mount that
 //      moves every launch, so the walk below cannot be the answer there; the file the
@@ -55,6 +57,17 @@ const std::filesystem::path& ExeDir();
 // Contents/MacOS ("code object is not signed at all"), so the bundle keeps them there.
 const std::filesystem::path& ShippedDir();
 
+// RECOMPLAUNCHER_DATA: the one folder RecompLauncher (docs/recomplauncher.md) moves, backs up
+// and removes with the game. When it is set, everything this program writes goes in it: the
+// unpacked game, logs, saves, settings, caches. Empty when it is not set, which is every
+// start outside that launcher, and then nothing below changes.
+const std::filesystem::path& LauncherData();
+
+// Points what does not derive from Root() or SavedGames() into LauncherData(): the pipeline
+// caches and the F8/F9 captures, through the variables they already read. Call before
+// anything opens a file. Does nothing when LauncherData() is empty.
+void ApplyLauncherData();
+
 // The installation root, resolved as above. Cached; the first call decides.
 const std::filesystem::path& Root();
 
@@ -62,7 +75,7 @@ const std::filesystem::path& Root();
 // ANSI code page on Windows, so a folder named after a player called João came out garbled.
 std::string Utf8(const std::filesystem::path& p);
 
-// How Root() was decided — "CZ_ROOT", "appimage", "assets-walk" or "exe-dir". For the log line and
+// How Root() was decided — "CZ_ROOT", "recomplauncher", "appimage", "assets-walk" or "exe-dir". For the log line and
 // for anything that wants to refuse when the root was merely guessed.
 const char* RootSource();
 
@@ -86,6 +99,7 @@ std::filesystem::path VsRecipes();    // <exe>/vs_recipes.bin, else <root>/tools
 //            %USERPROFILE%\Saved Games if the shell cannot answer)
 //   Linux    $XDG_DATA_HOME (default ~/.local/share)/Dead Rising 2 Case Zero
 //   macOS    ~/Library/Application Support/Dead Rising 2 Case Zero
+//   any      <RECOMPLAUNCHER_DATA>/saves, when RecompLauncher started the game
 // CZ_SAVE_DIR (read in content.cpp) still overrides the whole save root for tests.
 std::filesystem::path SavedGames();
 std::filesystem::path Config();       // <root>/config

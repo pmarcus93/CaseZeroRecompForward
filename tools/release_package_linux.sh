@@ -102,6 +102,8 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"/{lib,tools,assets/package}
 
 cp "$BUILD/cz_runtime" "$STAGE/"
+# What RecompLauncher reads, at the top of the archive (docs/recomplauncher.md).
+cp "$ROOT/recomplauncher.json" "$STAGE/"
 
 # The libraries, resolved from the binary's OWN ldd rather than from a hand-written
 # list. A list drifts the first time a dependency is added and nobody notices until a

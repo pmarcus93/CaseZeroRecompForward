@@ -1,0 +1,251 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Case Zero Recomp Forward",
+  "repo": "pmarcus93/CaseZeroRecompForward",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Dead Rising 2: Case Zero package for Xbox 360 (a file with no extension)",
+      "help": "One file of about 825 MB with no extension.",
+      "formats": [{"type": "file"}],
+      "check": { "ids": ["58410A8D"] }
+    }
+  ],
+  "prepare": {
+    "program": [
+      "cz_runtime.exe",
+      "CaseZeroRecompForward.app",
+      "CaseZeroRecompForward-linux-x86_64.AppImage",
+      "cz_runtime"
+    ],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Unpacking the game and preparing its shaders",
+    "done": ["{data}/assets/game/default.xex"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": [
+      "cz_runtime.exe",
+      "CaseZeroRecompForward.app",
+      "CaseZeroRecompForward-linux-x86_64.AppImage",
+      "cz_runtime"
+    ],
+    "args": ["--play"],
+    "opens": "game"
+  },
+  "saves": ["{data}/saves/default"],
+  "folders": {
+    "game": [{"path": "{data}/assets/game"}],
+    "saves": [{"path": "{data}/saves/default"}],
+    "logs": [{"path": "{data}"}]
+  },
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Your save games.", "open": "saves" },
+    { "id": "logs", "label": "Logs", "help": "Attach cz_runtime.log to a bug report.", "open": "logs" }
+  ],
+  "config": [{"id": "main", "format": "ini", "file": [{"path": "{data}/saves/cz_settings.txt"}]}],
+  "settings": [
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "What the game draws at. Lower it first if crowds are slow.",
+      "group": "Display",
+      "choices": [
+        { "label": "1280 x 720", "set": {"res_w": "1280", "res_h": "720"} },
+        { "label": "1280 x 800", "set": {"res_w": "1280", "res_h": "800"} },
+        { "label": "1600 x 900", "set": {"res_w": "1600", "res_h": "900"} },
+        { "label": "1920 x 1080", "set": {"res_w": "1920", "res_h": "1080"} },
+        { "label": "1920 x 1200", "set": {"res_w": "1920", "res_h": "1200"} },
+        { "label": "2560 x 1080", "set": {"res_w": "2560", "res_h": "1080"} },
+        { "label": "2560 x 1440", "set": {"res_w": "2560", "res_h": "1440"} },
+        { "label": "2560 x 1600", "set": {"res_w": "2560", "res_h": "1600"} },
+        { "label": "3440 x 1440", "set": {"res_w": "3440", "res_h": "1440"} },
+        { "label": "3840 x 1600", "set": {"res_w": "3840", "res_h": "1600"} },
+        { "label": "3840 x 2160", "set": {"res_w": "3840", "res_h": "2160"} }
+      ],
+      "defaults": { "res_w": "1920", "res_h": "1080" }
+    },
+    {
+      "id": "display_mode",
+      "label": "Display mode",
+      "help": "Borderless fills the screen and lets you switch apps quickly. On a Mac, both fullscreen choices are the same.",
+      "group": "Display",
+      "choices": [
+        { "label": "Window", "set": {"display_mode": "0"} },
+        { "label": "Borderless", "set": {"display_mode": "1"} },
+        { "label": "Fullscreen", "set": {"display_mode": "2"} }
+      ],
+      "defaults": { "display_mode": "2" }
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "help": "Shows each frame in step with the screen.",
+      "group": "Display",
+      "choices": [{"label": "Off", "set": {"vsync": "0"}}, {"label": "On", "set": {"vsync": "1"}}],
+      "defaults": { "vsync": "1" }
+    },
+    {
+      "id": "frame_cap",
+      "label": "Frame cap",
+      "help": "The game uses the nearest rate your screen can show evenly.",
+      "group": "Display",
+      "choices": [
+        { "label": "Off", "set": {"fps_cap": "0"} },
+        { "label": "30", "set": {"fps_cap": "30"} },
+        { "label": "40", "set": {"fps_cap": "40"} },
+        { "label": "60", "set": {"fps_cap": "60"} },
+        { "label": "72", "set": {"fps_cap": "72"} },
+        { "label": "90", "set": {"fps_cap": "90"} },
+        { "label": "120", "set": {"fps_cap": "120"} },
+        { "label": "144", "set": {"fps_cap": "144"} },
+        { "label": "240", "set": {"fps_cap": "240"} }
+      ],
+      "defaults": { "fps_cap": "60" }
+    },
+    {
+      "id": "fov",
+      "label": "Field of view",
+      "help": "Degrees added to the game's own camera. Use at least 10 on a 21:9 screen.",
+      "group": "Display",
+      "slider": { "key": "fov", "min": -10, "max": 30, "step": 1, "format": "%.0f" },
+      "defaults": { "fov": "0" }
+    },
+    {
+      "id": "shadows",
+      "label": "Shadows",
+      "help": "How sharp shadows are.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Low", "set": {"shadow_tier": "0"} },
+        { "label": "Medium", "set": {"shadow_tier": "1"} },
+        { "label": "High", "set": {"shadow_tier": "2"} }
+      ],
+      "defaults": { "shadow_tier": "2" }
+    },
+    {
+      "id": "msaa",
+      "label": "MSAA",
+      "help": "Smooths the edges of objects.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Off", "set": {"msaa": "0"} },
+        { "label": "2x", "set": {"msaa": "2"} },
+        { "label": "4x", "set": {"msaa": "4"} }
+      ],
+      "defaults": { "msaa": "0" }
+    },
+    {
+      "id": "zombie_detail",
+      "label": "Zombie detail",
+      "help": "How far away zombies keep their detailed models. 1.0 is the Xbox 360's.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "0.5", "set": {"crowd_lod_x10": "5"} },
+        { "label": "1.0", "set": {"crowd_lod_x10": "10"} },
+        { "label": "1.5", "set": {"crowd_lod_x10": "15"} },
+        { "label": "2.0", "set": {"crowd_lod_x10": "20"} },
+        { "label": "2.5", "set": {"crowd_lod_x10": "25"} },
+        { "label": "3.0", "set": {"crowd_lod_x10": "30"} },
+        { "label": "3.5", "set": {"crowd_lod_x10": "35"} },
+        { "label": "4.0", "set": {"crowd_lod_x10": "40"} },
+        { "label": "4.5", "set": {"crowd_lod_x10": "45"} },
+        { "label": "5.0", "set": {"crowd_lod_x10": "50"} }
+      ],
+      "defaults": { "crowd_lod_x10": "20" }
+    },
+    {
+      "id": "world_detail",
+      "label": "World detail",
+      "help": "How far away buildings and props keep their detail. 1.0 is the Xbox 360's.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "1.0", "set": {"world_lod_x10": "10"} },
+        { "label": "1.5", "set": {"world_lod_x10": "15"} },
+        { "label": "2.0", "set": {"world_lod_x10": "20"} },
+        { "label": "2.5", "set": {"world_lod_x10": "25"} },
+        { "label": "3.0", "set": {"world_lod_x10": "30"} },
+        { "label": "3.5", "set": {"world_lod_x10": "35"} },
+        { "label": "4.0", "set": {"world_lod_x10": "40"} }
+      ],
+      "defaults": { "world_lod_x10": "10" }
+    },
+    {
+      "id": "brightness",
+      "label": "Brightness",
+      "help": "Higher is brighter.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "1", "set": {"exposure_x10": "50"} },
+        { "label": "2", "set": {"exposure_x10": "45"} },
+        { "label": "3", "set": {"exposure_x10": "40"} },
+        { "label": "4", "set": {"exposure_x10": "35"} },
+        { "label": "5", "set": {"exposure_x10": "30"} },
+        { "label": "6", "set": {"exposure_x10": "25"} },
+        { "label": "7", "set": {"exposure_x10": "20"} },
+        { "label": "8", "set": {"exposure_x10": "15"} },
+        { "label": "9", "set": {"exposure_x10": "10"} }
+      ],
+      "defaults": { "exposure_x10": "25" }
+    },
+    {
+      "id": "controller",
+      "label": "Controller buttons",
+      "help": "Whose button icons the game shows.",
+      "group": "Game",
+      "choices": [
+        { "label": "Automatic", "set": {"controller_layout": "0"} },
+        { "label": "Xbox", "set": {"controller_layout": "1"} },
+        { "label": "PlayStation", "set": {"controller_layout": "2"} },
+        { "label": "Nintendo", "set": {"controller_layout": "3"} }
+      ],
+      "defaults": { "controller_layout": "0" }
+    },
+    {
+      "id": "mouse",
+      "label": "Mouse sensitivity",
+      "help": "How fast the mouse turns the camera.",
+      "group": "Game",
+      "slider": { "key": "mouse_sens", "min": 1, "max": 10, "step": 1, "format": "%.0f" },
+      "defaults": { "mouse_sens": "5" }
+    },
+    {
+      "id": "subtitles",
+      "label": "Subtitles",
+      "help": "The language of menus and subtitles.",
+      "group": "Game",
+      "choices": [
+        { "label": "English", "set": {"language": "1"} },
+        { "label": "Français", "set": {"language": "4"} },
+        { "label": "Italiano", "set": {"language": "6"} },
+        { "label": "Español", "set": {"language": "5"} },
+        { "label": "日本語", "set": {"language": "2"} },
+        { "label": "한국어", "set": {"language": "7"} }
+      ],
+      "defaults": { "language": "1" }
+    },
+    {
+      "id": "skip_intro",
+      "label": "Skip intro logos",
+      "help": "Starts at the title screen.",
+      "group": "Game",
+      "choices": [{"label": "Off", "set": {"skip_intro_logos": "0"}}, {"label": "On", "set": {"skip_intro_logos": "1"}}],
+      "defaults": { "skip_intro_logos": "0" }
+    },
+    {
+      "id": "performance_panel",
+      "label": "Performance panel",
+      "help": "A frame graph with CPU, GPU and memory readings. F6 also shows it.",
+      "group": "Game",
+      "choices": [{"label": "Off", "set": {"perf_panel": "0"}}, {"label": "On", "set": {"perf_panel": "1"}}],
+      "defaults": { "perf_panel": "0" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": {"vulkan": "1.3"} },
+    "linux": { "glibc": "2.35", "graphics": {"vulkan": "1.3"} },
+    "macos": { "version": "15" }
+  }
+}
