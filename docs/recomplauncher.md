@@ -112,7 +112,7 @@ On each system, with a build that was not set up before:
   v1.5.0 downloads carry the same `recomplauncher.json` as the repository, the AppImage at its root.
   The published Windows program refuses a missing and a wrong file as documented. The runtime has
   no update check to turn off. Missing were the stated system requirements and the README badge;
-  both were added after v1.5.0, so the requirements reach players with the next release.
+  both were added after v1.5.0, so the requirements reach players with v1.5.1.
 
 - **Windows:** run from RecompLauncher 0.95 Beta 2, with the packaged build added under Developer
   tools: a wrong file was refused with our message, the setup finished (34 s; a first one took about
