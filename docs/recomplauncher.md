@@ -61,6 +61,12 @@ Linux download serves the Deck too. A Deck is recognised by its firmware's produ
 or `Galileo`, or by Steam's `SteamDeck=1`. The manifest's `defaults` repeat the PC column, for the
 settings page before the setup has run: change both together.
 
+## System requirements
+
+The manifest's `system` repeats what the README's "How to install" says, and nothing more: their
+guide forbids guessed values. Processor (outside the Mac), memory and a recommended PC are left out
+because the README states none. Change both together.
+
 ## Saves from before
 
 A player who already has saves starts without them there, because the folder is a new one. Its rules
@@ -100,7 +106,13 @@ On each system, with a build that was not set up before:
    downloaded, because adding a folder does not test it.
 7. Steam Deck: the settings page shows 1280 x 800 and zombie detail 1.0, in desktop and in game mode.
 
-## State (2026-12-26)
+## State (2026-12-27)
+
+- **Checked again on 2026-12-27** against their `ADD-SUPPORT.md` and schema of that day. All five
+  v1.5.0 downloads carry the same `recomplauncher.json` as the repository, the AppImage at its root.
+  The published Windows program refuses a missing and a wrong file as documented. The runtime has
+  no update check to turn off. Missing were the stated system requirements and the README badge;
+  both were added after v1.5.0, so the requirements reach players with the next release.
 
 - **Windows:** run from RecompLauncher 0.95 Beta 2, with the packaged build added under Developer
   tools: a wrong file was refused with our message, the setup finished (34 s; a first one took about
@@ -124,4 +136,5 @@ On each system, with a build that was not set up before:
 - **MetalFX** has no row in its settings page, because the file cannot limit a row to one system.
   It is in the in-game settings menu.
 - **Listing:** its catalogue has the original project's v1.1.3. This fork has to be submitted from
-  the repository owner's account, after a release that carries the file.
+  the repository owner's account, after a release that carries the file. Until then the README badge
+  links to their home page; once listed, point it at `https://recomplauncher.com/game/<our id>`.
