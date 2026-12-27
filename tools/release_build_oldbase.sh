@@ -21,6 +21,12 @@
 # that pair. The compiler change itself is a real code-generation change, stated as such in
 # the release record; it is the same class of change the Windows leg has always carried.
 #
+# WHAT ccache DOES TO THAT GATE. The image compiles through ccache, so the matched build
+# mostly links objects the release build made. A hit needs the same compiler, flags and
+# source, so a flag that drifts between the two still misses, compiles and fails the gate.
+# What it no longer shows is that compiling twice gives the same bytes. CCACHE_DISABLE=1
+# in front of the command compiles everything again.
+#
 # Usage:  tools/release_build_oldbase.sh              build image if needed, build, package
 #         tools/release_build_oldbase.sh --shell      an interactive shell in the image
 #         CZ_OLDBASE_SKIP_DEPS=1 ...                  reuse thirdparty/oldbase/{sdl2,ffmpeg-lgpl}
@@ -31,7 +37,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # podman, or Docker where that is what the machine has (a Mac).
 # shellcheck source=tools/release/container.sh
 . "$ROOT/tools/release/container.sh"
-IMAGE=${CZ_OLDBASE_IMAGE:-cz-oldbase:jammy}
+IMAGE=${CZ_OLDBASE_IMAGE:-cz-oldbase:jammy-2}
 OB=$ROOT/thirdparty/oldbase
 DXC_SRC=${CZ_DXC_LIB:-$HOME/GithubRepo/XenosRecomp/thirdparty/dxc-bin/lib/x64/libdxcompiler.so}
 # XenosRecomp's translator is compiled INTO the runtime (release D.2), so the checkout is
@@ -103,6 +109,7 @@ RUN=("${CZ_RUN[@]}" --rm -i
      -e CZ_SDL2_WORK="$OB/work/sdl2" -e CZ_FFMPEG_WORK="$OB/work/ffmpeg"
      -e CZ_SDL2_PREFIX="$OB/sdl2" -e CZ_FFMPEG_PREFIX="$OB/ffmpeg-lgpl"
      -e CZ_OLDBASE_SKIP_DEPS="${CZ_OLDBASE_SKIP_DEPS:-}"
+     ${CCACHE_DISABLE:+-e CCACHE_DISABLE="$CCACHE_DISABLE"}
      -e TAR_OPTIONS=--no-same-owner
      # THE VARIANT SWITCHES (the Steam Deck artifact). Every one is empty on a normal
      # release build, and an empty value reproduces the desktop artifact exactly — the

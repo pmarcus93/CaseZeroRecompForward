@@ -51,7 +51,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 if [ -z "${CZ_OLDBASE_INSIDE:-}" ] && { [ "$(uname -s)" != Linux ] || ! command -v mksquashfs >/dev/null; }; then
     # shellcheck source=tools/release/container.sh
     . "$ROOT/tools/release/container.sh"
-    IMAGE=${CZ_OLDBASE_IMAGE:-cz-oldbase:jammy}
+    IMAGE=${CZ_OLDBASE_IMAGE:-cz-oldbase:jammy-2}
     cz_container_init
     cz_oldbase_image "$IMAGE" "$ROOT"
     mkdir -p "$OUT"
