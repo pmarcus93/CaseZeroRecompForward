@@ -75,7 +75,18 @@ python3 tools/check_recomplauncher.py --schema schema.json   # and against their
 ```
 
 To try a build before it is released: RecompLauncher, Settings, Developers, turn on Developer tools,
-then **Add a build** and pick the unpacked download. Its Developer tab lists any problem.
+then **Add a build** and pick the unpacked download. Its Developer tab lists any problem. The
+Developers page shows only for an account that RecompLauncher has verified as a developer, or when
+such a build was added before.
+
+Without it, test a published release: Library, **Add a Recomp**, and paste this repository's link.
+That button is hidden while the Library is empty, and adding any game from its catalogue brings it
+back. Two traps:
+
+- **Do not use "Bring Your Recomps" for an unpacked Mac build.** It offers to link the folder to the
+  original project's entry. Without that link, it records `Contents/MacOS` inside the app as the
+  game's folder, and never finds `recomplauncher.json`.
+- **"Free up space"** on the game's settings page moves the player's own package to the Trash.
 
 On each system, with a build that was not set up before:
 
@@ -102,8 +113,14 @@ On each system, with a build that was not set up before:
 - **Linux and Steam Deck:** not run. It installs the AppImage, never our Steam Deck archive, so a
   Deck's defaults (above) come from recognising it at run time. That was checked only with
   `SteamDeck=1` on Windows, not on a Deck, and whether a Deck holds 60 fps in crowds is unknown.
-- **Mac:** not run. Its source says that files it downloads carry no quarantine mark, so the `xattr`
-  step should not be needed there. A build copied to the Mac by hand can still need it.
+- **Mac:** run from RecompLauncher 0.95 Beta 2 with the published v1.5.0, added by this repository's
+  link. It downloaded the Mac zip, set the game up from the real package in under a minute, and Play
+  went to the title screen at the 30 fps set for the test. Window mode and the frame cap, changed on
+  its settings page, reached the game. The app opened with no security message: the download carries
+  no quarantine mark, so the `xattr` step is not needed there. A build copied to the Mac by hand can
+  still need it. The saves folder our own downloads use was not touched. A wrong file was refused
+  with our message by `--prepare` in a terminal, not tried in its window. Not tried there: playing
+  past the title screen, saving and loading, a controller, its save backups, and its Developer tab.
 - **MetalFX** has no row in its settings page, because the file cannot limit a row to one system.
   It is in the in-game settings menu.
 - **Listing:** its catalogue has the original project's v1.1.3. This fork has to be submitted from
