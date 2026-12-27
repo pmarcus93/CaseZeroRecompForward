@@ -94,8 +94,8 @@ On each system, with a build that was not set up before:
 - **Windows:** run from RecompLauncher 0.95 Beta 2, with the packaged build added under Developer
   tools: a wrong file was refused with our message, the setup finished (34 s; a first one took about
   80 s and that was not explained), settings changed on its page reached the game, and Play went to
-  the title screen. Its Developer tab had no errors. Not tried there: gameplay, saves and backups,
-  and updating from one release to the next.
+  the title screen. Its Developer tab had no errors. Saving and loading in a game started from it
+  work. Not tried there: its save backups, and updating from one release to the next.
 - **A wrong `.iso` tag** shows beside our package in its setup window. It is what that launcher
   shows for any file with no extension, and `extensions` cannot say "none". Its file picker does
   show every file, and our label says that the file has no extension.
