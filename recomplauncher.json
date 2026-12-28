@@ -154,7 +154,7 @@
         { "label": "4.5", "set": {"crowd_lod_x10": "45"} },
         { "label": "5.0", "set": {"crowd_lod_x10": "50"} }
       ],
-      "defaults": { "crowd_lod_x10": "20" }
+      "defaults": { "crowd_lod_x10": "10" }
     },
     {
       "id": "world_detail",

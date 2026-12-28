@@ -69,15 +69,10 @@ struct State
                                 // phase5-notes §6fe §8 for why this is a player choice
                                 // and not a constant.
     // ZOMBIE DETAIL, in tenths: 5..50 step 5 (operator's spec, 2026-10-08). The crowd
-    // LOD scale; the title's own is 1.0 (cpu/crowd_lod.cpp). 2.0 on the desktop, 1.0 on
-    // the Deck "for performance reason" — twice the close-model zombies is twice their
-    // draws, and the Deck is the GPU that cannot spare them. A setting the player has
-    // saved wins over either default.
-#if defined(CZ_DECK_DEFAULTS) || defined(CZ_IOS_DEFAULTS)
+    // LOD scale; the title's own is 1.0 (cpu/crowd_lod.cpp), and since v1.6.0 that is the
+    // default on every platform. It was 2.0 on the desktop, which is twice the
+    // close-model zombies and twice their draws. A saved setting wins over the default.
     int crowdLodX10 = 10;
-#else
-    int crowdLodX10 = 20;
-#endif
     // WORLD DETAIL, in tenths: 10..40 step 5. The title's own scale is 1.0
     // (cpu/world_lod.cpp), now the default on every platform.
     int worldLodX10 = 10;
@@ -204,7 +199,7 @@ void SaveLocked()
             "aspect=%d\n"          // 0 = 16:9, 1 = 21:9 (applies at next launch)
             "rt_shadows=%d\n"     // 0 = OG, 1 = RT LOW (needs a ray-query device)
             "exposure_x10=%d\n"   // EXPOSURE in tenths: 10..50 step 5, 25 = 2.5
-            "crowd_lod_x10=%d\n"  // ZOMBIE DETAIL in tenths: 5..50 step 5, 20 = 2.0
+            "crowd_lod_x10=%d\n"  // ZOMBIE DETAIL in tenths: 5..50 step 5, 10 = 1.0
             "world_lod_x10=%d\n"  // WORLD DETAIL in tenths: 10..40 step 5
             "shadow_bias_x100=%d\n" // SHADOW BIAS in hundredths: 25..100 step 25, 100 = OG
             "mouse_sens=%d\n"     // 1..10
@@ -883,14 +878,13 @@ void Settings_UseLauncherDefaults()
     d.msaa = 0;
     d.shadowBiasX100 = 100;
     // One Linux download serves the Deck too there, so its panel and its GPU are known only
-    // at run time. The same two values as the Deck build's.
+    // at run time. The same screen as the Deck build's.
     const bool deck = OnSteamDeck();
     if (deck)
     {
         d.displayMode = CzDisplayMode::Borderless;
         d.resH = 800;
         d.resW = 1280;
-        d.crowdLodX10 = 10;
     }
     g_fresh = d;
     g_state = d;

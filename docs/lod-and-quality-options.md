@@ -64,8 +64,9 @@ Nothing in the game rewrote the index afterwards.
 float the runtime owns, which holds the setting. Every other group passes through.
 
 - **Range:** 0.5 to 5.0 in steps of 0.5, stored as `crowd_lod_x10` in `cz_settings.txt`.
-- **Default:** 2.0, or **1.0 on the Steam Deck build** (`CZ_DECK_DEFAULTS`, the operator's
-  call: twice the close-model zombies is twice their draws).
+- **Default:** 1.0 on every build since v1.6.0, matching the original game. Before that it was 2.0,
+  and 1.0 only on the Steam Deck build (twice the close-model zombies is twice their draws). A
+  value already saved in `cz_settings.txt` is kept.
 - **Panel:** the tenth row of the in-game settings panel, ZOMBIE DETAIL. It applies live,
   because the crowd renderer looks Q up every frame.
 - **Env vars:** `CZ_CROWD_LOD=<value>` overrides the setting, and `CZ_CROWD_LOD=0` is the

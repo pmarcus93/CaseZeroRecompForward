@@ -398,7 +398,7 @@ add_executable(cz_runtime
     cpu/refresh_rate_sync.cpp        # 2026-12-18: the guest's cached refresh rate follows a live cap change
     cpu/zombie_parts_trace.cpp       # 2026-10-07: close-range zombie part groups (CZ_ZOMBIE_PARTS_TRACE)
     cpu/coop_bike_save.cpp           # 2026-10-07: the CoopOnly bike spawn stays out of the save stream (0zg)
-    cpu/crowd_lod.cpp                # 2026-10-08: ZOMBIE DETAIL — the crowd LOD scale, default 2.0
+    cpu/crowd_lod.cpp                # 2026-10-08: ZOMBIE DETAIL — the crowd LOD scale
     cpu/world_lod.cpp                # WORLD DETAIL — static-geometry LOD distance scale
     cpu/zombie_variant_names.cpp     # 2026-10-08: far soldier meshes with the variant digit after "Shape" (0zf)
     cpu/boot_skip.cpp                # part 99: the skip-intro-logos launcher toggle
