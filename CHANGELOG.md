@@ -10,6 +10,8 @@ Releases of **Case Zero Recomp Forward**, newest first.
 - New setting: quick camera, off by default. The original camera follows the stick more slowly at
   lower frame rates. With this on, below 60 fps it follows as quickly as at 60: at 30 fps it trails
   the stick by about 60 ms instead of 133.
+- On ultrawide screens, cutscenes are no longer zoomed in. They now show the whole 16:9 picture,
+  centred with black bars at the sides, instead of losing the top and bottom of every shot.
 
 ## [1.5.1] - 2026-12-27
 

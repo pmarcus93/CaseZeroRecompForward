@@ -475,6 +475,23 @@ PPC_FUNC(sub_8247A828)
     __imp__sub_8247A828(ctx, base);
 }
 
+bool Cinematic_InGameExclusive(const uint8_t* base)
+{
+    if (!base)
+        return false;
+    const uint32_t flow = Deref(base, kGameManagerPtr, 0x28);
+    const uint32_t state = flow ? Read32(base, flow + 0x24) : 0;
+    if (!state || (state != Read32(base, kStateTable + kStateInGame * 4) &&
+                   state != Read32(base, kStateTable + kStateTut1 * 4) &&
+                   state != Read32(base, kStateTable + kStateGameShow * 4)))
+        return false;
+    const uint32_t root = Deref(base, kCineRootPtr, 0x30);
+    const uint32_t mid = root ? Deref(base, root + 0x2C, 0x0C) : 0;
+    const uint32_t mgr = mid ? Deref(base, mid + 0x08, kCineNameLen + 1) : 0;
+    const uint32_t cine = mgr ? Deref(base, mgr + kCineCurrent, kCineExclusive + 1) : 0;
+    return cine && base[cine + kCineExclusive];
+}
+
 const char* SpeedrunBlock_StateName()
 {
     return g_stateName.load(std::memory_order_relaxed);
