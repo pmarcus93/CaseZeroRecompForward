@@ -55,6 +55,12 @@ and 0.328 at 0.2, 1 and 5. It multiplies whatever quick camera does.
   title reads them as it runs, so they act at once, but a switch that only matters at a load waits
   for the next one. An unlock can reach a save.
 
+**The Memory tab** shows the title's heaps: used, free now, and the least free since the panel first
+asked. The title carves them all at boot out of one fixed block, so a full one cannot borrow from
+another. Many are made exactly as large as the one thing they hold and are always full. Red is one
+that changes as you play and is over 95% used. A sample is taken once a second on the title's own
+thread, under its heap lock, and only while the tab is open: quote no frame time from then.
+
 **Graphs** run while the panel is open, unlike the numbers, so a value's effect shows as it is
 changed. Yellow lines mark where something changed or the side switched. Pause holds the picture.
 - *Frame time*, the last 10 or 30 seconds, from the same samples as the F6 panel: the display's

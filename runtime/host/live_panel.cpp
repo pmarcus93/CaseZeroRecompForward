@@ -985,6 +985,59 @@ void DrawGraphs()
     DrawPressGraph(each);
 }
 
+// ---- the game's memory -----------------------------------------------------------------------
+void DrawMemory()
+{
+    static bool small = false;
+    std::vector<LiveGuest::Heap> heaps = LiveGuest::Heaps();
+    const auto mb = [](uint32_t bytes) { return Ms(bytes / 1048576.0); };
+    ImGui::TextWrapped("The game shares one fixed block between these areas, as on the console. "
+                       "One that is full cannot take from another. Red: it changes as you play and is "
+                       "nearly full.");
+    ImGui::Checkbox("Show areas under 4 MB", &small);
+    if (heaps.empty())
+    {
+        ImGui::TextDisabled("Waiting for the game to allocate something.");
+        return;
+    }
+    // By size, so that a row stays where it is while its numbers move.
+    std::stable_sort(heaps.begin(), heaps.end(), [](const auto& a, const auto& b) {
+        return a.size > b.size;
+    });
+    if (!ImGui::BeginTable("heaps", 4, kTable | ImGuiTableFlags_ScrollY))
+        return;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("Area", 0, 2.2f);
+    ImGui::TableSetupColumn("Used, MB", 0, 2.0f);
+    ImGui::TableSetupColumn("Free", 0, 0.8f);
+    ImGui::TableSetupColumn("Lowest", 0, 0.9f);
+    ImGui::TableHeadersRow();
+    for (const LiveGuest::Heap& h : heaps)
+    {
+        if (!h.size || (!small && h.size < 4u << 20))
+            continue;
+        const float used = 1 - float(h.free) / float(h.size);
+        Cell(h.name);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s\nBiggest single free piece: %s MB", h.name.c_str(),
+                              mb(h.largest).c_str());
+        ImGui::TableNextColumn();
+        // Many are made exactly as large as the one thing they hold. Full is a warning only in an
+        // area that fills and empties as the game runs.
+        const bool full = used > 0.95f && h.highest - h.lowest > h.size / 100;
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, full ? IM_COL32(190, 60, 52, 255)
+                                                           : IM_COL32(38, 98, 166, 255));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4, 0));
+        ImGui::ProgressBar(used, ImVec2(-1, ImGui::GetTextLineHeight()),
+                           (mb(h.size - h.free) + " of " + mb(h.size)).c_str());
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        Cell(mb(h.free));
+        Cell(mb(h.lowest));
+    }
+    ImGui::EndTable();
+}
+
 void DrawReadout(float scale)
 {
     const ImGuiIO& io = ImGui::GetIO();
@@ -1204,6 +1257,11 @@ void Build(float scale)
             if (ImGui::BeginTabItem("Game"))
             {
                 DrawGame();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Memory"))
+            {
+                DrawMemory();
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();

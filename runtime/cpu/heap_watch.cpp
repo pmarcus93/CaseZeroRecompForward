@@ -16,12 +16,15 @@
 //
 // The tables (read from sub_8277DD40, which makes a heap, and sub_8277DF48, the title's own
 // "out of memory" print): size 0x82A73ED0[i], base 0x82A8AA98[i], name 0x829ECD28[i].
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 
+#include "live_guest.h"
 #include "ppc_recomp_shared.h"
 
 extern "C" PPC_FUNC(__imp__sub_8277E778);   // allocate(size, flags, heap, ...)
@@ -80,7 +83,46 @@ void Sample(const PPCContext& ctx, uint8_t* base)
                 first ? " (first)" : "");
     }
 }
+
+int64_t NowMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// The live panel's samples: taken only while it keeps asking.
+std::atomic<int64_t> g_wantedUntil{ 0 };
+std::mutex g_m;
+std::vector<LiveGuest::Heap> g_heaps;
+
+void SampleForPanel(const PPCContext& ctx, uint8_t* base)
+{
+    std::vector<LiveGuest::Heap> now;
+    for (uint32_t h = 0; h < kHeaps; ++h)
+        if (PPC_LOAD_U32(kBases + h * 4))
+        {
+            const uint32_t free = Ask(__imp__sub_8277C288, ctx, base, h);
+            now.push_back({ h, Name(base, h), PPC_LOAD_U32(kSizes + h * 4), free,
+                            Ask(__imp__sub_8277C1A8, ctx, base, h), free, free });
+        }
+    std::lock_guard<std::mutex> lock(g_m);
+    for (LiveGuest::Heap& n : now)
+        for (const LiveGuest::Heap& was : g_heaps)
+            if (was.number == n.number && was.size == n.size)
+            {
+                n.lowest = std::min(n.lowest, was.lowest);
+                n.highest = std::max(n.highest, was.highest);
+            }
+    g_heaps = std::move(now);
+}
 }   // namespace
+
+std::vector<LiveGuest::Heap> LiveGuest::Heaps()
+{
+    g_wantedUntil.store(NowMs() + 2000, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lock(g_m);
+    return g_heaps;
+}
 
 PPC_FUNC(sub_8277BE30)
 {
@@ -113,16 +155,19 @@ PPC_FUNC(sub_8277E778)
         const char* e = getenv("CZ_HEAP_WATCH");
         return e && *e && *e != '0';
     }();
-    if (watch)
+    if ((watch || g_wantedUntil.load(std::memory_order_relaxed)) && !t_inside)
     {
         static std::atomic<int64_t> next{ 0 };
-        const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch()).count();
+        const int64_t now = NowMs();
+        const bool panel = now < g_wantedUntil.load(std::memory_order_relaxed);
         int64_t due = next.load(std::memory_order_relaxed);
-        if (now >= due && next.compare_exchange_strong(due, now + 1000))
+        if ((watch || panel) && now >= due && next.compare_exchange_strong(due, now + 1000))
         {
             t_inside = true;
-            Sample(ctx, base);
+            if (watch)
+                Sample(ctx, base);
+            if (panel)
+                SampleForPanel(ctx, base);
             t_inside = false;
         }
     }
