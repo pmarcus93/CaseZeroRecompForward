@@ -31,11 +31,11 @@ frame at its release. At 25 fps that was some 130 ms between the read and the su
 `runtime/host/frame_start.cpp` starts the frame later instead, by as much as it would have
 queued. The one signal is how long each frame stood at its release, which the command processor
 sees as the wait packet right ahead of the swap. While every frame of a window of 24 stood
-there longer than a margin (5 ms, or 30% of the period), the next ones start later. A frame that
+there longer than a margin (8 ms, or 45% of the period), the next ones start later. A frame that
 came close, or was late, gives some of it back at once. A scene that cannot hold the cap has
 nothing standing there, so nothing is delayed. Without a cap it does nothing.
 
-Three things went wrong on the way, all in the crowd at 75 fps:
+Five things went wrong on the way, the first three in the crowd at 75 fps:
 
 - A fixed hold of 240 frames after a late one found the same limit again every few seconds: 17
   late frames of 6,294 against 4 without the wait. The hold now doubles each time and
@@ -44,23 +44,34 @@ Three things went wrong on the way, all in the crowd at 75 fps:
   back: no late frames and no gain either.
 - The title's own hitches were counted as the wait's. A late frame now counts only if it had
   been made to wait for longer than it was late by, and one hitch counts once.
+- **The time step became uneven**, and no count of late frames could show it. The title measures
+  its step from where the wait ends, and one long sleep woke up to 5 ms late: at 30 fps the
+  step spread by 2.0 ms (28.5 to 38.3) against 0.3 without the wait, with every frame still
+  shown on time. The wait now sleeps in shorter and shorter parts. That was exact in one run and
+  2 ms off in the whole of another, because macOS delays a thread's timers to save power, so
+  the thread now asks for exact ones (`ExactTimers`).
+- With exact timing the margin of 5 ms or 30% was too fine: 4 late frames in the crowd at 75 fps,
+  and one at 30 fps in gameplay. Hence 8 ms or 45%.
 
-**Read to submit** (median, ms), M4 Pro, 720p, headless (`CZ_NO_WINDOW=1`), synthetic presses:
+All of the following is on an M4 Pro at 720p, headless (`CZ_NO_WINDOW=1`), with synthetic presses
+and the code as it is now unless it says otherwise.
 
-| | `CZ_INPUT_WAIT=0` | on, the default |
+| | without (`CZ_INPUT_WAIT=0`) | on, the default |
 |---|---|---|
-| gameplay, 30 fps | 112.9 (29 presses) | 34.1 (28) |
-| gameplay, 60 fps | 56.7 (28) | 16.2 (28) |
-| crowd route, 75 fps | 39.9 (13) | 15.8 and 14.1 (13 each) |
+| read to submit, 30 fps gameplay (median, 25-26 presses a run) | 112.8 ms | 38.1, 32.3, 30.8 |
+| read to submit, 60 fps gameplay (18-28 presses a run) | 56.7 ms | 15.2, 14.1 |
+| read to submit, 75 fps crowd (13 presses a run) | 40.7, 42.1 ms | 16.6, 15.3, 16.0 |
+| late frames, 30 fps gameplay (about 800 frames a run) | 0 | 0, 0, 0 |
+| late frames, 75 fps crowd (about 5,000 frames a run) | 5, 0 | 3, 0, 0 |
+| spread of the time step, 30 fps gameplay | 0.26 ms | 0.37, 0.31, 0.28 |
+| spread of the time step, 75 fps crowd | 0.25, 0.18 ms | 0.23, 0.24, 0.21 |
+
+A late frame is one released over 1.25 periods after the one before. The spread is the standard
+deviation, without late frames.
 
 **Press to display** (median), windowed on a 75 Hz display, where a cap of 30 runs at 25 fps and
-one of 60 at 75. Measured on versions before the last two corrections above, and owed again:
-176 to 77 ms at 25 fps, 89 to 59 ms at 75 fps.
-
-**Late frames** (over 1.25 periods, release to release). Headless crowd at 75 fps, about 5,300
-frames a run: 5, 3 and 1 with the wait, 10 and 0 without; the title's own hitches make that
-spread. The same route windowed with the final code: 0 of 6,271. Gameplay at 30 and 60 fps: none
-in either arm. Crowd at 37.5 fps, an earlier version: none in either arm.
+one of 60 at 75. Measured on earlier versions, which waited longer, and owed again: 176 to 77 ms at
+25 fps, 89 to 59 ms at 75 fps.
 
 **Not measured:** Windows, Linux and the Steam Deck, and a machine that cannot hold the cap in
 the crowd (this one always could). `CZ_INPUT_WAIT=0` is the control.

@@ -9,6 +9,11 @@
 #include <mutex>
 #include <thread>
 
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <pthread.h>
+#endif
+
 #include "input_timer.h"
 
 namespace FrameStart
@@ -20,6 +25,28 @@ int64_t Now()
 {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(
                Clock::now().time_since_epoch()).count();
+}
+
+// Windows sleeps in whole milliseconds (main.cpp asks for that; the default is 15.6).
+#ifdef _WIN32
+constexpr bool kCoarseSleep = true;
+#else
+constexpr bool kCoarseSleep = false;
+#endif
+
+// macOS delays a thread's timers to save power, by some 2 ms for a whole run or not at all in
+// the next. This asks for exact ones, for the calling thread.
+void ExactTimers()
+{
+#ifdef __APPLE__
+    static thread_local bool done = false;
+    if (done)
+        return;
+    done = true;
+    thread_latency_qos_policy_data_t p = { LATENCY_QOS_TIER_0 };
+    thread_policy_set(pthread_mach_thread_np(pthread_self()), THREAD_LATENCY_QOS_POLICY,
+                      thread_policy_t(&p), THREAD_LATENCY_QOS_POLICY_COUNT);
+#endif
 }
 
 bool On()
@@ -71,7 +98,7 @@ int64_t Margin(int64_t period)
         const char* e = getenv("CZ_INPUT_WAIT_MARGIN");
         return e ? atoi(e) : 0;
     }();
-    return forced > 0 ? forced * 1'000'000ll : std::max<int64_t>(5'000'000, period * 3 / 10);
+    return forced > 0 ? forced * 1'000'000ll : std::max<int64_t>(8'000'000, period * 45 / 100);
 }
 
 void Restart(int64_t period)
@@ -114,8 +141,21 @@ void Wait(uint64_t periodNs)
             g_waited[g_next % 16] = until - now;
         }
     }
+    // AT THE EXACT TIME, because the title measures its time step from here: one long sleep woke
+    // up to 5 ms late on macOS, and each step was that much too long or too short, although
+    // every frame was shown on time. A system may be late by a share of the sleep, so each
+    // sleep is for most of what is left, and the last fraction of a millisecond is waited out.
     if (until > now)
-        std::this_thread::sleep_until(Clock::time_point(std::chrono::nanoseconds(until)));
+        ExactTimers();
+    for (int64_t left = until - now; left > 0; left = until - Now())
+    {
+        if (left > 1'500'000)
+            std::this_thread::sleep_for(std::chrono::nanoseconds(left * 3 / 4 - 500'000));
+        else if (left > 300'000 && !kCoarseSleep)
+            std::this_thread::sleep_for(std::chrono::nanoseconds(left / 2));
+        else
+            std::this_thread::yield();
+    }
 }
 
 void HandedOff(uint32_t frame)

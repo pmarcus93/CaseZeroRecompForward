@@ -6,7 +6,7 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 - With a frame cap on, the game reacts sooner to the controller, mouse and keyboard. On a Mac with
   an M4 Pro, the time from the game reading a press to finishing the frame that shows it went from
-  about 113 to 34 ms at 30 fps, and from 57 to 16 ms at 60 fps.
+  about 113 to 34 ms at 30 fps, and from 57 to 15 ms at 60 fps.
 
 ## [1.5.1] - 2026-12-27
 
