@@ -68,7 +68,8 @@ static void Load(const std::string& lines)
         << d.metalfx << "\nmouse_sens=" << d.mouseSens << "\nquick_camera=" << d.quickCamera << "\nlanguage=" << d.language
         << "\nskip_intro_logos=" << d.skipIntroLogos << "\ncontroller_layout="
         << int(d.padLayout) << "\nperf_panel=" << d.perfPanel << "\nperf_panel_corner="
-        << int(d.perfPanelCorner) << "\nperf_panel_wide=" << d.perfPanelWide << "\nperf_panel_opacity=" << d.perfPanelOpacity << "\n" << lines;
+        << int(d.perfPanelCorner) << "\nperf_panel_wide=" << d.perfPanelWide << "\nperf_panel_opacity=" << d.perfPanelOpacity
+        << "\nmetal_hud=" << d.metalHud << "\n" << lines;
     Settings_Load(g_file.string());
 }
 
@@ -245,6 +246,20 @@ static void Values()
     Load("perf_panel_opacity=60\n");
     Check(Settings_PerfPanelOpacity() == 100, "an opacity the menu does not have is refused");
 
+    // Apple's overlay: a row on a Mac only, and the system's when its own variable is set.
+    Load("");
+    Check(Selected(m, At(Row::MetalHud, m)) != Row::MetalHud,
+          "no metal overlay row where there is no Metal");
+    m.metalHud = true;
+    c = At(Row::MetalHud, m);
+    Press(kRight, m, c);
+    Check(Saved("metal_hud=1") && Value(Row::MetalHud, m) == "ON", "the metal overlay is saved");
+    Env("MTL_HUD_ENABLED", "1");
+    Check(Press(kRight, m, c).changed == Row::Count && Saved("metal_hud=1"),
+          "MTL_HUD_ENABLED locks the metal overlay row");
+    Env("MTL_HUD_ENABLED", nullptr);
+    m.metalHud = false;
+
     // Every row, both directions, as far as it goes and one more.
     Load("");
     m = Screen(2560, 1440, false);
@@ -253,6 +268,8 @@ static void Values()
         const Row row = Row(r);
         if (row == Row::MetalFx)
             m.metalFx = true;
+        if (row == Row::MetalHud)
+            m.metalHud = true;
         if (row > Row::PerfPanel)
             Settings_SetPerfPanel(true);   // its options move only while it is on
         c = At(row, m);
@@ -581,7 +598,7 @@ static void Layout(const char* dump)
                 m.padPrompts = variant & 2;
                 m.padLayout = CzPadLayout(layout);
                 m.padDetected = variant & 2 ? m.padLayout : CzPadLayout::Auto;
-                m.metalFx = true;
+                m.metalFx = m.metalHud = true;
                 if (variant & 8)     // everything differs from what is running
                 {
                     m.runningW = inGame ? 2560 : 0;

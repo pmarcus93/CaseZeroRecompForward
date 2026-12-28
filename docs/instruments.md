@@ -5734,6 +5734,9 @@ rebuilt with it the first time the panel is shown; a run that never shows it kee
 alone and creates nothing. The counter `swap: F5/F6 panels drawn` counts frames that carried it.
 With no window it is drawn on a copy of the frame, for `CZ_VK_FRAME_DUMP`.
 
+**METAL OVERLAY** (macOS, `metal_hud` in the settings file) is Apple's own graph, switched while the
+game runs through the layer's `developerHUDProperties` (`host/metal_hud_mac.mm`).
+
 ### The pacing graph
 
 The part of the panel that plots how long each frame stayed on
@@ -5757,6 +5760,7 @@ the refresh SDL reports for the window's display, in whole Hz.
 
 ```
 F6                           toggle the panel (edge-triggered, while the window has focus)
+MTL_HUD_ENABLED=1            Apple's own overlay, for the whole run; it locks the METAL OVERLAY row
 CZ_PACING_GRAPH=1            start with it shown, and leave the saved setting alone
 CZ_VK_NO_PRESENT_WAIT=1      the control: do not enable VK_KHR_present_id/present_wait;
                              the graph plots present-call intervals. Prints

@@ -245,6 +245,7 @@ CzPadLayout Host_PadLayout()
 // The window's CAMetalLayer, made on the main thread at window creation; the renderer
 // thread builds its Vulkan surface from it (Host_VulkanCreateSurface).
 static void* g_metalLayer = nullptr;
+#include "metal_hud.h"
 #endif
 
 namespace {
@@ -1988,6 +1989,7 @@ SettingsMenu::Machine LauncherMachine(SDL_Window* win, SDL_Renderer* ren, bool p
     // Whether this Mac's GPU has it is only known once the renderer is up. The builds need
     // Apple Silicon, where it does from macOS 13; without it the row changes nothing.
     m.metalFx = true;
+    m.metalHud = !TARGET_OS_IPHONE;
 #endif
     const int index = SDL_GetWindowDisplayIndex(win);
     SDL_DisplayMode mode{};
@@ -3207,6 +3209,9 @@ SettingsMenu::Machine Host_PanelMachine()
     VkRenderer_RunningInternalRes(&m.runningW, &m.runningH);
     m.runningMsaa = VkRenderer_MsaaSamples();
     m.metalFx = VkRenderer_MetalFxAvailable();
+#if defined(__APPLE__)
+    m.metalHud = !TARGET_OS_IPHONE;
+#endif
     m.rayTracing = VkRenderer_RtAvailable();
     return m;
 }
@@ -3629,6 +3634,14 @@ void Host_WindowRun()
         // a guest thread; the SDL calls have to happen HERE, on the window thread.
         if (const int pending = Settings_ConsumePendingDisplayMode(); pending >= 0)
             ApplyDisplayModeNow(CzDisplayMode(pending));
+
+#if defined(__APPLE__) && !TARGET_OS_IPHONE
+        // The Metal overlay follows its setting, from the thread that owns the layer.
+        static bool hud = false;
+        static const bool hudIsSystems = getenv("MTL_HUD_ENABLED") != nullptr;
+        if (const bool want = Settings_MetalHud(); want != hud && g_metalLayer && !hudIsSystems)
+            MetalHud_Show(g_metalLayer, hud = want);
+#endif
 
         // The renderer applied a new internal resolution (the panel's X press, or the
         // CZ_VK_LIVE_RES_TEST arm) — a windowed window follows it (part 108).

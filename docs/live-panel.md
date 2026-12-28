@@ -69,7 +69,8 @@ another. Many are made exactly as large as the one thing they hold and are alway
 that changes as you play and is over 95% used. A sample is taken once a second on the title's own
 thread, under its heap lock, and only while the tab is open: quote no frame time from then.
 
-**Performance panel** has the F6 panel's switch, position, layout and opacity. They are settings like the others, so they stay unsaved until "Save to my settings".
+**Performance panel** has the F6 panel's switch, position, layout and opacity, and on a Mac Apple's
+Metal overlay. They are settings like the others, so they stay unsaved until "Save to my settings".
 
 **Graphs** run while the panel is open, unlike the numbers, so a value's effect shows as it is
 changed. Yellow lines mark where something changed or the side switched. Pause holds the picture.

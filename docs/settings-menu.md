@@ -94,6 +94,10 @@ and **PANEL OPACITY** (`perf_panel_opacity`, 50, 70 or 100; only the background 
 once. They are indented under it, and grey while the panel is off: hiding them would resize the
 menu at each switch.
 
+**METAL OVERLAY** (`metal_hud`, macOS 13 or later, not on an iPad) is Apple's own graph and GPU
+readings, drawn by the system in the top right corner. It applies at once. A game started with
+`MTL_HUD_ENABLED` set has the overlay from the system for the whole run, and the row is locked.
+
 Ladders (field of view, brightness, detail) stop at their ends and repeat while held, after
 400 ms and then every 100 ms. Lists without an order (display mode, language, on/off) wrap
 and never repeat: a held key on DISPLAY MODE would flip the window ten times a second.

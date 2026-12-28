@@ -646,7 +646,7 @@ void DrawTools()
     ImGui::EndDisabled();
 }
 
-// The performance panel's own rows, as the settings menu has them.
+// The performance panel's own rows, as the settings menu has them, and Apple's overlay beside it.
 void DrawPerformance()
 {
     const SettingsMenu::Machine m = Host_PanelMachine();
@@ -655,6 +655,11 @@ void DrawPerformance()
     {
         Settings_Unsaved unsaved;
         PacingGraph::Toggle();
+    }
+    if (m.metalHud)
+    {
+        ImGui::SameLine();
+        MenuValue("Metal overlay", MenuRow::MetalHud, As::Box, m);
     }
     ImGui::BeginDisabled(!on);
     MenuValue("Position", MenuRow::PerfPanelCorner, As::List, m);
