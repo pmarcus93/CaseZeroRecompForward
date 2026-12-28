@@ -2,16 +2,35 @@
 //
 //   sub_82806600   polls one controller into its queue (up to 32 samples). The title calls it
 //                  from a thread of its own, about every 8 ms.
+//   sub_8246F9A8   the stick camera's update (its hook is in native_kbm.cpp). Its object holds the
+//                  frame's time step at +80 and the angles on screen at +112 and +116. The share
+//                  of the way they stay behind each frame is left at 82A570B0.
 #include "input_latency.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
+#include "../host/settings.h"
 #include "ppc_recomp_shared.h"
 
 namespace
 {
 constexpr uint32_t kUserIndex = 9236;
+constexpr uint32_t kTimeStep = 80, kYaw = 112, kPitch = 116, kStaysBehind = 0x82A570B0;
+
+float LoadFloat(uint8_t* base, uint32_t address)
+{
+    PPCRegister r;
+    r.u32 = PPC_LOAD_U32(address);
+    return r.f32;
+}
+void StoreFloat(uint8_t* base, uint32_t address, float value)
+{
+    PPCRegister r;
+    r.f32 = value;
+    PPC_STORE_U32(address, r.u32);
+}
 
 bool Off(const char* name)
 {
@@ -39,4 +58,39 @@ void InputLatency_BeforeTake(PPCContext& ctx, uint8_t* base, uint32_t pad)
     ctx.r3.u64 = pad;
     sub_82806600(ctx, base);
     ctx = saved;
+}
+
+// THE STICK CAMERA AT ANY FRAME RATE AS QUICK AS AT 60 FPS (the QUICK CAMERA setting, off by
+// default: it changes how the original feels). Each frame the title turns the picture 20% of the
+// way to where the stick has aimed it, whatever the frame's length, so in a steady turn it trails
+// by four frames: 133 ms at 30 fps, 67 at 60. Here a longer frame covers what the 60 fps frames
+// in it would have. A shorter one is left alone, so it is never slower than the original.
+//
+// The title has already made its step, so its step is scaled: the target need not be known. The
+// mouse camera stays only 10% behind and is left alone.
+CameraAngles InputLatency_BeforeCamera(uint8_t* base, uint32_t cam)
+{
+    return { LoadFloat(base, cam + kYaw), LoadFloat(base, cam + kPitch) };
+}
+
+void InputLatency_AfterCamera(uint8_t* base, uint32_t cam, CameraAngles before)
+{
+    static const char* forced = getenv("CZ_QUICK_CAMERA");
+    if (!(forced ? atoi(forced) != 0 : Settings_QuickCamera()))
+        return;
+    const float behind = LoadFloat(base, kStaysBehind);
+    const float step = std::fmin(LoadFloat(base, cam + kTimeStep), 0.1f);
+    if (!(behind > 0.5f && behind < 1.0f && step > 1.0f / 60))
+        return;
+    const float scale = (1 - std::pow(behind, step * 60)) / (1 - behind);
+
+    constexpr float kPi = 3.14159265f;
+    const auto wrapped = [](float a) { return a > kPi ? a - 2 * kPi : a < -kPi ? a + 2 * kPi : a; };
+    const float yaw = wrapped(LoadFloat(base, cam + kYaw) - before.yaw);
+    const float pitch = LoadFloat(base, cam + kPitch) - before.pitch;
+    // A jump is the title placing the camera, not turning it.
+    if (std::fabs(yaw) < 0.5f)
+        StoreFloat(base, cam + kYaw, wrapped(before.yaw + yaw * scale));
+    if (std::fabs(pitch) < 0.5f)
+        StoreFloat(base, cam + kPitch, before.pitch + pitch * scale);
 }

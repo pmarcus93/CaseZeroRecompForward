@@ -55,7 +55,7 @@ enum class Row : int
 {
     Resolution, DisplayMode, VSync, FrameCap, FieldOfView, MetalFx,
     Shadows, ShadowBias, Msaa, Brightness, ZombieDetail, WorldDetail,
-    PadLayout, MouseSensitivity, Subtitles, SkipIntroLogos, PerfPanel,
+    PadLayout, MouseSensitivity, QuickCamera, Subtitles, SkipIntroLogos, PerfPanel,
     PerfPanelCorner, PerfPanelLayout, PerfPanelOpacity,
     Count   // also "no row": the player is on the tabs
 };
@@ -201,7 +201,7 @@ struct LauncherBox
     std::string title, line, line2;   // Play and Install fill these in themselves
     float progress = 0.0f;            // Busy
 };
-constexpr int kLauncherRows = 8;       // of the longest tab: the launcher's height is fixed
+constexpr int kLauncherRows = 9;       // of the longest tab: the launcher's height is fixed
 constexpr int kLauncherW = 720, kLauncherH = 326 + kLauncherRows * 34;
 Picture DrawLauncher(const Machine& m, const Cursor& c, const LauncherBox& box);
 

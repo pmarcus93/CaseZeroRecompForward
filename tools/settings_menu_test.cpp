@@ -65,7 +65,7 @@ static void Load(const std::string& lines)
         << "\nfps_cap=" << d.fpsCap << "\nfov=" << d.fov << "\nrt_shadows=0\nexposure_x10="
         << d.exposureX10 << "\ncrowd_lod_x10=" << d.crowdLodX10 << "\nworld_lod_x10="
         << d.worldLodX10 << "\nshadow_bias_x100=" << d.shadowBiasX100 << "\nmetalfx="
-        << d.metalfx << "\nmouse_sens=" << d.mouseSens << "\nlanguage=" << d.language
+        << d.metalfx << "\nmouse_sens=" << d.mouseSens << "\nquick_camera=" << d.quickCamera << "\nlanguage=" << d.language
         << "\nskip_intro_logos=" << d.skipIntroLogos << "\ncontroller_layout="
         << int(d.padLayout) << "\nperf_panel=" << d.perfPanel << "\nperf_panel_corner="
         << int(d.perfPanelCorner) << "\nperf_panel_wide=" << d.perfPanelWide << "\nperf_panel_opacity=" << d.perfPanelOpacity << "\n" << lines;

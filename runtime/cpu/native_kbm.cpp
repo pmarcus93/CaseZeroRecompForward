@@ -107,6 +107,7 @@
 #include "../host/window.h"
 #include "kbm_default_map.h"
 #include "native_kbm.h"
+#include "input_latency.h"
 #include "thread_budget.h"
 #include "ppc_recomp_shared.h"
 #include "caller_lr.h"
@@ -964,9 +965,11 @@ PPC_FUNC(sub_82805510)
 // in its prologue) for the query hook above; see t_camEntryR6.
 PPC_FUNC(sub_8246F9A8)
 {
-    t_camEntryR6 = ctx.r6.u32;
+    const uint32_t cam = t_camEntryR6 = ctx.r6.u32;
     g_camEntryCalls.fetch_add(1, std::memory_order_relaxed);
+    const CameraAngles before = InputLatency_BeforeCamera(base, cam);
     __imp__sub_8246F9A8(ctx, base);
+    InputLatency_AfterCamera(base, cam, before);
 }
 
 // The per-frame source PUBLISH (memcpy of the raw array into the EFFECTIVE

@@ -75,3 +75,26 @@ one of 60 at 75. Measured on earlier versions, which waited longer, and owed aga
 
 **Not measured:** Windows, Linux and the Steam Deck, and a machine that cannot hold the cap in
 the crowd (this one always could). `CZ_INPUT_WAIT=0` is the control.
+
+## 3. The stick camera, and an artifact
+
+**Retracted 2026-12-28: "the camera first moves three title frames after the press".** The check
+read the constants of the frame's first draw, which is a shadow pass, so it timed the light's
+matrix. With the frame's biggest draw instead, the camera moves in the frame that holds the press, in
+32 of 32 checks at 30 and 60 fps.
+
+What there is instead is the title's own smoothing (`sub_8246F9A8`). Each frame turns the picture
+20% of the way to where the stick has aimed it, whatever the frame's length, so in a steady turn
+it trails by four frames. The mouse camera stays only 10% behind and hardly trails.
+
+QUICK CAMERA (`quick_camera`, off by default, because it changes how the original feels) makes a
+frame longer than 1/60 s cover what the 60 fps frames in it would have. It never slows the camera:
+a shorter frame keeps the title's own step. Measured trail in a steady turn:
+
+| | off | on |
+|---|---|---|
+| 30 fps | 133 ms | 59 ms |
+| 60 fps | 67 ms | 67 ms |
+
+30 fps comes out below 60 because the picture is judged right after its step, and a longer step
+covers more at once. `CZ_QUICK_CAMERA=0/1` wins over the setting.

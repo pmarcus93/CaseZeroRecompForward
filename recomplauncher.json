@@ -212,6 +212,14 @@
       "defaults": { "mouse_sens": "5" }
     },
     {
+      "id": "quick_camera",
+      "label": "Quick camera",
+      "help": "The stick camera follows as quickly as at 60 fps, at any frame rate.",
+      "group": "Game",
+      "choices": [{"label": "Off", "set": {"quick_camera": "0"}}, {"label": "On", "set": {"quick_camera": "1"}}],
+      "defaults": { "quick_camera": "0" }
+    },
+    {
       "id": "subtitles",
       "label": "Subtitles",
       "help": "The language of menus and subtitles.",

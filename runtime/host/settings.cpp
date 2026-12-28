@@ -88,6 +88,7 @@ struct State
     int metalfx = 0;            // macOS: 0 off, 1 on
     int mouseSens = 5;          // 1..10, the panel's MOUSE SENS row. The mouse
                                 // CAMERA itself is always on now (settings.h).
+    bool quickCamera = false;   // the stick camera at any frame rate as quick as at 60 fps
     int language = 1;           // Xbox console-language ID (1=en 2=ja 4=fr 5=es
                                 // 6=it 7=ko — the six banks the disc carries).
                                 // Read ONCE at boot by the two HLE sites, so the
@@ -105,7 +106,7 @@ struct State
         return std::tie(displayMode, resW, resH, renderScale, vsync, shadowTier,
                         msaa, fpsCap, fov, aspect, rtShadows, exposureX10,
                         crowdLodX10, worldLodX10, shadowBiasX100, metalfx,
-                        mouseSens, language, skipIntroLogos, padLayout, perfPanel,
+                        mouseSens, quickCamera, language, skipIntroLogos, padLayout, perfPanel,
                         perfPanelCorner, perfPanelWide, perfPanelOpacity);
     }
 };
@@ -206,6 +207,7 @@ void SaveLocked()
             "world_lod_x10=%d\n"  // WORLD DETAIL in tenths: 10..40 step 5
             "shadow_bias_x100=%d\n" // SHADOW BIAS in hundredths: 25..100 step 25, 100 = OG
             "mouse_sens=%d\n"     // 1..10
+            "quick_camera=%d\n"   // 1 = the stick camera follows as quickly as at 60 fps
             "language=%d\n"       // Xbox ID: 1=en 2=ja 4=fr 5=es 6=it 7=ko
             "skip_intro_logos=%d\n" // 1 = jump straight to the title screen
             "metalfx=%d\n"       // macOS: 0 off, 1 on
@@ -218,7 +220,7 @@ void SaveLocked()
             now.vsync ? 1 : 0, now.shadowTier, now.msaa, now.fpsCap,
             now.fov, now.aspect, now.rtShadows, now.exposureX10,
             now.crowdLodX10, now.worldLodX10, now.shadowBiasX100,
-            now.mouseSens,
+            now.mouseSens, now.quickCamera ? 1 : 0,
             now.language, now.skipIntroLogos ? 1 : 0, now.metalfx,
             int(now.padLayout), now.perfPanel ? 1 : 0,
             int(now.perfPanelCorner), now.perfPanelWide ? 1 : 0,
@@ -325,6 +327,8 @@ static void LoadLocked(const std::string& path)
         // every other retired key gets.
         else if (!strcmp(key, "mouse_sens") && v >= 1 && v <= 10)
             g_state.mouseSens = int(v);
+        else if (!strcmp(key, "quick_camera"))
+            g_state.quickCamera = v != 0;
         else if (!strcmp(key, "skip_intro_logos"))
             g_state.skipIntroLogos = v != 0;
         else if (!strcmp(key, "controller_layout") && v >= 0 && v <= 3)
@@ -594,6 +598,19 @@ void Settings_SetMouseSens(int s)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_state.mouseSens = s < 1 ? 1 : (s > 10 ? 10 : s);
+    SaveLocked();
+}
+
+bool Settings_QuickCamera()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.quickCamera;
+}
+
+void Settings_SetQuickCamera(bool on)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_state.quickCamera = on;
     SaveLocked();
 }
 
@@ -870,7 +887,7 @@ CzSettingsDefaults Settings_Defaults()
     const State& d = g_fresh;
     return { d.displayMode, d.resW, d.resH, d.vsync, d.shadowTier, d.msaa, d.fpsCap, d.fov,
              d.exposureX10, d.crowdLodX10, d.worldLodX10, d.shadowBiasX100, d.metalfx,
-             d.mouseSens, d.language, d.skipIntroLogos, d.padLayout, d.perfPanel,
+             d.mouseSens, d.quickCamera, d.language, d.skipIntroLogos, d.padLayout, d.perfPanel,
              d.perfPanelCorner, d.perfPanelWide, d.perfPanelOpacity };
 }
 

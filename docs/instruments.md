@@ -515,6 +515,8 @@ CZ_INPUT_WAIT=0    control: under a frame cap the title reads its input early an
                    frame waits, instead of the frame starting later (`input-latency.md`)
 CZ_INPUT_WAIT_MARGIN=MS  what every frame must have to spare at its release for the next ones to
                    start later. Default: 8 ms or 45% of the period, the larger
+CZ_QUICK_CAMERA=0|1  wins over the `quick_camera` setting: below 60 fps the stick camera trails no
+                   longer than at 60 (`input-latency.md`)
 CZ_INPUT_TIMER_TEST=read:MS,submit:MS,show:MS  that timer's control: a known delay added
                    inside one step, which must show up in that step
 CZ_INPUT_TIMER_PRESS=RSRIGHT:50:1900  press one input at the HOST from 50 s, about every
