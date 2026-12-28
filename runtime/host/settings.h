@@ -234,7 +234,7 @@ bool Settings_SkipIntroLogos();
 void Settings_SetSkipIntroLogos(bool on);
 
 // PERFORMANCE PANEL: the frame graph with the CPU, GPU, memory and heat readings
-// (host/pacing_graph.h). F6 is the same switch; the row is for a machine with no keyboard.
+// (host/perf_panel.h). F6 is the same switch; the row is for a machine with no keyboard.
 bool Settings_PerfPanel();
 void Settings_SetPerfPanel(bool on);
 // Which corner it sits in, whether the readings are under the graph or beside it, and how

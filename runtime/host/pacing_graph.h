@@ -1,10 +1,7 @@
-// The performance panel (F6, the settings menu's PERFORMANCE PANEL row, or CZ_PACING_GRAPH=1
-// to start with it shown): the frame pacing graph, and under it what each part of the
-// machine is doing (host/perf_stats.h).
+// The frame pacing samples, and whether the performance panel that draws them is shown
+// (host/perf_panel.h). The live tuning panel's graph reads the same samples.
 //
-// The graph is the interval between consecutive frames as the DISPLAY showed them, one bar per frame,
-// over guide lines at 1, 2, 3... display refreshes. Pulled forward from story 4.1 of
-// docs/display-and-frame-pacing-plan.md so pacing can be watched while it is built.
+// A sample is the interval between consecutive frames as the DISPLAY showed them.
 //
 // WHY DISPLAY TIMES AND NOT PRESENT CALLS. Capped at 60 fps on a 144 Hz panel the game
 // calls present every 16.7 ms like clockwork, and FIFO shows those frames for 2, 3, 2, 3
@@ -12,11 +9,7 @@
 // exactly the defect it exists to show. So the samples come from VK_KHR_present_wait (the
 // moment a present completed on the display, gpu/vk_renderer.cpp's waiter thread). Where
 // the device has no present_wait the graph falls back to present-call intervals and says
-// CPU in its title, so it is never mistaken for the display's.
-//
-// Reading it: bar tops on one guide line = every frame held the same number of
-// refreshes (smooth). Tops alternating between two lines = judder. Green bars held the
-// most common hold of the window, red ones any other.
+// so, so it is never mistaken for the display's.
 #pragma once
 
 #include <cstdint>
@@ -34,14 +27,16 @@ enum class Source
 // Record one frame interval in milliseconds. Any thread.
 void AddSample(double ms, Source src);
 
-// The same samples for another graph (host/live_panel.h), oldest first, and which source they came
-// from by this panel's own rule: the display's whenever they are flowing.
+// The samples of the last seconds, oldest first, and which source they came from: the display's
+// whenever they are flowing.
 struct Sample
 {
     int64_t atNs;     // steady_clock, when the frame ended
     float ms;
 };
 Source Recent(double seconds, std::vector<Sample>& out);
+// The same by count, for the performance panel: the last `most` intervals in ms, oldest first.
+Source Last(size_t most, std::vector<float>& out);
 
 // CZ_PACING_LOG=<file>: the same samples the graph is fed, one line each, so a run can be
 // judged offline with the graph's own rules (tools/title_bench.py reads it). Free when
@@ -64,25 +59,5 @@ void LogDisplayReset(uint64_t presentId);
 
 bool Visible();
 void Toggle();
-
-// The panel's logical size; Render draws it at an integer `scale`. It has two parts of one
-// width, the graph and the readings: one above the other, or side by side at one height.
-constexpr int kPartW = 300;
-constexpr int kGraphH = 128, kStatsH = 76;   // one above the other
-constexpr int kWideH = 90;                   // side by side
-constexpr int LogicalW(bool wide) { return wide ? 2 * kPartW : kPartW; }
-constexpr int LogicalH(bool wide) { return wide ? kWideH : kGraphH + kStatsH; }
-
-struct Info
-{
-    double refreshHz = 0.0;   // the window's display, 0 = unknown
-    int capFps = 0;           // the frame cap in force, 0 = OFF
-    bool wide = false;        // side by side
-    int opacity = 100;        // of the background, in percent; everything on it is solid
-};
-
-// Draw the panel into `px` (w*h*4 bytes, row-major, straight alpha), `bgra` naming the byte order
-// of the image it will be copied into. w, h are LogicalW, LogicalH times scale.
-void Render(uint8_t* px, int w, int h, int scale, bool bgra, const Info& info);
 
 }   // namespace PacingGraph

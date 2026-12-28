@@ -69,6 +69,8 @@ another. Many are made exactly as large as the one thing they hold and are alway
 that changes as you play and is over 95% used. A sample is taken once a second on the title's own
 thread, under its heap lock, and only while the tab is open: quote no frame time from then.
 
+**Performance panel** has the F6 panel's switch, position, layout and opacity. They are settings like the others, so they stay unsaved until "Save to my settings".
+
 **Graphs** run while the panel is open, unlike the numbers, so a value's effect shows as it is
 changed. Yellow lines mark where something changed or the side switched. Pause holds the picture.
 - *Frame time*, the last 10 or 30 seconds, from the same samples as the F6 panel: the display's
@@ -104,7 +106,7 @@ reaches inside the game goes through `runtime/cpu/live_guest.h`, which names the
 - **Drawn last over the finished frame** by `gpu/imgui_layer.*`, with dynamic rendering, on the
   thread that records the frame. Dear ImGui is not thread-safe, so the window thread only queues
   the keys and the mouse. Drawing into a swapchain image needs a usage bit the game does not
-  otherwise ask for, so only a run with the panel asks for it.
+  otherwise ask for, so only a run with this panel or the performance panel (F6) asks for it.
 - **With no window** (`CZ_NO_WINDOW=1`) it is drawn on a copy of the frame, and the picture
   instruments (`CZ_VK_FRAME_DUMP`) read that. That is how it is checked.
 

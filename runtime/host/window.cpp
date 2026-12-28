@@ -1296,7 +1296,7 @@ HostPadState ReadKeyboard()
             BugReport_Request("F9", 1);
         }
         f9WasDown = f9Down;
-        // F6: the frame pacing graph (host/pacing_graph.h).
+        // F6: the performance panel (host/perf_panel.h).
         const bool f6Down = keys[SDL_SCANCODE_F6] != 0;
         if (f6Down && !f6WasDown)
             PacingGraph::Toggle();

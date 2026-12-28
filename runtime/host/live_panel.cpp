@@ -20,6 +20,7 @@
 #include "dear_imgui.h"
 #include "input_timer.h"
 #include "pacing_graph.h"
+#include "perf_panel.h"
 #include "settings.h"
 #include "refresh_caps.h"
 #include "settings_menu.h"
@@ -630,12 +631,6 @@ void DrawTools()
     ImGui::Checkbox("Graphs", &g_graphs);
     ImGui::SameLine();
     ImGui::Checkbox("Numbers while playing", &g_readout);
-    bool perf = PacingGraph::Visible();
-    if (ImGui::Checkbox("Performance panel (F6)", &perf))
-    {
-        Settings_Unsaved unsaved;
-        PacingGraph::Toggle();
-    }
     // Both belong to the title's own debug menus, which are built at boot or not at all.
     static const bool debug = getenv("CZ_DEBUG_MENU") != nullptr;
     ImGui::BeginDisabled(!debug);
@@ -648,6 +643,23 @@ void DrawTools()
         g_open = false, Host_RequestDebugMenu();
     if (!debug)
         Why("Start the game with CZ_DEBUG_MENU=1.");
+    ImGui::EndDisabled();
+}
+
+// The performance panel's own rows, as the settings menu has them.
+void DrawPerformance()
+{
+    const SettingsMenu::Machine m = Host_PanelMachine();
+    bool on = PacingGraph::Visible();
+    if (ImGui::Checkbox("Show (F6)", &on))
+    {
+        Settings_Unsaved unsaved;
+        PacingGraph::Toggle();
+    }
+    ImGui::BeginDisabled(!on);
+    MenuValue("Position", MenuRow::PerfPanelCorner, As::List, m);
+    MenuValue("Layout", MenuRow::PerfPanelLayout, As::List, m);
+    MenuValue("Opacity", MenuRow::PerfPanelOpacity, As::List, m);
     ImGui::EndDisabled();
 }
 
@@ -1147,7 +1159,10 @@ void DrawMemory()
 void DrawReadout(float scale)
 {
     const ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16 * scale, 16 * scale), ImGuiCond_Always,
+    // Under the performance panel when that has the corner.
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16 * scale,
+                                   std::max(PerfPanel::TopRightEnd() + 8 * scale, 16 * scale)),
+                            ImGuiCond_Always,
                             ImVec2(1, 0));
     ImGui::SetNextWindowSize(ImVec2(330 * scale, 0));
     ImGui::SetNextWindowBgAlpha(0.65f);
@@ -1356,6 +1371,8 @@ void Build(float scale)
                 DrawPresets();
                 ImGui::SeparatorText("My settings");
                 DrawSettingsFile();
+                ImGui::SeparatorText("Performance panel");
+                DrawPerformance();
                 ImGui::SeparatorText("Tools");
                 DrawTools();
                 ImGui::EndTabItem();

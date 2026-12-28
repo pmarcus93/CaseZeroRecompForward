@@ -475,8 +475,9 @@ add_executable(cz_runtime
     host/live_panel.cpp              # the live tuning panel (F5, CZ_LIVE_PANEL=1)
     host/dear_imgui.cpp              # its widgets: Dear ImGui, vendored, in a namespace of its own
     gpu/imgui_layer.cpp              # ...drawn over the finished frame
-    host/pacing_graph.cpp            # the F6 performance panel: the frame pacing graph...
-    host/perf_stats.cpp              # ...and the CPU, GPU, memory and heat under it
+    host/perf_panel.cpp              # the F6 performance panel, drawn with it too...
+    host/pacing_graph.cpp            # ...its frame times...
+    host/perf_stats.cpp              # ...and its CPU, GPU, memory and heat readings
     host/settings.cpp                # part 60: the PC options screen's persistent store
     host/ui_font.cpp                 # the 5x7 glyphs every host-drawn screen shares
     host/settings_menu.cpp           # one list of settings rows for the launcher and the in-game panel

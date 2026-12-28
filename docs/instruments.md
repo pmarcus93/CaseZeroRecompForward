@@ -5701,7 +5701,7 @@ CZ_SHADOW_BIAS=<x>           overrides the SHADOW BIAS setting (the scale on the
 CZ_COOP_BIKE_SERIALIZE=1     the control for a3ade42: the CoopOnly bike spawn serializes as
                              shipped, so pre-v7 saves read as damaged again on v7 data.
 
-## The performance panel (`runtime/host/pacing_graph.cpp`, `perf_stats.cpp`)
+## The performance panel (`runtime/host/perf_panel.cpp`, `pacing_graph.cpp`, `perf_stats.cpp`)
 
 The frame pacing graph and, under it, what the machine is doing. F6 or the settings menu's
 PERFORMANCE PANEL row (Game tab, `perf_panel` in the settings file) shows it on every platform;
@@ -5713,54 +5713,55 @@ the row is there for an iPad, which has no F6.
 |---|---|
 | CPU | the whole process's CPU time, as a share of all logical cores |
 | GPU | the GPU time of this game's frames over the time that passed |
-| MEM | macOS and iPadOS: the footprint, which iPadOS ends an app by. Windows: the working set. Linux: resident memory |
-| GAME LOGIC, GAME DRAWING | CPU a frame of the title's Main Thread and Draw Thread |
-| COMMANDS, RENDERER | CPU a frame of our `cz-pump` (the packet walk) and `cz-draw` |
-| HEAT | macOS and iPadOS only: the system's thermal state, and Low Power Mode |
-| THIS PANEL | what drawing the panel costs, which is inside RENDERER |
+| Memory | macOS and iPadOS: the footprint, which iPadOS ends an app by. Windows: the working set. Linux: resident memory |
+| Game logic, Game drawing | CPU a frame of the title's Main Thread and Draw Thread |
+| Commands, Renderer | CPU a frame of our `cz-pump` (the packet walk) and `cz-draw` |
+| Heat, Low power | macOS and iPadOS only: the system's thermal state, and Low Power Mode |
+| This panel | what drawing it costs the renderer thread a frame, which is inside Renderer. With the live panel open, its windows too |
 
 The bars are shares of the frame and overlap in time, so they do not add up to it. The longest
 is coloured, and red from 90%: that part is what holds the frame back. When none is near the
 full width, the threads are waiting for each other or for the frame cap. Two limits: GPU is
 not the system's utilisation figure (other programs are not in it, and a GPU that lowers its
-clock reads busier than it could be), and with `CZ_PUMP_SPLIT=0` the walk is inside RENDERER and
-COMMANDS says NO DATA.
+clock reads busier than it could be), and with `CZ_PUMP_SPLIT=0` the walk is inside Renderer and
+Commands says "no data".
 
-**Below 100% opacity** (PANEL OPACITY) the panel is blended over the finished frame
-(`gpu/panel_blend.hlsl`, `PanelBlend_Draw`): the CPU still draws it into a buffer, and one
-triangle reads that buffer by its address and blends it. This is the one thing the renderer draws
-INTO a swapchain image, which needs `COLOR_ATTACHMENT` usage, so the swapchain is rebuilt with
-it the first time the panel is translucent. At 100% the panel is copied in, as before, and the
-swapchain keeps `TRANSFER_DST` alone. The counter `swap: performance panel blended` says which.
+**How it is drawn.** Since 2026-12-28 it is a Dear ImGui window (`docs/live-panel.md` says how that
+library is built in), drawn over the finished frame by `gpu/imgui_layer.cpp`. Before, the CPU filled
+a buffer with its own rectangles and 5x7 font, copied in when solid and blended by a shader of its
+own when not. Drawing INTO a swapchain image needs `COLOR_ATTACHMENT` usage, so the swapchain is
+rebuilt with it the first time the panel is shown; a run that never shows it keeps `TRANSFER_DST`
+alone and creates nothing. The counter `swap: F5/F6 panels drawn` counts frames that carried it.
+With no window it is drawn on a copy of the frame, for `CZ_VK_FRAME_DUMP`.
 
 ### The pacing graph
 
 The part of the panel that plots how long each frame stayed on
 screen, one connected line over guide lines at 1, 2, 3... display refreshes. A flat line
 on one guide line is even pacing; a line stepping between two guide lines is judder (a
-60 fps cap on a 144 Hz display reads as a 2-3-2-3 square wave). The header shows the
-sample source, the display's refresh and the frame cap; under it, fps, the median and
-standard deviation of the interval, and the share of frames held each number of
-refreshes. Green segments held the most common number of refreshes, red ones any other.
+60 fps cap on a 144 Hz display reads as a 2-3-2-3 square wave). Above it: the frame rate, the
+frame cap and the display's refresh; the median and standard deviation ("spread") of the last 300
+intervals; and the share of frames held each number of refreshes, the three commonest. Blue
+frames held the most common number of refreshes, red ones any other. (Blue was green until
+2026-12-28, and "green" in the measurements below and in `title_bench.py` means the same.) The
+texts are renewed four times a second.
 
 The intervals are DISPLAY times from `VK_KHR_present_wait`, not present-call times: a
 capped game calls present on a perfectly even beat while the display shows those frames
 unevenly, so a present-call graph would draw a flat line over exactly the defect it is
 for. Without present_wait (a driver that does not offer it, or the control below) the
-graph falls back to present-call intervals and says CPU in its header. The guide lines use
+graph falls back to present-call intervals. "Refreshes held" is then left out and red is a
+frame 2 ms off the median, because rounding those times to refreshes would call a steady 33.3 ms at
+75 Hz (2.5 refreshes) uneven. The guide lines use
 the refresh SDL reports for the window's display, in whole Hz.
 
 ```
 F6                           toggle the panel (edge-triggered, while the window has focus)
 CZ_PACING_GRAPH=1            start with it shown, and leave the saved setting alone
 CZ_VK_NO_PRESENT_WAIT=1      the control: do not enable VK_KHR_present_id/present_wait;
-                             the graph plots present-call intervals and says CPU. Prints
+                             the graph plots present-call intervals. Prints
                              `[pacing] present_wait ON` (or why not) at device creation.
 ```
-The panel is drawn on the CPU and copied into the swapchain image, so it costs one
-~300x204 upload a frame while shown and nothing while hidden; the draw counter
-`swap: pacing graph drawn` counts frames that carried it.
-
 **`CZ_PACING_LOG=<file>` (2026-12-21) writes every sample the graph is fed**, so a run can
 be scored offline with the graph's own rules. `tools/title_bench.py` is its reader. Lines:
 
