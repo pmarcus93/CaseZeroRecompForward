@@ -2,11 +2,15 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-28
+
+For Windows, macOS, Linux and the Steam Deck.
 
 - With a frame cap on, the game reacts sooner to the controller, mouse and keyboard. On a Mac with
   an M4 Pro, the time from the game reading a press to finishing the frame that shows it went from
   about 113 to 34 ms at 30 fps, and from 57 to 15 ms at 60 fps.
+- On Mac, with a frame cap on, the game prepares two frames ahead instead of three. A Mac that
+  cannot hold its cap may run slightly slower.
 - New setting: quick camera, off by default. The original camera follows the stick more slowly at
   lower frame rates. With this on, below 60 fps it follows as quickly as at 60: at 30 fps it trails
   the stick by about 60 ms instead of 133.

@@ -86,6 +86,12 @@ What changed since v1.1.3:
 - **PlayStation controllers vibrate over Bluetooth** (v1.5.1; `SDL_JOYSTICK_HIDAPI_PS4_RUMBLE` in
   `instruments.md`). Tested with a DualSense on Windows. Owed: a DualShock 4, macOS, Linux and
   the Deck.
+- **Shorter input delay under a frame cap, and quick camera** (v1.6.0, `input-latency.md`). Measured
+  on macOS only. Owed: Windows, Linux, the Deck, and a machine that cannot hold its cap.
+- **Ultrawide cutscenes, the watch face and the camera in tight spaces** (v1.6.0). Checked on macOS
+  at 21:9, with two of the cutscenes. Owed: the other cutscenes, Windows and Linux.
+- **The performance panel is drawn with Dear ImGui**, and so is a live tuning panel for development
+  (v1.6.0, `live-panel.md`).
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).
