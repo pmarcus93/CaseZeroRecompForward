@@ -1012,7 +1012,9 @@ CZ_VK_FRAMES_IN_FLIGHT=N  how many frames the CPU may be ahead of the GPU. **Def
                    block on the fence, read back, present — and is therefore this
                    change's control arm out of the same binary. Max 3. On macOS the default
                    is 2 under a frame cap and 3 without one, and follows the cap; a number
-                   here holds it (`macos-build-setup.md`).
+                   here holds it (`macos-build-setup.md`). It follows the cap of the
+                   settings only: a run with `CZ_FPS_CAP` or `CZ_VBLANK_MS` keeps 3, so
+                   give 2 here to measure what players get.
                    What it duplicates is only what the CPU writes and the GPU reads, or
                    the reverse: the command buffer, the bump arena (cut into N regions of
                    ONE buffer, allocated N times larger so a frame's own capacity is
@@ -4583,7 +4585,7 @@ CZ_LAUNCHER_PAD_TEST=IN,IN,...  **the launcher's positive control (part 108; the
                      UP DOWN LEFT RIGHT A B X Y LB RB START   pad buttons
                      LSUP LSDOWN LSLEFT LSRIGHT               the left stick
                      MOVE:x:y  CLICK:x:y  WHEEL:n             the mouse, in the layout's
-                                                              720x598 pixels
+                                                              720x632 pixels
                      DROP:path                                a dropped file or folder
                    Each is followed by a `[padtest]   BOX tab T row N name = VALUE` line
                    when that changed; BOX is PLAY, INSTALL or PROBLEM, and row -1 is the

@@ -219,16 +219,17 @@ void Settings_SetMouseSens(int s);
 int  Settings_Language();
 void Settings_SetLanguage(int id);
 
-// SKIP INTRO LOGOS (part 99): jump the boot straight from Startup to FrontEnd,
-// past the LegalScreen (Capcom / Blue Castle / Dolby) and BCGIntro states — the
-// hook is cpu/boot_skip.cpp. Default OFF: they are legal notices, so the skip is
-// opt-in. Read once at boot; the launcher is its home. CZ_SKIP_INTRO=1|0 (dev
-// arm) wins over this.
 // QUICK CAMERA: the title turns the picture a fixed share of the way to where the stick points
 // each FRAME, so it trails twice as long at 30 fps as at 60. On, it never trails longer than at
 // 60 fps (cpu/input_latency.cpp). Off, the default, is the original.
 bool Settings_QuickCamera();
 void Settings_SetQuickCamera(bool on);
+
+// SKIP INTRO LOGOS (part 99): jump the boot straight from Startup to FrontEnd,
+// past the LegalScreen (Capcom / Blue Castle / Dolby) and BCGIntro states — the
+// hook is cpu/boot_skip.cpp. Default OFF: they are legal notices, so the skip is
+// opt-in. Read once at boot; the launcher is its home. CZ_SKIP_INTRO=1|0 (dev
+// arm) wins over this.
 bool Settings_SkipIntroLogos();
 void Settings_SetSkipIntroLogos(bool on);
 

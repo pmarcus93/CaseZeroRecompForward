@@ -4,10 +4,10 @@
 struct PPCContext;
 #include <cstdint>
 
-// Ahead of the title taking the frame's input out of its queue. `pad` is that controller.
 // Before and after the title's stick camera update. `cam` is its camera object.
 struct CameraAngles { float yaw, pitch; };
 CameraAngles InputLatency_BeforeCamera(uint8_t* base, uint32_t cam);
 void InputLatency_AfterCamera(uint8_t* base, uint32_t cam, CameraAngles before);
 
+// Ahead of the title taking the frame's input out of its queue. `pad` is that controller.
 void InputLatency_BeforeTake(PPCContext& ctx, uint8_t* base, uint32_t pad);
