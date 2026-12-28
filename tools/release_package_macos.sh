@@ -276,7 +276,8 @@ echo "==> THIRD_PARTY.md"
 [ -f "$SDL2PFX/share/licenses/SDL2/LICENSE.txt" ] && cp "$SDL2PFX/share/licenses/SDL2/LICENSE.txt" "$RES/licenses/LICENSE.SDL2"
 [ -f "$ROOT/tools/licenses/LICENSE.DXC.txt" ] && cp "$ROOT/tools/licenses/LICENSE.DXC.txt" "$RES/licenses/LICENSE.DXC"
 cp "$ROOT/tools/licenses/LICENSE.XENIA.txt" "$RES/licenses/LICENSE.XENIA"
-cp "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$RES/licenses/LICENSE.imgui"
+cat "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$ROOT/runtime/thirdparty/imgui/LICENSE-PARTS.txt" \
+    > "$RES/licenses/LICENSE.imgui"
 
 echo "==> ad-hoc signing (after every edit to the binaries)"
 for f in "$LIB"/*.dylib; do codesign --force --sign - --timestamp=none "$f"; done

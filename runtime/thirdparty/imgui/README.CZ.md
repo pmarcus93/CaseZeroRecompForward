@@ -1,6 +1,6 @@
 # Dear ImGui 1.93.1
 
-MIT, Copyright (c) 2014-2026 Omar Cornut (`LICENSE.txt`). From
+MIT, Copyright (c) 2014-2026 Omar Cornut (`LICENSE.txt`; the fonts and stb it carries: `LICENSE-PARTS.txt`). From
 https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1.tar.gz
 (SHA-256 `ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af`), without the demo,
 the examples and every backend but Vulkan's.

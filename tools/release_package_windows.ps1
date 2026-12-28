@@ -217,7 +217,8 @@ Copy-Item (Join-Path $Root "tools\release\README.md") $Stage
 Copy-Item (Join-Path $Root "recomplauncher.json") $Stage -ErrorAction Stop
 Copy-Item (Join-Path $Root "tools\licenses\LICENSE.DXC.txt") (Join-Path $Stage "LICENSE.DXC")
 Copy-Item (Join-Path $Root "tools\licenses\LICENSE.XENIA.txt") (Join-Path $Stage "LICENSE.XENIA")
-Copy-Item (Join-Path $Root "runtime\thirdparty\imgui\LICENSE.txt") (Join-Path $Stage "LICENSE.imgui")
+Get-Content (Join-Path $Root "runtime\thirdparty\imgui\LICENSE.txt"), (Join-Path $Root "runtime\thirdparty\imgui\LICENSE-PARTS.txt") |
+    Set-Content (Join-Path $Stage "LICENSE.imgui")
 
 # Same defaults contract as Linux: applied by main.cpp only for variables the
 # environment leaves unset, printed when applied.

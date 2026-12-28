@@ -166,7 +166,8 @@ DXC_SRC=${CZ_DXC_LIB:-$HOME/GithubRepo/XenosRecomp/thirdparty/dxc-bin/lib/x64/li
 cp "$DXC_SRC" "$STAGE/lib/libdxcompiler.so"
 cp "$ROOT/tools/licenses/LICENSE.DXC.txt" "$STAGE/lib/LICENSE.DXC"
 cp "$ROOT/tools/licenses/LICENSE.XENIA.txt" "$STAGE/lib/LICENSE.XENIA"
-cp "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$STAGE/lib/LICENSE.imgui"
+cat "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$ROOT/runtime/thirdparty/imgui/LICENSE-PARTS.txt" \
+    > "$STAGE/lib/LICENSE.imgui"
 printf '    %-30s %8s KB\n' "libdxcompiler.so" "$(( $(stat -c%s "$DXC_SRC") / 1024 ))"
 
 # The drop-in step's dev-side tool, kept as the REFERENCE implementation: the runtime
