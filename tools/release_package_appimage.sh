@@ -20,7 +20,7 @@
 #                             exists), then execs usr/cz_runtime with the player's args
 #   cz_runtime.desktop, cz_runtime.png, .DirIcon
 #                             what desktop integration tools read; the icon is OUR art
-#                             (tools/release/make_icon.py) — no Capcom byte ships
+#                             (tools/release/icon/cz_runtime.svg) — no Capcom byte ships
 #   usr/                      the staged bundle minus assets/: cz_runtime, lib/ (SDL2,
 #                             ffmpeg, libstdc++, libdxcompiler.so), prewarm.keys,
 #                             vs_recipes.bin, kbm_chips/, pad_chips/, cz_defaults.env, README,
@@ -144,7 +144,7 @@ Icon=cz_runtime
 Terminal=false
 Categories=Game;
 DESK
-[ -f "$ROOT/tools/release/icon/cz_runtime.png" ] || fail "no tools/release/icon/cz_runtime.png (python3 tools/release/make_icon.py)"
+[ -f "$ROOT/tools/release/icon/cz_runtime.png" ] || fail "no tools/release/icon/cz_runtime.png"
 cp "$ROOT/tools/release/icon/cz_runtime.png" "$APPDIR/cz_runtime.png"
 ln -sf cz_runtime.png "$APPDIR/.DirIcon"
 
