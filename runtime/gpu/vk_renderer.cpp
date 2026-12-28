@@ -18737,7 +18737,9 @@ Image* LivePanelOnCopy(Image& frame, uint32_t w, uint32_t h)
     Host_LivePanelHeadless();
     static auto last = std::chrono::steady_clock::now();
     const auto now = std::chrono::steady_clock::now();
-    LivePanel::Frame(std::chrono::duration<double, std::milli>(now - last).count());
+    const double ms = std::chrono::duration<double, std::milli>(now - last).count();
+    LivePanel::Frame(ms);
+    PacingGraph::AddSample(ms, PacingGraph::Source::Cpu);
     last = now;
     if (!LivePanel::Visible())
         return nullptr;

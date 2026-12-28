@@ -511,6 +511,9 @@ CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to th
                    its frame's submit and the display, one log line each. The manual, the
                    proof and what it cannot see: `input-delay-timer.md`. Off, each call is
                    a load and a branch and the swap packet is unchanged
+                   NOT WITH CZ_VK_FRAME_DUMP at a short interval: a picture written every 20
+                   frames held one frame back in every window of 24 that the wait before the
+                   input looks at, so it never shortened, and b to c read 116 ms, not 33
 CZ_INPUT_FRESH=0   control: the newest input of a frame is the title's own last poll, up to 8 ms
                    old, instead of one made as the title takes its input (`input-latency.md`)
 CZ_INPUT_WAIT=0    control: under a frame cap the title reads its input early and the finished

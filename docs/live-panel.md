@@ -12,7 +12,7 @@ It is off for players. `CZ_LIVE_PANEL=1` turns it on; without it F5 does nothing
 F5            open and close (Escape closes too)
 Shift+F5      switch between side A and side B, open or closed
 ```
-Two windows, "Live panel" and "Numbers", used with the mouse, or with the arrows, Space and Tab.
+Three windows, "Live panel", "Numbers" and "Graphs", used with the mouse, or with the arrows, Space and Tab.
 Drag a title bar to move one and its corner to resize it; where they were left is kept in
 `live_panel_layout.ini`, next to the settings file.
 
@@ -44,6 +44,15 @@ Changing a value clears that side's numbers. The log has a line for each switch.
 
 With the panel closed, "Numbers while playing" shows the side in force and the input delay in the
 top right corner. It is drawn in both sides alike, so it does not favour one.
+
+**Graphs** run while the panel is open, unlike the numbers, so a value's effect shows as it is
+changed. Yellow lines mark where something changed or the side switched. Pause holds the picture.
+- *Frame time*, the last 10 or 30 seconds, from the same samples as the F6 panel: the display's
+  times where the machine gives them ("As displayed"), else the time between present calls ("As
+  presented"). The lines are whole refreshes of the screen. Red is a frame half as long again as
+  the median. Each column is the longest frame in it, so a hitch cannot fall between two pixels.
+- *Input delay*, the last 40 presses, each split into its steps. A step that could not be measured
+  has no colour, so a shorter bar is not always a faster press: point at it for its numbers.
 
 ## How it is built
 

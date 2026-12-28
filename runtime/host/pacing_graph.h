@@ -20,6 +20,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace PacingGraph
 {
@@ -32,6 +33,15 @@ enum class Source
 
 // Record one frame interval in milliseconds. Any thread.
 void AddSample(double ms, Source src);
+
+// The same samples for another graph (host/live_panel.h), oldest first, and which source they came
+// from by this panel's own rule: the display's whenever they are flowing.
+struct Sample
+{
+    int64_t atNs;     // steady_clock, when the frame ended
+    float ms;
+};
+Source Recent(double seconds, std::vector<Sample>& out);
 
 // CZ_PACING_LOG=<file>: the same samples the graph is fed, one line each, so a run can be
 // judged offline with the graph's own rules (tools/title_bench.py reads it). Free when

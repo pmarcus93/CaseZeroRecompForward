@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
+#include <deque>
 #include <map>
 #include <mutex>
 #include <string>
@@ -138,6 +140,25 @@ void Changed()
     Unsettle();
 }
 
+// WHERE SOMETHING CHANGED, for the graphs: a line across both.
+struct Mark { int64_t at; std::string text; };
+std::deque<Mark> g_marks;
+int64_t NowNs()
+{
+    return std::chrono::nanoseconds(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+void MarkHere(const std::string& what, const std::string& value)
+{
+    const std::string text = value.empty() ? what : what + ": " + value;
+    // A slider being dragged is one change, with the value it ends on.
+    if (!g_marks.empty() && g_marks.back().text.rfind(what, 0) == 0 &&
+        NowNs() - g_marks.back().at < 1'000'000'000)
+        g_marks.pop_back();
+    g_marks.push_back({ NowNs(), text });
+    if (g_marks.size() > 200)
+        g_marks.pop_front();
+}
+
 void Log(const char* what)
 {
     const Values v = Now();
@@ -191,6 +212,7 @@ void Swap()
     Put(g_side[to].values);
     Unsettle();
     Log("switched");
+    MarkHere("Side", g_at ? "B" : "A");
 }
 
 // ---- presets: named sets in a file of their own ---------------------------------------
@@ -259,7 +281,7 @@ bool SavePresets()
 std::string g_note;              // what the last button did
 
 // Something was set by hand, outside the settings file.
-template <typename Set> void ByHand(const char* what, Set&& set)
+template <typename Set> void ByHand(const std::string& what, const std::string& value, Set&& set)
 {
     const Values was = Now();
     {
@@ -271,7 +293,8 @@ template <typename Set> void ByHand(const char* what, Set&& set)
         return;
     Tell(was, is);
     Changed();
-    Log(what);
+    Log(what.c_str());
+    MarkHere(what, value);
 }
 
 // Dear ImGui greys the widget out; the reason goes where the pointer already is.
@@ -343,7 +366,8 @@ void MenuValue(const char* label, MenuRow row, As as, const SettingsMenu::Machin
     if (s.pinned)
         Why(kPinned);
     if (changed)
-        ByHand(SettingsMenu::RowName(row), [&] { SettingsMenu::PutValue(row, v, m); });
+        ByHand(std::string(label, strcspn(label, "(#")), Plain(SettingsMenu::ValueText(row, v)),
+               [&] { SettingsMenu::PutValue(row, v, m); });
 }
 
 std::string SizeText(int w, int h) { return std::to_string(w) + " x " + std::to_string(h); }
@@ -370,7 +394,7 @@ void DrawValues()
     int cap = v.cap;
     ImGui::BeginDisabled(capPinned);
     if (List("Frame cap", capText(cap), caps, cap))
-        ByHand("frame cap", [&] { Settings_SetFpsCap(cap); });
+        ByHand("Frame cap", capText(cap), [&] { Settings_SetFpsCap(cap); });
     ImGui::EndDisabled();
     if (capPinned)
         Why(kPinned);
@@ -386,6 +410,7 @@ void DrawValues()
         VkRenderer_RequestFramesInFlight(fif);
         Changed();
         Log("frames in flight");
+        MarkHere("Frames in flight", std::to_string(fif));
     }
     ImGui::EndDisabled();
     if (most <= 1)
@@ -398,7 +423,7 @@ void DrawValues()
     int size = v.w << 16 | v.h;
     ImGui::BeginDisabled(sizePinned);
     if (List("Resolution", SizeText(v.w, v.h), sizes, size))
-        ByHand("resolution", [&] {
+        ByHand("Resolution", SizeText(size >> 16, size & 0xFFFF), [&] {
             Settings_SetInternalRes(uint32_t(size) >> 16, uint32_t(size) & 0xFFFF);
         });
     ImGui::EndDisabled();
@@ -464,6 +489,7 @@ void DrawPresets()
             Put(g_presets[g_preset]);
             Changed();
             Log(("preset " + g_preset).c_str());
+            MarkHere("Preset", g_preset);
             g_note = "Loaded " + g_preset + ".";
         }
     }
@@ -507,14 +533,17 @@ void DrawSettingsFile()
         Tell(was, Now());
         Changed();
         Log("back to the saved settings");
+        MarkHere("Back to my settings", "");
     }
     ImGui::EndDisabled();
     ImGui::TextDisabled(unsaved ? "Changed here, not saved." : "Same as the settings file.");
 }
 
-bool g_readout = true;
+bool g_readout = true, g_graphs = true;
 void DrawTools()
 {
+    ImGui::Checkbox("Graphs", &g_graphs);
+    ImGui::SameLine();
     ImGui::Checkbox("Numbers while playing", &g_readout);
     bool perf = PacingGraph::Visible();
     if (ImGui::Checkbox("Performance panel (F6)", &perf))
@@ -617,7 +646,258 @@ void DrawNumbers()
     }
     ImGui::Spacing();
     DrawInputDelay(n.all);
-    ImGui::TextDisabled("Nothing is counted while the panel is open.");
+    ImGui::TextDisabled("Side %c counts when the panel is closed, from 2 s after a change.",
+                        'A' + g_at);
+}
+
+// Until the side in force counts. The frames matter only below 15 fps.
+double SettleLeft()
+{
+    const std::chrono::duration<double> gone = std::chrono::steady_clock::now() - g_changed;
+    return std::max(std::chrono::duration<double>(kSettle).count() - gone.count(), 0.0);
+}
+
+// ---- the graphs ---------------------------------------------------------------------------
+// Colours checked for colour blindness against the dark plot; the steps keep theirs always.
+constexpr ImU32 kPlot = IM_COL32(25, 25, 25, 255), kGrid = IM_COL32(62, 62, 62, 255),
+    kInk = IM_COL32(200, 200, 200, 255), kBlue = IM_COL32(51, 140, 237, 255),
+    kOrange = IM_COL32(231, 102, 36, 255), kAqua = IM_COL32(0, 168, 136, 255),
+    kLong = IM_COL32(240, 80, 70, 255), kMarkInk = IM_COL32(235, 205, 110, 255);
+constexpr ImU32 kStepInk[] = { kBlue, kOrange, kAqua };
+
+struct GraphData
+{
+    int64_t now = 0;
+    PacingGraph::Source source{};
+    std::vector<PacingGraph::Sample> frames;
+    std::vector<InputTimer::Finished> presses;
+    std::deque<Mark> marks;
+};
+GraphData g_graph;
+bool g_paused = false;
+int g_seconds = 10;
+
+struct Plot
+{
+    ImVec2 at, size;
+    float top;                   // ms at the top edge
+    ImDrawList* d;
+    float Y(float ms) const { return at.y + size.y * (1 - std::min(ms / top, 1.0f)); }
+    bool Hovered(float& x) const
+    {
+        x = ImGui::GetIO().MousePos.x - at.x;
+        return ImGui::IsItemHovered();
+    }
+};
+Plot MakePlot(const char* id, float height, float top)
+{
+    Plot p{ ImGui::GetCursorScreenPos(), { ImGui::GetContentRegionAvail().x, height }, top,
+            ImGui::GetWindowDrawList() };
+    p.size.x = std::max(p.size.x, 60.0f);
+    ImGui::InvisibleButton(id, p.size);
+    p.d->AddRectFilled(p.at, p.at + p.size, kPlot);
+    return p;
+}
+void Guide(const Plot& p, float ms, const char* text)
+{
+    const float y = std::floor(p.Y(ms));
+    p.d->AddLine({ p.at.x, y }, { p.at.x + p.size.x, y }, kGrid);
+    if (y > p.at.y + ImGui::GetFontSize())       // above that is where the changes are named
+        p.d->AddText({ p.at.x + 4, y + 1 }, kInk, text);
+}
+// `room` is where the last label ended: one that would run into it stays in the tooltip only.
+void MarkLine(const Plot& p, float x, const Mark& m, float& room)
+{
+    p.d->AddLine({ x, p.at.y }, { x, p.at.y + p.size.y }, kMarkInk);
+    const float w = ImGui::CalcTextSize(m.text.c_str()).x;
+    const float tx = std::min(x + 3, p.at.x + p.size.x - w);
+    if (tx < room)
+        return;
+    p.d->AddRectFilled({ tx - 1, p.at.y }, { tx + w + 2, p.at.y + ImGui::GetFontSize() },
+                       kPlot);
+    p.d->AddText({ tx, p.at.y }, kMarkInk, m.text.c_str());
+    room = tx + w + 8;
+}
+
+void DrawFrameGraph(float height)
+{
+    const GraphData& g = g_graph;
+    std::vector<float> all;
+    for (const PacingGraph::Sample& s : g.frames)
+        all.push_back(s.ms);
+    const double median = Percentile(all, 0.5);
+    const float refresh = Host_DisplayRefreshNs() ? float(Host_DisplayRefreshNs() / 1e6) : 1000 / 60.f;
+    // The lines are whole refreshes, thinned out when they would crowd. The top follows the median,
+    // not the worst frame: one hitch must not flatten the rest.
+    const float top = std::max(refresh * 2, float(std::max(median, 0.0)) * 2.2f);
+    // A frame half as long again as the usual one is a hitch a player can see.
+    const float limit = float(median) * 1.5f;
+    const int slow = int(std::count_if(all.begin(), all.end(), [&](float v) { return v > limit; }));
+    if (all.empty())
+        ImGui::TextDisabled("Frame time: no frames yet");
+    else
+        ImGui::Text("Frame time: median %.1f ms (%.0f fps), worst %.1f ms, %d long (red). %s",
+                    median, 1000 / median, *std::max_element(all.begin(), all.end()), slow,
+                    g.source == PacingGraph::Source::Display ? "As displayed." : "As presented.");
+    const Plot p = MakePlot("frames", height, top);
+    ImGui::PushClipRect(p.at, p.at + p.size, true);
+    const int by = std::max(1, int(std::ceil(ImGui::GetFontSize() * 1.6f /
+                                             (p.size.y * refresh / top))));
+    for (int i = by; float(i) * refresh < top; i += by)
+        Guide(p, float(i) * refresh, (Ms(i * refresh) + " ms").c_str());
+    const auto xOf = [&](int64_t at) {
+        return p.size.x * (1 - float(double(g.now - at) / (g_seconds * 1e9)));
+    };
+    // One column per pixel, the longest frame in it: a hitch cannot fall between two pixels.
+    std::vector<float> column(size_t(p.size.x) + 1, 0);
+    for (const PacingGraph::Sample& s : g.frames)
+    {
+        const int x1 = std::clamp(int(xOf(s.atNs)), 0, int(column.size()) - 1);
+        const int x0 = std::clamp(int(xOf(s.atNs - int64_t(s.ms * 1e6))), 0, x1);
+        for (int x = x0; x < std::max(x1, x0 + 1); ++x)
+            column[size_t(x)] = std::max(column[size_t(x)], s.ms);
+    }
+    for (size_t x = 0; x < column.size();)
+    {
+        size_t end = x + 1;
+        while (end < column.size() && column[end] == column[x])
+            ++end;
+        if (column[x] > 0)
+        {
+            const float y = p.Y(column[x]);
+            const ImU32 ink = column[x] > limit ? kLong : kBlue;
+            p.d->AddRectFilled({ p.at.x + float(x), y }, { p.at.x + float(end), p.at.y + p.size.y },
+                               (ink & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 90));
+            p.d->AddRectFilled({ p.at.x + float(x), y }, { p.at.x + float(end), y + 2 }, ink);
+        }
+        x = end;
+    }
+    float room = p.at.x;
+    for (const Mark& m : g.marks)
+        if (xOf(m.at) >= 0)
+            MarkLine(p, p.at.x + xOf(m.at), m, room);
+    ImGui::PopClipRect();
+    float hx;
+    if (p.Hovered(hx))
+    {
+        p.d->AddLine({ p.at.x + hx, p.at.y }, { p.at.x + hx, p.at.y + p.size.y }, kInk);
+        std::string text;
+        for (const PacingGraph::Sample& s : g.frames)
+            if (xOf(s.atNs) >= hx)
+            {
+                text = Ms(s.ms) + " ms, " + Ms(double(g.now - s.atNs) / 1e9) + " s ago";
+                break;
+            }
+        for (const Mark& m : g.marks)
+            if (std::abs(xOf(m.at) - hx) < 5)
+                text += (text.empty() ? "" : "\n") + m.text;
+        if (!text.empty())
+            ImGui::SetTooltip("%s", text.c_str());
+    }
+}
+
+void DrawPressGraph(float height)
+{
+    static constexpr const char* kStep[] = { "Host to game", "Game to submit", "Submit to screen" };
+    const GraphData& g = g_graph;
+    ImGui::TextUnformatted("Input delay, one bar per press:");
+    for (int i = 0; i < 3; ++i)
+    {
+        ImGui::SameLine();
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float s = ImGui::GetFontSize() * 0.7f;
+        ImGui::GetWindowDrawList()->AddRectFilled({ at.x, at.y + s * 0.25f },
+                                                  { at.x + s, at.y + s * 1.25f }, kStepInk[i]);
+        ImGui::Dummy({ s, s });
+        ImGui::SameLine(0, 4);
+        ImGui::TextUnformatted(kStep[i]);
+    }
+    const auto known = [](const InputTimer::Finished& f) {
+        float sum = 0;
+        for (int i = 0; i < 3; ++i)
+            sum += float(std::max(f.ms[i], 0.0));
+        return sum;
+    };
+    float longest = 40;
+    for (const InputTimer::Finished& f : g.presses)
+        longest = std::max(longest, known(f));
+    const Plot p = MakePlot("presses", height, longest * 1.25f);
+    ImGui::PushClipRect(p.at, p.at + p.size, true);
+    const float by = longest > 400 ? 200 : longest > 160 ? 100 : longest > 80 ? 50 : 20;
+    for (float ms = by; ms < p.top; ms += by)
+        Guide(p, ms, (std::to_string(int(ms)) + " ms").c_str());
+    if (g.presses.empty())
+        p.d->AddText(p.at + ImVec2(60, p.size.y / 2), kInk, "Press something on the controller.");
+    // Newest on the right. A bar is as wide as fits 40, whatever came in.
+    const float pitch = p.size.x / 40;
+    const float first = p.at.x + p.size.x - pitch * float(g.presses.size());
+    float room = p.at.x;
+    const InputTimer::Finished* under = nullptr;
+    float hx = 0;
+    const bool hovered = p.Hovered(hx);
+    size_t mark = 0;
+    for (size_t i = 0; i < g.presses.size(); ++i)
+    {
+        const InputTimer::Finished& f = g.presses[i];
+        const float x = first + pitch * float(i);
+        // The changes made before this press; before the first one shown they say nothing.
+        std::string text;
+        for (; mark < g.marks.size() && g.marks[mark].at < f.atNs; ++mark)
+            text = g.marks[mark].text;
+        if (i && !text.empty())
+            MarkLine(p, x, { 0, text }, room);
+        float ms = 0;
+        for (int step = 0; step < 3; ++step)
+            if (f.ms[step] > 0)
+            {
+                const float y0 = p.Y(ms);
+                ms += float(f.ms[step]);
+                p.d->AddRectFilled({ x + 2, p.Y(ms) }, { x + pitch - 1, std::max(y0 - 1, p.Y(ms) + 1) },
+                                   kStepInk[step]);
+            }
+        if (hovered && hx + p.at.x >= x && hx + p.at.x < x + pitch)
+            under = &f;
+    }
+    ImGui::PopClipRect();
+    if (under)
+        ImGui::SetTooltip("%s\nHost to game: %s ms\nGame to submit: %s ms\nSubmit to screen: %s ms\n"
+                          "Total: %s ms", under->name, Ms(under->ms[0]).c_str(),
+                          Ms(under->ms[1]).c_str(), Ms(under->ms[2]).c_str(),
+                          Ms(under->ms[3]).c_str());
+    // A bar of two steps looks like a fast press unless it is said.
+    if (std::any_of(g.presses.begin(), g.presses.end(),
+                    [](const InputTimer::Finished& f) { return f.ms[InputTimer::kTotal] < 0; }))
+        ImGui::TextDisabled("A bar without a colour has no measurement for that step: it is not zero.");
+    else
+        ImGui::TextDisabled("Point at a bar or a line for its numbers.");
+}
+
+void DrawGraphs()
+{
+    if (!g_paused)
+    {
+        g_graph.now = NowNs();
+        g_graph.source = PacingGraph::Recent(g_seconds, g_graph.frames);
+        g_graph.presses = InputTimer::Recent(40);
+        g_graph.marks = g_marks;
+    }
+    ImGui::Checkbox("Pause", &g_paused);
+    for (const int s : { 10, 30 })
+    {
+        ImGui::SameLine();
+        ImGui::BeginDisabled(g_paused);
+        if (ImGui::RadioButton(s == 10 ? "10 seconds" : "30 seconds", g_seconds == s))
+            g_seconds = s;
+        ImGui::EndDisabled();
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("Yellow lines: something changed.");
+    // The two share what the window has, less their two lines of text and the last one.
+    const float left = ImGui::GetContentRegionAvail().y - 3 * ImGui::GetTextLineHeightWithSpacing() -
+                       2 * ImGui::GetStyle().ItemSpacing.y;
+    const float each = std::max(left / 2, ImGui::GetFontSize() * 4);
+    DrawFrameGraph(each);
+    DrawPressGraph(each);
 }
 
 void DrawReadout(float scale)
@@ -636,7 +916,7 @@ void DrawReadout(float scale)
         if (g_counting)
             ImGui::Text("Side %c: frame %s ms", 'A' + g_at, Ms(n.side[g_at].median).c_str());
         else
-            ImGui::Text("Side %c: settling", 'A' + g_at);
+            ImGui::Text("Side %c: counting in %.1f s", 'A' + g_at, SettleLeft());
         DrawInputDelay(n.side[g_at].input);
     }
     ImGui::End();
@@ -837,6 +1117,13 @@ void Build(float scale)
     if (ImGui::Begin("Numbers", nullptr, ImGuiWindowFlags_NoCollapse))
         DrawNumbers();
     ImGui::End();
+    if (g_graphs)
+    {
+        place(472, 246, 790, 400);
+        if (ImGui::Begin("Graphs", &g_graphs, ImGuiWindowFlags_NoCollapse))
+            DrawGraphs();
+        ImGui::End();
+    }
     g_wantsText = ImGui::GetIO().WantTextInput;
     g_busy = ImGui::IsAnyItemActive() ||
              ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);

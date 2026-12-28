@@ -92,6 +92,8 @@ struct Done
 {
     int group;
     double ms[kSteps];           // < 0 = N/A
+    int64_t at;
+    const char* name;
 };
 
 std::mutex g_m;                  // presses come at human speed: one lock for everything
@@ -217,7 +219,7 @@ void LogSummary()
 
 void Finish(const Press& p)
 {
-    Done d{ p.group == g_group ? p.group : kNoGroup, {} };
+    Done d{ p.group == g_group ? p.group : kNoGroup, {}, int64_t(Now()), NameOf(p.bit) };
     d.ms[kHostToGame] = Ms(p.seen, p.read);
     d.ms[kGameToSubmit] = Ms(p.read, p.submit);
     d.ms[kSubmitToDisplay] = Ms(p.submit, p.shown);
@@ -597,6 +599,19 @@ void Read(int group, Stat out[kSteps])
     std::lock_guard<std::mutex> lock(g_m);
     for (int i = 0; i < kSteps; ++i)
         out[i] = StatOf(group, i);
+}
+
+std::vector<Finished> Recent(int most)
+{
+    std::lock_guard<std::mutex> lock(g_m);
+    std::vector<Finished> out;
+    for (size_t i = g_done.size() - std::min(g_done.size(), size_t(most)); i < g_done.size(); ++i)
+    {
+        Finished f{ g_done[i].at, g_done[i].name, {} };
+        std::copy(std::begin(g_done[i].ms), std::end(g_done[i].ms), f.ms);
+        out.push_back(f);
+    }
+    return out;
 }
 
 int TestReadMs() { return g_testRead; }
