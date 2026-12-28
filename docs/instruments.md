@@ -4279,6 +4279,9 @@ CZ_STREAM_HEAP_GROWTH_MB=N  MiB (0..32, default 8) moved from the SW Texture hea
                     (sub_8277E778), with the heap's number and name, the bytes asked, and the
                     total and largest free bytes. The title's own print of this goes nowhere,
                     and the fault that follows is guest 0x1C (gotcha 644).
+CZ_LIVE_VALUES=S:NAME=VALUE,...  with CZ_LIVE_PANEL=1: at S seconds, set every live value of that
+                    name (docs/live-panel.md, the Values tab). NAME=back undoes it, S:?TEXT logs
+                    the values whose name holds TEXT. Each logs "[value]".
 CZ_HEAP_WATCH=1     once a second, every heap's total and largest free bytes, printed at each
                     new low of 1% or more of the heap. A sample walks the free lists under the
                     title's heap lock: quote no frame time from such a run.

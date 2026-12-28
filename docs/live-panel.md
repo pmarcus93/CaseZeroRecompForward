@@ -55,6 +55,14 @@ and 0.328 at 0.2, 1 and 5. It multiplies whatever quick camera does.
   title reads them as it runs, so they act at once, but a switch that only matters at a load waits
   for the next one. An unlock can reach a save.
 
+**The Values tab** searches the title's own named values: numbers and flags its objects read from
+text files, 1,073 names and some 62,000 values in the Case 0-2 street. A name is one row, because
+every item or character has its own copy; open it for each one. A row whose copies differ cannot be
+changed as a whole. Many values are read once, as their object is made, and changing those does
+nothing. With no text it lists the ones seen to act at once (`kTried` in `cpu/live_values.cpp`:
+the field of view and the camera's distance so far) and what you changed. A wrong value can crash
+the game. A value leaves the list when its object goes (the file says how that is known).
+
 **The Memory tab** shows the title's heaps: used, free now, and the least free since the panel first
 asked. The title carves them all at boot out of one fixed block, so a full one cannot borrow from
 another. Many are made exactly as large as the one thing they hold and are always full. Red is one

@@ -25,6 +25,7 @@
 #include <mutex>
 
 #include "live_guest.h"
+#include "live_values.h"
 #include "ppc_recomp_shared.h"
 
 extern "C" PPC_FUNC(__imp__sub_8277E778);   // allocate(size, flags, heap, ...)
@@ -176,5 +177,6 @@ PPC_FUNC(sub_8277E778)
     const uint32_t outer = t_size;
     t_size = ctx.r3.u32;
     __imp__sub_8277E778(ctx, base);
+    LiveValues_Allocated(ctx.r3.u32, t_size);
     t_size = outer;
 }

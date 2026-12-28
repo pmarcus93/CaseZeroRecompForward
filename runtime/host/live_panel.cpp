@@ -985,6 +985,112 @@ void DrawGraphs()
     DrawPressGraph(each);
 }
 
+// ---- the title's named values --------------------------------------------------------------
+using Named = std::vector<LiveGuest::Value>;
+
+// One control for the values from `from` up to `to`, which share a name: moving it sets them all.
+void NamedControl(const Named& all, size_t from, size_t to)
+{
+    const LiveGuest::Value& v = all[from];
+    double next = v.now;
+    bool set = false;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
+    if (v.kind == LiveGuest::Value::Flag)
+    {
+        bool on = v.now != 0;
+        set = ImGui::Checkbox("##v", &on);
+        next = on;
+    }
+    else if (v.kind == LiveGuest::Value::Whole)
+    {
+        int n = int(v.now);
+        set = ImGui::DragInt("##v", &n, 0.1f);
+        next = n;
+    }
+    else
+    {
+        float f = float(v.now);
+        set = ImGui::DragFloat("##v", &f, std::max(std::fabs(f) * 0.01f, 0.001f), 0, 0, "%.4g");
+        next = f;
+    }
+    char text[32];
+    snprintf(text, sizeof text, "%.4g", next);
+    if (set)
+        for (size_t i = from; i < to; ++i)
+            if (LiveGuest::SetValue(all[i].id, v.name, next) && i == from)
+                MarkHere(v.name, text);
+    if (std::any_of(all.begin() + long(from), all.begin() + long(to),
+                    [](const auto& x) { return x.changed; }))
+    {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Undo"))
+        {
+            for (size_t i = from; i < to; ++i)
+                if (all[i].changed)
+                    LiveGuest::SetValue(all[i].id, v.name, all[i].before);
+            MarkHere(v.name, "back");
+        }
+    }
+}
+
+void DrawNamed()
+{
+    static char text[64];
+    ImGui::InputTextWithHint("##find", "zombie, speed, camera...", text, sizeof text);
+    const Named all = LiveGuest::FindValues(text);
+    ImGui::TextWrapped("%s", *text ? "Grey: not tried yet. Many are read once, at a load, and do "
+                                     "nothing now. A wrong value can crash the game."
+                                   : "Known to act at once, and what you changed. Type to search "
+                                     "all of them.");
+    if (!ImGui::BeginChild("named"))
+    {
+        ImGui::EndChild();
+        return;
+    }
+    const float edge = ImGui::GetContentRegionAvail().x - ImGui::GetFontSize() * 9.5f;
+    for (size_t from = 0, to; from < all.size(); from = to)
+    {
+        const LiveGuest::Value& v = all[from];
+        bool same = true;
+        for (to = from; to < all.size() && all[to].name == v.name && all[to].kind == v.kind; ++to)
+            same = same && all[to].now == v.now;
+        ImGui::PushID(v.name.c_str());
+        ImGui::PushID(int(v.kind));
+        const bool known = v.tried || v.changed;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(
+                                                 known ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+        bool each = false;
+        if (to - from == 1)
+            ImGui::TextUnformatted(v.name.c_str());
+        else
+            each = ImGui::TreeNodeEx("##each", ImGuiTreeNodeFlags_SpanAvailWidth |
+                                     ImGuiTreeNodeFlags_AllowOverlap, "%s x%zu", v.name.c_str(),
+                                     to - from);
+        ImGui::PopStyleColor();
+        ImGui::SameLine(edge);
+        // Values that differ are not made alike by a slip of the mouse: open them, or go one by one.
+        if (same)
+            NamedControl(all, from, to);
+        else
+            ImGui::TextDisabled("they differ");
+        if (each)
+        {
+            for (size_t i = from; i < to; ++i)
+            {
+                ImGui::PushID(int(all[i].id));
+                ImGui::TextDisabled("%zu", i - from + 1);
+                ImGui::SameLine(edge);
+                NamedControl(all, i, i + 1);
+                ImGui::PopID();
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+}
+
 // ---- the game's memory -----------------------------------------------------------------------
 void DrawMemory()
 {
@@ -1259,6 +1365,11 @@ void Build(float scale)
                 DrawGame();
                 ImGui::EndTabItem();
             }
+            if (ImGui::BeginTabItem("Values"))
+            {
+                DrawNamed();
+                ImGui::EndTabItem();
+            }
             if (ImGui::BeginTabItem("Memory"))
             {
                 DrawMemory();
@@ -1289,6 +1400,7 @@ void Frame(double ms)
 {
     if (!Enabled() || ms <= 0)
         return;
+    LiveGuest::ValuesTick();
     std::lock_guard<std::mutex> lock(g_m);
     if (g_open)
         return;
