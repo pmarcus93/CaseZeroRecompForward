@@ -21,7 +21,7 @@ controller stays with the game**, so a value can be changed while playing.
 
 | row | takes effect |
 |---|---|
-| frame cap, VSync, zombie and world detail, shadows, field of view, quick camera, camera follow, brightness, shadow bias, mouse sensitivity | at once |
+| frame cap, VSync, zombie and world detail, shadows, field of view, quick camera, camera follow, ultrawide cutscenes, brightness, shadow bias, mouse sensitivity | at once |
 | resolution | when picked, with one short stall |
 | frames in flight | at the next frame, with one short stall |
 | anti-aliasing | after a restart: the EDRAM image and every pipeline state their sample count. "Save to my settings" first, because a restart reads the file |
@@ -30,8 +30,8 @@ An environment variable that pins a value (`CZ_FPS_CAP`, `CZ_VK_RES`, ...) still
 
 **Your settings file is not touched.** What the panel sets is in force and is not written,
 not even by a later save of something else (F6, the settings menu). "Save to my settings" writes
-it; "Back to my settings" returns to what the file holds. Frames in flight and camera follow are
-not settings, so they are not saved there.
+it; "Back to my settings" returns to what the file holds. Frames in flight, camera follow and
+ultrawide cutscenes are not settings, so they are not saved there.
 
 **Sides A and B.** Each holds a full set of values and its own numbers: the median and 99th
 percentile frame time, and the input delay (`input-delay-timer.md`). The panel starts on A;
@@ -48,6 +48,11 @@ top right corner. It is drawn in both sides alike, so it does not favour one.
 **Camera follow** is how fast the picture turns to where the stick aims it. 1 is the title's own
 20% of the way a frame. At N the rest of the way shrinks by 0.8^N a frame: measured 0.956, 0.800
 and 0.328 at 0.2, 1 and 5. It multiplies whatever quick camera does.
+
+**Ultrawide cutscenes** is for a resolution wider than 16:9. On, the default, fills the width; off
+shows only the 16:9 picture the scene was made for, between black bars. The zoom is the same, so
+Shift+F5 compares the two in the middle of a shot. At the sides, look for objects that come and go
+and for people waiting for their cue: the title draws for its own 16:9 view.
 
 **The Game tab** changes the game itself, and nothing in it is saved to the settings.
 - *Time of day* holds the hour the lighting uses. The mission clock runs on.

@@ -42,7 +42,7 @@ struct Values
 {
     int cap = 0, vsync = 0, fif = 0, w = 0, h = 0, msaa = 0, zombies = 0, world = 0,
         shadows = 0, fov = 0, quickCamera = 0, brightness = 0, shadowBias = 0, mouse = 0,
-        follow = 0;
+        follow = 0, cutsceneWide = 1;
     bool operator==(const Values&) const = default;
 };
 struct Field { const char* name; int Values::*at; };
@@ -54,7 +54,7 @@ constexpr Field kFields[] = {
     { "shadow_tier", &Values::shadows },   { "fov", &Values::fov },
     { "quick_camera", &Values::quickCamera }, { "exposure_x10", &Values::brightness },
     { "shadow_bias_x100", &Values::shadowBias }, { "mouse_sens", &Values::mouse },
-    { "camera_follow_x10", &Values::follow },
+    { "camera_follow_x10", &Values::follow }, { "cutscenes_wide", &Values::cutsceneWide },
 };
 
 Values Now()
@@ -66,7 +66,7 @@ Values Now()
           Settings_Msaa(), Settings_CrowdLodX10(), Settings_WorldLodX10(), Settings_ShadowRow(),
           Settings_Fov(), Settings_QuickCamera(), Settings_ExposureX10(),
           Settings_ShadowBiasX100(), Settings_MouseSens(),
-          int(std::lround(LiveGuest::CameraFollow() * 10)) };
+          int(std::lround(LiveGuest::CameraFollow() * 10)), VkRenderer_CutsceneWide() };
     return v;
 }
 
@@ -101,6 +101,7 @@ void Put(const Values& v)
         Settings_SetShadowBiasX100(v.shadowBias);
         Settings_SetMouseSens(v.mouse);
         LiveGuest::SetCameraFollow(float(std::clamp(v.follow, 2, 50)) * 0.1f);
+        VkRenderer_SetCutsceneWide(v.cutsceneWide != 0);
     }
     // What the setters accepted, not what was asked: a hand-edited preset may hold anything.
     Values is = Now();
@@ -460,6 +461,15 @@ void DrawValues()
     }
     Why("How fast the picture turns to where the stick aims. 1 is the game's own. Not a setting: "
         "it is never saved there.");
+    const bool wideSize = v.w * 9 > v.h * 16;
+    bool wide = v.cutsceneWide != 0;
+    ImGui::BeginDisabled(!wideSize);
+    if (ImGui::Checkbox("Ultrawide cutscenes", &wide))
+        ByHand("Cutscenes", wide ? "ultrawide" : "16:9", [&] { VkRenderer_SetCutsceneWide(wide); });
+    ImGui::EndDisabled();
+    Why(wideSize ? "On fills the screen. Off shows only the 16:9 picture the scene was made for, "
+                   "with black bars. Not a setting: it is never saved there."
+                 : "Only for a resolution wider than 16:9.");
     MenuValue("Brightness", MenuRow::Brightness, As::Slider, m);
     MenuValue("Shadow bias", MenuRow::ShadowBias, As::Slider, m);
     MenuValue("Mouse sensitivity", MenuRow::MouseSensitivity, As::Slider, m);
@@ -609,7 +619,7 @@ void DrawSettingsFile()
     if (ImGui::Button("Save to my settings"))
     {
         Settings_KeepUnsaved();
-        g_note = "Saved, all but frames in flight and camera follow.";
+        g_note = "Saved, all but frames in flight, camera follow and cutscenes.";
     }
     ImGui::SameLine();
     if (ImGui::Button("Back to my settings"))
