@@ -499,6 +499,35 @@ CZ_FAKE_START_MS=N synthetic press every N ms. A MEASUREMENT ARM, NOT A
                    every press and must NEVER be on for a gate run (gotcha 78).
                    Kept now that real input exists: it is the control for "was it
                    really my press that moved the boot"
+CZ_LIVE_PANEL=1    the live tuning panel: F5 opens it, Shift+F5 switches between two sets of
+                   values. Changes the frame cap, VSync, frames in flight, resolution,
+                   detail, shadows and field of view during play, without touching the
+                   settings file. Makes room for 3 frames in flight and turns the input
+                   timer on, so it is not a bench configuration. `live-panel.md`
+CZ_LIVE_PANEL_KEYS=12:F5,WAIT,@84/277,CLICK,S-F5   uses that panel on its own, two steps a second
+                   from 12 s: keys, the pointer, clicks and typed text (`live-panel.md`). With
+                   CZ_NO_WINDOW=1 and CZ_VK_FRAME_DUMP it checks the panel with no window
+CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to the game's read,
+                   its frame's submit and the display, one log line each. The manual, the
+                   proof and what it cannot see: `input-delay-timer.md`. Off, each call is
+                   a load and a branch and the swap packet is unchanged
+                   NOT WITH CZ_VK_FRAME_DUMP at a short interval: a picture written every 20
+                   frames held one frame back in every window of 24 that the wait before the
+                   input looks at, so it never shortened, and b to c read 116 ms, not 33
+CZ_INPUT_FRESH=0   control: the newest input of a frame is the title's own last poll, up to 8 ms
+                   old, instead of one made as the title takes its input (`input-latency.md`)
+CZ_INPUT_WAIT=0    control: under a frame cap the title reads its input early and the finished
+                   frame waits, instead of the frame starting later (`input-latency.md`)
+CZ_INPUT_WAIT_MARGIN=MS  what every frame must have to spare at its release for the next ones to
+                   start later. Default: 8 ms or 45% of the period, the larger
+CZ_QUICK_CAMERA=0|1  wins over the `quick_camera` setting: below 60 fps the stick camera trails no
+                   longer than at 60 (`input-latency.md`)
+CZ_INPUT_TIMER_TEST=read:MS,submit:MS,show:MS  that timer's control: a known delay added
+                   inside one step, which must show up in that step
+CZ_INPUT_TIMER_PRESS=RSRIGHT:50:1900  press one input at the HOST from 50 s, about every
+                   1,900 ms, so the timer's first step is covered without a person. Takes
+                   over from CZ_FAKE_PRESS_SEQ at that time. NONE:50 hands over to the real
+                   controller instead. Synthetic input all the same (gotcha 78)
 CZ_FAKE_PRESS_SEQ=START,A,A  which buttons that arm sends, one per interval, HOLDING
                    the last rather than wrapping. Unset = START every interval, as
                    before. It exists because everything more than one menu level past
@@ -981,7 +1010,11 @@ CZ_VK_DIM_DISAGREE=N  WHICH SHADERS DISAGREE WITH THEIR OWN FETCH CONSTANTS ABOU
 CZ_VK_FRAMES_IN_FLIGHT=N  how many frames the CPU may be ahead of the GPU. **Default 2
                    since part 23; `=1` is the pre-part-23 renderer exactly** — submit,
                    block on the fence, read back, present — and is therefore this
-                   change's control arm out of the same binary. Max 3.
+                   change's control arm out of the same binary. Max 3. On macOS the default
+                   is 2 under a frame cap and 3 without one, and follows the cap; a number
+                   here holds it (`macos-build-setup.md`). It follows the cap of the
+                   settings only: a run with `CZ_FPS_CAP` or `CZ_VBLANK_MS` keeps 3, so
+                   give 2 here to measure what players get.
                    What it duplicates is only what the CPU writes and the GPU reads, or
                    the reverse: the command buffer, the bump arena (cut into N regions of
                    ONE buffer, allocated N times larger so a frame's own capacity is
@@ -4248,6 +4281,9 @@ CZ_STREAM_HEAP_GROWTH_MB=N  MiB (0..32, default 8) moved from the SW Texture hea
                     (sub_8277E778), with the heap's number and name, the bytes asked, and the
                     total and largest free bytes. The title's own print of this goes nowhere,
                     and the fault that follows is guest 0x1C (gotcha 644).
+CZ_LIVE_VALUES=S:NAME=VALUE,...  with CZ_LIVE_PANEL=1: at S seconds, set every live value of that
+                    name (docs/live-panel.md, the Values tab). NAME=back undoes it, S:?TEXT logs
+                    the values whose name holds TEXT. Each logs "[value]".
 CZ_HEAP_WATCH=1     once a second, every heap's total and largest free bytes, printed at each
                     new low of 1% or more of the heap. A sample walks the free lists under the
                     title's heap lock: quote no frame time from such a run.
@@ -4549,7 +4585,7 @@ CZ_LAUNCHER_PAD_TEST=IN,IN,...  **the launcher's positive control (part 108; the
                      UP DOWN LEFT RIGHT A B X Y LB RB START   pad buttons
                      LSUP LSDOWN LSLEFT LSRIGHT               the left stick
                      MOVE:x:y  CLICK:x:y  WHEEL:n             the mouse, in the layout's
-                                                              720x598 pixels
+                                                              720x632 pixels
                      DROP:path                                a dropped file or folder
                    Each is followed by a `[padtest]   BOX tab T row N name = VALUE` line
                    when that changed; BOX is PLAY, INSTALL or PROBLEM, and row -1 is the

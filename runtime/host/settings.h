@@ -41,6 +41,22 @@ void Settings_Load(const std::string& path);
 // crash between "changed in the menu" and "process exit" loses nothing.
 void Settings_Save();
 
+// FOR THE LIVE PANEL (host/live_panel.h): while one of these is alive, what THIS thread sets
+// takes effect and is not written to the file, not now and not by a later save of something
+// else. Keep writes those values too; Drop goes back to what the file holds, and the caller
+// tells the parts that need telling (the frame cap, the swapchain, the resolution).
+struct Settings_Unsaved
+{
+    Settings_Unsaved();
+    ~Settings_Unsaved();
+    Settings_Unsaved(const Settings_Unsaved&) = delete;
+    Settings_Unsaved& operator=(const Settings_Unsaved&) = delete;
+};
+bool Settings_HasUnsaved();
+void Settings_KeepUnsaved();
+void Settings_DropUnsaved();
+std::string Settings_Path();     // the file in use
+
 CzDisplayMode Settings_DisplayMode();
 // How many display modes the row offers. 3 everywhere except macOS, where it is 2:
 // WINDOW and FULLSCREEN, the latter stored as Borderless (SDL's desktop fullscreen —
@@ -203,6 +219,12 @@ void Settings_SetMouseSens(int s);
 int  Settings_Language();
 void Settings_SetLanguage(int id);
 
+// QUICK CAMERA: the title turns the picture a fixed share of the way to where the stick points
+// each FRAME, so it trails twice as long at 30 fps as at 60. On, it never trails longer than at
+// 60 fps (cpu/input_latency.cpp). Off, the default, is the original.
+bool Settings_QuickCamera();
+void Settings_SetQuickCamera(bool on);
+
 // SKIP INTRO LOGOS (part 99): jump the boot straight from Startup to FrontEnd,
 // past the LegalScreen (Capcom / Blue Castle / Dolby) and BCGIntro states — the
 // hook is cpu/boot_skip.cpp. Default OFF: they are legal notices, so the skip is
@@ -261,7 +283,9 @@ struct CzSettingsDefaults
     uint32_t resW, resH;
     bool vsync;
     int shadowTier, msaa, fpsCap, fov, exposureX10, crowdLodX10, worldLodX10,
-        shadowBiasX100, metalfx, mouseSens, language;
+        shadowBiasX100, metalfx, mouseSens;
+    bool quickCamera;
+    int language;
     bool skipIntroLogos;
     CzPadLayout padLayout;
     bool perfPanel;

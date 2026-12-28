@@ -134,6 +134,12 @@ float VkRenderer_WideFovFactor();
 // The EDRAM sample count this run is rendering with (1/2/4; 0 before init) — part
 // 108's panel row compares the persisted setting against it.
 int VkRenderer_MsaaSamples();
+// Frames in flight. The live panel can change them during the run, and on macOS they follow the
+// frame cap until somebody sets a count. The count asked for, the most there can be (1 = an instrument holds it), and a change,
+// applied at the next frame boundary. Callable from any thread; 0 before init.
+int VkRenderer_FramesInFlight();
+int VkRenderer_FramesInFlightMax();
+void VkRenderer_RequestFramesInFlight(int n);
 // The refresh period the presentation engine reports for the swapchain's display, in
 // ns (VK_EXT_present_timing / VK_GOOGLE_display_timing, read by present pacing); 0 when
 // neither extension is up or nothing has been read yet. Any thread.

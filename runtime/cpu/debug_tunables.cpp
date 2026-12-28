@@ -93,6 +93,7 @@
 #include <string>
 #include <vector>
 #include "caller_lr.h"
+#include "live_guest.h"
 
 #include "../kernel/memory.h"
 #include "../kernel/heap.h"
@@ -406,6 +407,41 @@ const CustomBool kCustomBools[] = {
     {4, "DISABLE LEVEL UP MESSAGE",        0x82A57BF5},
     {4, "DISABLE VIBRATION",               0x82A57CE1},
 };
+
+// The live panel's way to the same switches and the same hour (live_guest.h). Single bytes and one
+// aligned word, so the thread that draws the panel may write them.
+namespace LiveGuest
+{
+int Switches() { return int(std::size(kCustomBools)); }
+Switch SwitchAt(int i)
+{
+    return { kCustomCategoryNames[kCustomBools[i].category], kCustomBools[i].label };
+}
+bool SwitchOn(int i)
+{
+    uint8_t* base = g_memory.base;
+    return PPC_LOAD_U8(kCustomBools[i].address) != 0;
+}
+void SetSwitch(int i, bool on)
+{
+    uint8_t* base = g_memory.base;
+    PPC_STORE_U8(kCustomBools[i].address, on ? 1 : 0);
+    fprintf(stderr, "[debug] %s %s (live panel)\n", kCustomBools[i].label, on ? "ON" : "OFF");
+}
+bool HourHeld()
+{
+    uint8_t* base = g_memory.base;
+    return PPC_LOAD_U8(kTimeOfDayFlag) != 0;
+}
+float HeldHour() { return DebugPinnedHour(g_memory.base); }
+void HoldHour(float hour) { DebugSetPinnedHour(g_memory.base, hour, "live panel"); }
+void ReleaseHour()
+{
+    uint8_t* base = g_memory.base;
+    PPC_STORE_U8(kTimeOfDayFlag, 0);
+}
+std::string MissionClock() { return DebugClockText(g_memory.base); }
+} // namespace LiveGuest
 
 static void PublishDebugMenuLabels(uint8_t* base)
 {

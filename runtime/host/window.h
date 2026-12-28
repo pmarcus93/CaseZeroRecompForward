@@ -353,6 +353,11 @@ SettingsMenu::Machine Host_PanelMachine();
 bool Host_DebugOverlayRender(std::vector<uint8_t>& rgba, uint32_t& width, uint32_t& height,
                              uint32_t& x, uint32_t& y, uint32_t& baseW, uint32_t& baseH);
 
+// The F4 menu or the settings panel is up: the live tuning panel (host/live_panel.h) hides.
+bool Host_OtherPanelUp();
+// CZ_LIVE_PANEL_KEYS in a run with no window. Once per frame, on the thread that draws.
+void Host_LivePanelHeadless();
+
 // The host's 5x7 bitmap font: 35 '0'/'1' characters, row-major, for an upper-case letter,
 // digit or the punctuation the panels use; nullptr for anything else.
 const char* Host_Glyph5x7(char c);

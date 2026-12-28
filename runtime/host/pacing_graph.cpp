@@ -26,23 +26,29 @@ constexpr int kHistory = kPartW - 8;
 
 struct Ring
 {
-    double ms[kHistory] = {};
+    static constexpr int kKeep = 4096;   // the live panel looks back further than this one
+    Sample at[kKeep] = {};
     int next = 0;
     int count = 0;
     std::chrono::steady_clock::time_point last{};
     void Add(double v)
     {
-        ms[next] = v;
-        next = (next + 1) % kHistory;
-        count = std::min(count + 1, kHistory);
         last = std::chrono::steady_clock::now();
+        at[next] = { std::chrono::nanoseconds(last.time_since_epoch()).count(), float(v) };
+        next = (next + 1) % kKeep;
+        count = std::min(count + 1, kKeep);
     }
     // Oldest first.
     void Copy(std::vector<double>& out) const
     {
         out.clear();
-        for (int i = 0; i < count; ++i)
-            out.push_back(ms[(next - count + i + kHistory) % kHistory]);
+        for (int i = std::min(count, kHistory); i > 0; --i)
+            out.push_back(at[(next - i + kKeep) % kKeep].ms);
+    }
+    bool Flowing() const
+    {
+        return count > 0 &&
+               std::chrono::steady_clock::now() - last < std::chrono::seconds(1);
     }
 };
 
@@ -108,6 +114,24 @@ void AddSample(double ms, Source src)
         return;
     std::lock_guard<std::mutex> lock(g_mutex);
     (src == Source::Display ? g_display : g_cpu).Add(ms);
+}
+
+Source Recent(double seconds, std::vector<Sample>& out)
+{
+    out.clear();
+    const int64_t from = std::chrono::nanoseconds(
+                             std::chrono::steady_clock::now().time_since_epoch()).count() -
+                         int64_t(seconds * 1e9);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const Source src = g_display.Flowing() ? Source::Display : Source::Cpu;
+    const Ring& r = src == Source::Display ? g_display : g_cpu;
+    for (int i = r.count; i > 0; --i)
+    {
+        const Sample& s = r.at[(r.next - i + Ring::kKeep) % Ring::kKeep];
+        if (s.atNs >= from)
+            out.push_back(s);
+    }
+    return src;
 }
 
 namespace
@@ -307,8 +331,7 @@ void Render(uint8_t* px, int w, int h, int scale, bool bgra, const Info& info)
     bool display = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        const auto now = std::chrono::steady_clock::now();
-        display = g_display.count > 0 && now - g_display.last < std::chrono::seconds(1);
+        display = g_display.Flowing();
         (display ? g_display : g_cpu).Copy(s);
     }
 

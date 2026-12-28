@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <tuple>
+#include <utility>
 
 namespace
 {
@@ -86,6 +88,7 @@ struct State
     int metalfx = 0;            // macOS: 0 off, 1 on
     int mouseSens = 5;          // 1..10, the panel's MOUSE SENS row. The mouse
                                 // CAMERA itself is always on now (settings.h).
+    bool quickCamera = false;   // the stick camera at any frame rate as quick as at 60 fps
     int language = 1;           // Xbox console-language ID (1=en 2=ja 4=fr 5=es
                                 // 6=it 7=ko — the six banks the disc carries).
                                 // Read ONCE at boot by the two HLE sites, so the
@@ -97,6 +100,15 @@ struct State
     CzPanelCorner perfPanelCorner = CzPanelCorner::TopLeft;
     bool perfPanelWide = false;
     int perfPanelOpacity = 100;
+    // Every field, for the live panel's unsaved values (SaveLocked). A new one goes here too.
+    auto All()
+    {
+        return std::tie(displayMode, resW, resH, renderScale, vsync, shadowTier,
+                        msaa, fpsCap, fov, aspect, rtShadows, exposureX10,
+                        crowdLodX10, worldLodX10, shadowBiasX100, metalfx,
+                        mouseSens, quickCamera, language, skipIntroLogos, padLayout, perfPanel,
+                        perfPanelCorner, perfPanelWide, perfPanelOpacity);
+    }
 };
 
 // The frame cap: 0 (OFF) or 20..500 fps. Until 2026-12-21 a set (30 60 90 120 240 480);
@@ -139,9 +151,31 @@ bool g_bootSkipIntroLogos = false;
 // thread runs the menu verb, consumed by the window thread's loop.
 std::atomic<int> g_pendingDisplayMode{ -1 };
 
+// VALUES THAT ARE IN FORCE BUT NOT IN THE FILE (Settings_Unsaved, settings.h). Once the live
+// panel has set one, the file has contents of its own, `g_file`, and an ordinary save adds to
+// it only what changed since the save before: the player's F6 must not carry the panel's
+// values to disk with it. A run that never uses the panel never sets `g_split`.
+bool g_split = false;
+State g_file, g_last;
+thread_local int t_unsaved = 0;
+
+template <size_t... I>
+void TakeChanges(State& to, State& from, State& since, std::index_sequence<I...>)
+{
+    auto t = to.All(), f = from.All(), s = since.All();
+    ((std::get<I>(f) != std::get<I>(s) ? void(std::get<I>(t) = std::get<I>(f)) : void()), ...);
+}
+
 void SaveLocked()
 {
-    if (g_path.empty())
+    if (g_split)
+    {
+        if (!t_unsaved)
+            TakeChanges(g_file, g_state, g_last,
+                        std::make_index_sequence<std::tuple_size_v<decltype(g_file.All())>>{});
+        g_last = g_state;
+    }
+    if (t_unsaved || g_path.empty())
         return;
     FILE* f = fopen(g_path.c_str(), "w");
     if (!f)
@@ -152,6 +186,7 @@ void SaveLocked()
                         "a restart\n", g_path.c_str());
         return;
     }
+    const State& now = g_split ? g_file : g_state;
     fprintf(f,
             "# Dead Rising 2: Case Zero — graphics settings (Case Zero Recomp Forward).\n"
             "# Written by the in-game PC Settings screen; safe to edit by hand.\n"
@@ -172,6 +207,7 @@ void SaveLocked()
             "world_lod_x10=%d\n"  // WORLD DETAIL in tenths: 10..40 step 5
             "shadow_bias_x100=%d\n" // SHADOW BIAS in hundredths: 25..100 step 25, 100 = OG
             "mouse_sens=%d\n"     // 1..10
+            "quick_camera=%d\n"   // 1 = the stick camera follows as quickly as at 60 fps
             "language=%d\n"       // Xbox ID: 1=en 2=ja 4=fr 5=es 6=it 7=ko
             "skip_intro_logos=%d\n" // 1 = jump straight to the title screen
             "metalfx=%d\n"       // macOS: 0 off, 1 on
@@ -180,15 +216,15 @@ void SaveLocked()
             "perf_panel_corner=%d\n" // 0 top left, 1 top right, 2 bottom left, 3 bottom right
             "perf_panel_wide=%d\n"   // 1 = the readings beside the graph, 0 = under it
             "perf_panel_opacity=%d\n", // its background: 50, 70 or 100 percent
-            int(g_state.displayMode), g_state.resW, g_state.resH, g_state.renderScale,
-            g_state.vsync ? 1 : 0, g_state.shadowTier, g_state.msaa, g_state.fpsCap,
-            g_state.fov, g_state.aspect, g_state.rtShadows, g_state.exposureX10,
-            g_state.crowdLodX10, g_state.worldLodX10, g_state.shadowBiasX100,
-            g_state.mouseSens,
-            g_state.language, g_state.skipIntroLogos ? 1 : 0, g_state.metalfx,
-            int(g_state.padLayout), g_state.perfPanel ? 1 : 0,
-            int(g_state.perfPanelCorner), g_state.perfPanelWide ? 1 : 0,
-            g_state.perfPanelOpacity);
+            int(now.displayMode), now.resW, now.resH, now.renderScale,
+            now.vsync ? 1 : 0, now.shadowTier, now.msaa, now.fpsCap,
+            now.fov, now.aspect, now.rtShadows, now.exposureX10,
+            now.crowdLodX10, now.worldLodX10, now.shadowBiasX100,
+            now.mouseSens, now.quickCamera ? 1 : 0,
+            now.language, now.skipIntroLogos ? 1 : 0, now.metalfx,
+            int(now.padLayout), now.perfPanel ? 1 : 0,
+            int(now.perfPanelCorner), now.perfPanelWide ? 1 : 0,
+            now.perfPanelOpacity);
     fclose(f);
 }
 
@@ -204,6 +240,7 @@ void Settings_Load(const std::string& path)
     if (getenv("CZ_TEST_PANEL"))
         Settings_SetOverlayVisible(true);
     std::lock_guard<std::mutex> lock(g_mutex);
+    g_split = false;
     LoadLocked(path);
     g_bootLanguage = g_state.language;
     g_bootSkipIntroLogos = g_state.skipIntroLogos;
@@ -290,6 +327,8 @@ static void LoadLocked(const std::string& path)
         // every other retired key gets.
         else if (!strcmp(key, "mouse_sens") && v >= 1 && v <= 10)
             g_state.mouseSens = int(v);
+        else if (!strcmp(key, "quick_camera"))
+            g_state.quickCamera = v != 0;
         else if (!strcmp(key, "skip_intro_logos"))
             g_state.skipIntroLogos = v != 0;
         else if (!strcmp(key, "controller_layout") && v >= 0 && v <= 3)
@@ -415,6 +454,44 @@ void Settings_Save()
     SaveLocked();
 }
 
+Settings_Unsaved::Settings_Unsaved()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_split)
+    {
+        g_split = true;
+        g_file = g_last = g_state;
+    }
+    ++t_unsaved;
+}
+Settings_Unsaved::~Settings_Unsaved() { --t_unsaved; }
+
+bool Settings_HasUnsaved()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_split && g_state.All() != g_file.All();
+}
+
+void Settings_KeepUnsaved()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_file = g_last = g_state;
+    SaveLocked();
+}
+
+void Settings_DropUnsaved()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_split)
+        g_state = g_last = g_file;
+}
+
+std::string Settings_Path()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_path;
+}
+
 CzDisplayMode Settings_DisplayMode()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -521,6 +598,19 @@ void Settings_SetMouseSens(int s)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_state.mouseSens = s < 1 ? 1 : (s > 10 ? 10 : s);
+    SaveLocked();
+}
+
+bool Settings_QuickCamera()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.quickCamera;
+}
+
+void Settings_SetQuickCamera(bool on)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_state.quickCamera = on;
     SaveLocked();
 }
 
@@ -797,7 +887,7 @@ CzSettingsDefaults Settings_Defaults()
     const State& d = g_fresh;
     return { d.displayMode, d.resW, d.resH, d.vsync, d.shadowTier, d.msaa, d.fpsCap, d.fov,
              d.exposureX10, d.crowdLodX10, d.worldLodX10, d.shadowBiasX100, d.metalfx,
-             d.mouseSens, d.language, d.skipIntroLogos, d.padLayout, d.perfPanel,
+             d.mouseSens, d.quickCamera, d.language, d.skipIntroLogos, d.padLayout, d.perfPanel,
              d.perfPanelCorner, d.perfPanelWide, d.perfPanelOpacity };
 }
 

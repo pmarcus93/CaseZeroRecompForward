@@ -65,7 +65,7 @@ static void Load(const std::string& lines)
         << "\nfps_cap=" << d.fpsCap << "\nfov=" << d.fov << "\nrt_shadows=0\nexposure_x10="
         << d.exposureX10 << "\ncrowd_lod_x10=" << d.crowdLodX10 << "\nworld_lod_x10="
         << d.worldLodX10 << "\nshadow_bias_x100=" << d.shadowBiasX100 << "\nmetalfx="
-        << d.metalfx << "\nmouse_sens=" << d.mouseSens << "\nlanguage=" << d.language
+        << d.metalfx << "\nmouse_sens=" << d.mouseSens << "\nquick_camera=" << d.quickCamera << "\nlanguage=" << d.language
         << "\nskip_intro_logos=" << d.skipIntroLogos << "\ncontroller_layout="
         << int(d.padLayout) << "\nperf_panel=" << d.perfPanel << "\nperf_panel_corner="
         << int(d.perfPanelCorner) << "\nperf_panel_wide=" << d.perfPanelWide << "\nperf_panel_opacity=" << d.perfPanelOpacity << "\n" << lines;
@@ -647,6 +647,46 @@ static void Layout(const char* dump)
           " with text or boxes that do not fit");
 }
 
+// The live panel's values (Settings_Unsaved): in force, and in the file only when asked.
+static void Unsaved()
+{
+    std::printf("values set and not saved\n");
+    Load("fps_cap=60\nmsaa=2\n");
+    Settings_SetFov(3);
+    const std::string before = ReadAll(g_file);
+    {
+        Settings_Unsaved unsaved;
+        Settings_SetFpsCap(120);
+        Settings_SetMsaa(4);
+        Settings_SetInternalRes(1920, 1080);
+    }
+    Check(Settings_FpsCap() == 120 && Settings_Msaa() == 4, "the values are in force");
+    Check(ReadAll(g_file) == before && Settings_HasUnsaved(), "the file is untouched");
+    // The player changes something else: only that reaches the file.
+    Settings_SetFov(5);
+    Check(Saved("fov=5") && Saved("fps_cap=60") && Saved("msaa=2") && !Saved("res_w=1920"),
+          "a later save of another row leaves them out");
+    // The same row, set by the player after the panel: theirs is what is saved.
+    Settings_SetFpsCap(30);
+    Check(Saved("fps_cap=30") && Saved("msaa=2"), "the player's own change of the row is saved");
+    Settings_DropUnsaved();
+    Check(Settings_Msaa() == 2 && Settings_FpsCap() == 30 && Settings_Fov() == 5 &&
+              !Settings_HasUnsaved(), "going back gives what the file holds");
+    {
+        Settings_Unsaved unsaved;
+        Settings_SetMsaa(4);
+    }
+    Settings_KeepUnsaved();
+    Check(Saved("msaa=4") && !Settings_HasUnsaved(), "keeping them writes them");
+    // Its sliders and lists: the same range and text as the menu's own rows.
+    const Machine m;
+    const Scale s = ScaleOf(Row::ZombieDetail, m);
+    PutValue(Row::ZombieDetail, s.hi + 100, m);
+    Check(ScaleOf(Row::ZombieDetail, m).now == s.hi && s.step > 0, "a value stays in its range");
+    PutValue(Row::Msaa, 1, m);
+    Check(Settings_Msaa() == 2 && ValueText(Row::Msaa, 1) == "2X", "a list's value and its text");
+}
+
 int main(int argc, char** argv)
 {
     // The runtime's own log lines go to stderr; this program's results to stdout.
@@ -663,6 +703,7 @@ int main(int argc, char** argv)
     Mouse();
     Stick();
     ClosingPress();
+    Unsaved();
     Layout(dump);
     std::error_code ec;
     fs::remove(g_file, ec);

@@ -30,6 +30,7 @@
 
 #include <cmath>
 
+#include "live_values.h"
 #include "../gpu/vk_renderer.h"
 #include "../host/settings.h"
 #include "ppc_recomp_shared.h"
@@ -214,5 +215,6 @@ PPC_FUNC(sub_82375518)
                         name, ctx.r5.u32, ctx.r6.u32);
         }
     }
+    LiveValues_Registered(base, ctx.r3.u32, nameVa, ctx.r5.u32, ctx.r6.u32);
     __imp__sub_82375518(ctx, base);
 }

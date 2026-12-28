@@ -29,6 +29,9 @@
 #include "../cpu/speedrun_block.h"   // the state name CZ_PACING_LOG tags presents with
 #include "../cpu/thread_budget.h"
 #include "../cpu/thread_counters.h"
+#include "../host/input_timer.h"
+#include "../host/live_panel.h"
+#include "imgui_layer.h"
 
 #include <vulkan/vulkan.h>
 #if defined(__APPLE__)
@@ -5702,6 +5705,9 @@ struct Renderer
     FrameSlot frames[kMaxFramesInFlight];
     uint32_t frameSlot = 0;
     uint32_t framesInFlight = 1;
+    // How many of `frames` have their buffers: `framesInFlight`, or the most there can be when
+    // the live panel may change that during the run (ApplyFramesInFlight).
+    uint32_t frameSlots = 1;
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;
     bool recording = false;
@@ -9369,6 +9375,10 @@ void Pace_Collect()
                     (unsigned long long)R->pw.doneNs[e.waitId % 64].load(),
                     (unsigned long long)g_gpuNsOfFrame, (unsigned long long)P.refreshNs);
         }
+        for (uint32_t i = 0; i < n && InputTimer::On(); ++i)
+            InputTimer::Displayed(t[i].presentID,
+                                  PresentPacing::ClockToNs(P.clock, t[i].actualPresentTime),
+                                  PresentPacing::ClockNowNs(P.clock));
         for (uint32_t i = 0; i < n; ++i)
             Pace_Observe(PresentPacing::ClockToNs(P.clock, t[i].actualPresentTime),
                          PresentPacing::ClockToNs(P.clock, t[i].desiredPresentTime));
@@ -16546,6 +16556,35 @@ VkPipeline GetPipeline(const PipelineKey& key, const ShaderMeta& vs, const Shade
 // Defined next to the submit, because that is where the ring's state is maintained.
 void WaitAllFramesIdle();
 
+int RetireOldestFrame();
+std::atomic<uint32_t> g_fifWant{ 0 }, g_fifMax{ 0 };
+std::atomic<bool> g_fifFollowsCap{ false };   // macOS, until somebody sets a count
+
+uint32_t FramesInFlightForCap() { return Vd_EffectiveCapFps() > 0 ? 2 : 3; }
+
+// FRAMES IN FLIGHT, CHANGED DURING THE RUN (the frame cap on macOS, the live panel). The count is the ring's modulus
+// and the divisor of the arenas, so it may only change with the ring empty: every frame still
+// out is retired in order (its guest write-backs are owed to the title), the GPU is idle, and
+// the ring restarts at slot 0. Nothing is allocated; `frameSlots` covers every count offered.
+// One stall of a few frames per change, at the boundary where the arenas already grow.
+void ApplyFramesInFlight()
+{
+    if (g_fifFollowsCap.load(std::memory_order_relaxed))
+        g_fifWant.store(FramesInFlightForCap(), std::memory_order_relaxed);
+    const uint32_t want = g_fifWant.load(std::memory_order_relaxed);
+    if (want == R->framesInFlight || want < 1 || want > R->frameSlots)
+        return;
+    for (uint32_t i = 0; i < R->framesInFlight; ++i)
+    {
+        RetireOldestFrame();
+        R->frameSlot = (R->frameSlot + 1) % R->framesInFlight;
+    }
+    vkDeviceWaitIdle(R->device);
+    fprintf(stderr, "[vk] frames in flight: %u -> %u LIVE\n", R->framesInFlight, want);
+    R->framesInFlight = want;
+    R->frameSlot = 0;
+}
+
 void GrowArenaIfNeeded()
 {
     if (R->arenaWant > R->arena.size)
@@ -18335,6 +18374,13 @@ void PresentWait_Thread()
             P.doneNs[id % 64].store(PresentPacing::ClockNowNs(R->pace.clock));
             P.lastDoneNs.store(nowNs, std::memory_order_relaxed);
             P.lastDoneId.store(id, std::memory_order_release);
+#if !defined(__APPLE__)
+            // Only where nothing better reports the display time (TimerPresentId).
+            if (InputTimer::On() && !(R->pace.swapchainReady &&
+                                      R->pace.backend ==
+                                          Renderer::Pace::Backend::DisplayTiming))
+                InputTimer::Displayed(id, nowNs, SteadyNs(std::chrono::steady_clock::now()));
+#endif
             const uint64_t waited = nowNs > postNs ? nowNs - postNs : 0;
             P.latencySumNs.fetch_add(waited, std::memory_order_relaxed);
             P.latencyCount.fetch_add(1, std::memory_order_relaxed);
@@ -18572,6 +18618,8 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
     // The exception: a translucent performance panel is blended over the finished frame.
     if (PacingGraph::Visible() && Settings_PerfPanelOpacity() < 100)
         R->swap.wantDrawable = true;
+    if (LivePanel::Enabled())    // and so is the live tuning panel
+        R->swap.wantDrawable = true;
     const bool drawable = R->swap.wantDrawable &&
                           (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
     if (drawable)
@@ -18622,7 +18670,7 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
     vkGetSwapchainImagesKHR(R->device, fresh, &got, R->swap.images.data());
     R->swap.everPresented.assign(got, false);
     R->swap.renderSem.resize(got, VK_NULL_HANDLE);
-    R->swap.acquireSem.resize(R->framesInFlight + 1, VK_NULL_HANDLE);
+    R->swap.acquireSem.resize(R->frameSlots + 1, VK_NULL_HANDLE);
     VkSemaphoreCreateInfo semi{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     for (VkSemaphore& sem : R->swap.renderSem)
         vkCreateSemaphore(R->device, &semi, nullptr, &sem);
@@ -18669,6 +18717,67 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
 // thread; this one can be set from the guest thread running a menu verb. The exported
 // setter is defined at global scope near VkRenderer_DumpStats.
 std::atomic<bool> g_swapRebuildRequest{ false };
+
+bool DrawLivePanel(VkImage image, VkFormat format, uint32_t w, uint32_t h, uint64_t generation)
+{
+    if (!LivePanel::Enabled())
+        return false;
+    return ImGuiLayer::Draw({ R->instance, R->physical, R->device, R->queueFamily, R->queue,
+                              kMaxFramesInFlight },
+                            R->cmd, image, format, w, h, generation);
+}
+
+// The live tuning panel in a run with no swapchain, which is how it is checked with no window:
+// the picture instruments read the frame back, so it is drawn on a copy and they read that. A
+// copy, because the frame is the title's own front buffer. Null = nothing drawn.
+Image* LivePanelOnCopy(Image& frame, uint32_t w, uint32_t h)
+{
+    static Image* copy = nullptr;
+    static uint64_t generation = 0;
+    if (!LivePanel::Enabled())
+        return nullptr;
+    Host_LivePanelHeadless();
+    static auto last = std::chrono::steady_clock::now();
+    const auto now = std::chrono::steady_clock::now();
+    const double ms = std::chrono::duration<double, std::milli>(now - last).count();
+    LivePanel::Frame(ms);
+    PacingGraph::AddSample(ms, PacingGraph::Source::Cpu);
+    last = now;
+    if (!LivePanel::Visible())
+        return nullptr;
+    if (!copy || copy->width != w || copy->height != h || copy->format != frame.format)
+    {
+        vkDeviceWaitIdle(R->device);     // a frame in flight may still use the old one
+        if (copy)
+        {
+            vkDestroyImageView(R->device, copy->view, nullptr);
+            vkDestroyImage(R->device, copy->image, nullptr);
+            vkFreeMemory(R->device, copy->memory, nullptr);
+            delete copy;
+        }
+        copy = new Image;
+        ++generation;
+        if (!CreateImage(*copy, w, h, frame.format,
+                         VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                             VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                         VK_IMAGE_ASPECT_COLOR_BIT))
+        {
+            delete copy;
+            copy = nullptr;
+            return nullptr;
+        }
+    }
+    Barrier(R->cmd, frame, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT);
+    Barrier(R->cmd, *copy, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT);
+    VkImageCopy c{};
+    c.srcSubresource = c.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    c.extent = { w, h, 1 };
+    vkCmdCopyImage(R->cmd, frame.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copy->image,
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    if (DrawLivePanel(copy->image, copy->format, w, h, generation))
+        Count("live panel drawn, no swapchain");
+    return copy;
+}
 
 // Draw the performance panel over the frame with its own alpha (gpu/panel_blend.hlsl).
 // `pixels` holds it as R8G8B8A8. The image is TRANSFER_DST before and after. False = nothing
@@ -19389,6 +19498,11 @@ void RecordSwapchainBlit(Image& source, uint32_t width, uint32_t height)
             Count("swap: xenonlive overlay drawn");
     }
 
+    // The live tuning panel (F5, CZ_LIVE_PANEL=1): last, so it lies over everything else.
+    if (R->swap.drawable && DrawLivePanel(R->swap.images[index], R->swap.format, R->swap.width,
+                                          R->swap.height, R->swap.rebuilds))
+        Count("swap: live panel drawn");
+
     // The dump copy goes here, AFTER the frame blit and AFTER the overlay, while the
     // image is still TRANSFER_DST.
     //
@@ -19445,6 +19559,22 @@ void RecordSwapchainBlit(Image& source, uint32_t width, uint32_t height)
 // submit that contains the blit, and it waits on that submit's semaphore rather than on
 // a fence — which is the whole reason this is cheaper than the readback: nothing on the
 // CPU waits for the GPU to finish the frame before the window can show it.
+
+// Which feedback the input delay timer gets for this present: the display time by its
+// VK_GOOGLE_display_timing id, else the present wait's by its own id, else none (0). Not the
+// present wait on macOS, where MoltenVK completes it 10 to 13 ms after the present whatever
+// the display does (docs/present-pacing.md).
+uint64_t TimerPresentId(uint32_t displayTimingId, uint64_t waitId)
+{
+    if (R->pace.swapchainReady && R->pace.backend == Renderer::Pace::Backend::DisplayTiming)
+        return displayTimingId;
+#if defined(__APPLE__)
+    (void)waitId;
+    return 0;
+#else
+    return waitId;
+#endif
+}
 
 void PresentSwapchain()
 {
@@ -19523,6 +19653,12 @@ void PresentSwapchain()
                                             targetNs };
     if (R->pw.on && (rc == VK_SUCCESS || rc == VK_SUBOPTIMAL_KHR))
         PresentWait_Post(R->swap.swapchain, presentId);
+    if (InputTimer::On())
+    {
+        const uint64_t afterNs = PresentPacing::ClockNowNs(R->pace.clock);
+        InputTimer::Presented(TimerPresentId(pi.pNext ? pt.presentID : 0, presentId), beforeNs,
+                              afterNs);
+    }
     // The present-CALL interval, the graph's fallback when there is no present_wait.
     {
         static std::chrono::steady_clock::time_point lastCall{};
@@ -19534,6 +19670,7 @@ void PresentSwapchain()
             PacingGraph::AddSample(cpuMs, PacingGraph::Source::Cpu);
         }
         lastCall = now;
+        LivePanel::Frame(cpuMs);
         if (PacingGraph::Visible())
             PerfStats::Frame(g_gpuNsOfFrame);
         LogMemory();
@@ -33051,6 +33188,10 @@ bool InitCommon()
     // 8.04/8.08/8.94 ms, p99 ~13-14 -> 11.0/11.0/12.0 ms, GPU and cz-draw unchanged. The
     // price is one more frame of latency (~8 ms here). CZ_VK_FRAMES_IN_FLIGHT=2 is the
     // control; other platforms keep two because their encode is not deferred.
+    //
+    // UNDER A FRAME CAP macOS USES TWO AS WELL (2026-12-28): the third slot buys throughput,
+    // which a cap leaves unused. ApplyFramesInFlight follows the cap as it changes. A count
+    // given here or on the live panel stays as given.
 #if defined(__APPLE__)
     constexpr uint32_t kDefaultFramesInFlight = 3;
 #else
@@ -33077,6 +33218,7 @@ bool InitCommon()
     // A one-frame skew there is a diagnostic that quietly answers about the wrong frame,
     // which is worse than a slower diagnostic (gotcha 7's cousin: an instrument that
     // reports about something other than what it names).
+    bool heldAtOne = false;
     if (Env("CZ_VK_SNAP_ON_BLACK") || Env("CZ_VK_SNAP_ON_DARK") ||
         Env("CZ_VK_FRAME_STATS_SURFACE") || Env("CZ_VK_SNAP_DUMP") ||
         EnvOn("CZ_VK_NO_SUBMIT"))
@@ -33086,7 +33228,16 @@ bool InitCommon()
                             "no-submit instrument is on and those read the resolve state "
                             "of the frame being RECORDED, not the one being presented\n");
         R->framesInFlight = 1;
+        heldAtOne = true;
     }
+    // Room for every slot up front, so that a change during the run allocates nothing. Not when
+    // an instrument holds it at one: that would be reading the wrong frame.
+    R->frameSlots = LivePanel::Enabled() && !heldAtOne ? kMaxFramesInFlight : R->framesInFlight;
+#if defined(__APPLE__)
+    g_fifFollowsCap.store(!fifEnv && !heldAtOne, std::memory_order_relaxed);
+#endif
+    g_fifWant.store(R->framesInFlight, std::memory_order_relaxed);
+    g_fifMax.store(R->frameSlots, std::memory_order_relaxed);
     fprintf(stderr, "[vk] frames in flight: %u%s\n", R->framesInFlight,
             R->framesInFlight == 1 ? " (submit and wait; the pre-part-23 renderer)" : "");
 
@@ -33116,7 +33267,7 @@ bool InitCommon()
         fprintf(stderr, "[vk] CZ_VK_PREZERO_POISON=1 — the pre-zero writes 0xAA instead "
                         "of 0. THE PICTURE MUST BREAK; if it does not, the fast path "
                         "never engaged and every number from it is meaningless\n");
-    if (!CreateBuffer(R->arena, (arenaMb << 20) * R->framesInFlight,
+    if (!CreateBuffer(R->arena, (arenaMb << 20) * R->frameSlots,
                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
                           VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
@@ -33131,7 +33282,7 @@ bool InitCommon()
         (g_prezeroOff ? false
                       : !CreateBuffer(R->sharedArena,
                                       VkDeviceSize(kSharedStride) * 24576 *
-                                          R->framesInFlight,
+                                          R->frameSlots,
                                       VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                                       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                                           VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
@@ -33206,7 +33357,7 @@ bool InitCommon()
     // fetched yet — a corrupted picture that appears only when a diagnostic is on, which
     // is the worst kind. Sized like `R->readback` so a front-buffer resolve larger than
     // the frame extent still fits rather than being silently truncated.
-    for (uint32_t i = 0; i < R->framesInFlight; ++i)
+    for (uint32_t i = 0; i < R->frameSlots; ++i)
     {
         if (!CreateBuffer(R->frames[i].present,
                           std::max(uint64_t(RSX(R->targetWidth)) * RS(R->targetHeight),
@@ -34882,12 +35033,14 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
         // armed that the run did not mean to arm, which is exactly the defect part 76
         // found in `play_session.sh`.
         GpuSeg _g(kGpReadback);
-        Barrier(R->cmd, present, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        Image* withPanel = R->wantSwapchain ? nullptr : LivePanelOnCopy(present, width0, height0);
+        Image& shown = withPanel ? *withPanel : present;
+        Barrier(R->cmd, shown, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                 VK_IMAGE_ASPECT_COLOR_BIT);
         VkBufferImageCopy copy{};
         copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
         copy.imageExtent = { width0, height0, 1 };
-        vkCmdCopyImageToBuffer(R->cmd, present.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        vkCmdCopyImageToBuffer(R->cmd, shown.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                rec.present.buffer, 1, &copy);
     }
     // The swapchain blit goes LAST in the command buffer, after the readback copy when
@@ -34936,6 +35089,16 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
         rec.pixelFrame = R->frame;
 
     SubmitFrame();
+    if (InputTimer::On())
+    {
+        // The player's camera: the first rows of the view-projection of the frame's biggest
+        // draw. NOT of its first draw, which is a shadow pass: its matrix is the light's and
+        // follows the camera some frames later (docs/input-delay-timer.md).
+        float camera[12];
+        memcpy(camera, R->camConstsBig, sizeof camera);
+        InputTimer::Submitted(camera);
+        InputTimer::TestShowDelay();
+    }
     // Immediately after the submit, and before the fence wait below: the present waits on
     // the submit's SEMAPHORE, so the window can be handed this frame while the CPU is
     // still retiring the previous one. That ordering is the item — the readback path
@@ -34962,6 +35125,7 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
     // anything, which before part 23 the caller's fence wait did for them. See
     // GrowArenaIfNeeded for why the old placement was a measurement defect: it charged a
     // device-wait and an allocation to `other`.
+    ApplyFramesInFlight();
     GrowArenaIfNeeded();
     // B1 (part 111): the shared sub-arena grows under the same rule, and then this
     // frame's pre-zero is posted. The ORDER is load-bearing — growth destroys the buffer
@@ -37625,7 +37789,7 @@ void ApplyPendingRenderScale()
                             "features will truncate at this scale\n", what);
     };
     growBuffer(R->readback, "snapshot readback");
-    for (uint32_t i = 0; i < R->framesInFlight; ++i)
+    for (uint32_t i = 0; i < R->frameSlots; ++i)
         growBuffer(R->frames[i].present, "present readback");
     R->presentPixels.resize(size_t(RSX(R->targetWidth)) * RS(R->targetHeight) * 4);
 
@@ -37725,6 +37889,19 @@ void VkRenderer_RequestSwapchainRebuild()
 // The EDRAM sample count THIS run is using (1, 2 or 4), for the panel's "applies at
 // next launch" star: the setting can differ from it until a relaunch. 0 before the
 // renderer exists.
+int VkRenderer_FramesInFlight() { return int(g_fifWant.load(std::memory_order_relaxed)); }
+int VkRenderer_FramesInFlightMax() { return int(g_fifMax.load(std::memory_order_relaxed)); }
+void VkRenderer_RequestFramesInFlight(int n)
+{
+    // What following the cap gives anyway is not a choice of a count: a switch of sides on the live
+    // panel asks for it too, and the next change of the cap must still be followed.
+    if (g_fifFollowsCap.load(std::memory_order_relaxed) && uint32_t(n) == FramesInFlightForCap())
+        return;
+    g_fifFollowsCap.store(false, std::memory_order_relaxed);
+    g_fifWant.store(uint32_t(std::clamp(n, 1, std::max(1, VkRenderer_FramesInFlightMax()))),
+                    std::memory_order_relaxed);
+}
+
 int VkRenderer_MsaaSamples()
 {
     return R ? int(R->msaaSamples) : 0;

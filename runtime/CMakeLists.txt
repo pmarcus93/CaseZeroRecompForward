@@ -390,6 +390,8 @@ add_executable(cz_runtime
     cpu/guest_probe.cpp
     cpu/debug_tunables.cpp
     cpu/pc_options.cpp               # part 60: the resurrected PC graphics menu
+    cpu/input_latency.cpp            # when the title reads the controller
+    cpu/input_timer_guest.cpp        # the input delay timer: its Case Zero addresses
     cpu/native_kbm.cpp               # part 92: native KB/M via the title's own input layer
     cpu/camera_fov.cpp               # part 62: the fov-property watch (culling fix)
     cpu/shadow_distance.cpp          # part 93: the shadow-distance slider (cascade scale)
@@ -467,6 +469,12 @@ add_executable(cz_runtime
     host/package_install.cpp         # the launcher's install: find, check, copy, unpack
     host/stfs_extract.cpp            # release E (§2.3 step 2): the in-process unpack
     host/overlay_gen.cpp             # release-github §0: first-run overlay generation
+    host/frame_start.cpp             # under a frame cap, when the title starts a frame
+    host/input_timer.cpp             # the input delay timer: a press, followed to the display
+    cpu/live_values.cpp              # the title's named values, for the live panel
+    host/live_panel.cpp              # the live tuning panel (F5, CZ_LIVE_PANEL=1)
+    host/dear_imgui.cpp              # its widgets: Dear ImGui, vendored, in a namespace of its own
+    gpu/imgui_layer.cpp              # ...drawn over the finished frame
     host/pacing_graph.cpp            # the F6 performance panel: the frame pacing graph...
     host/perf_stats.cpp              # ...and the CPU, GPU, memory and heat under it
     host/settings.cpp                # part 60: the PC options screen's persistent store

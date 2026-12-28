@@ -55,7 +55,7 @@ enum class Row : int
 {
     Resolution, DisplayMode, VSync, FrameCap, FieldOfView, MetalFx,
     Shadows, ShadowBias, Msaa, Brightness, ZombieDetail, WorldDetail,
-    PadLayout, MouseSensitivity, Subtitles, SkipIntroLogos, PerfPanel,
+    PadLayout, MouseSensitivity, QuickCamera, Subtitles, SkipIntroLogos, PerfPanel,
     PerfPanelCorner, PerfPanelLayout, PerfPanelOpacity,
     Count   // also "no row": the player is on the tabs
 };
@@ -115,6 +115,18 @@ struct Outcome
     bool primary = false;        // the launcher's main button: PLAY, or install
 };
 Outcome Press(uint32_t button, const Machine& m, Cursor& c);
+
+// A WHOLE-NUMBER ROW ALL AT ONCE, for a front end with sliders and lists instead of left and
+// right (the live tuning panel). Resolution and Frame cap are not whole-number rows: of those
+// only `pinned` means anything.
+struct Scale
+{
+    int lo = 0, hi = 0, step = 1, now = 0;
+    bool pinned = false;         // an environment variable holds it
+};
+Scale ScaleOf(Row r, const Machine& m);
+std::string ValueText(Row r, int value);
+void PutValue(Row r, int value, const Machine& m);
 
 // Whether holding a direction on this row repeats: only ladders. A list that wraps
 // (window mode, on/off, language) takes one step per press, because repeating it only
@@ -201,7 +213,7 @@ struct LauncherBox
     std::string title, line, line2;   // Play and Install fill these in themselves
     float progress = 0.0f;            // Busy
 };
-constexpr int kLauncherRows = 8;       // of the longest tab: the launcher's height is fixed
+constexpr int kLauncherRows = 9;       // of the longest tab: the launcher's height is fixed
 constexpr int kLauncherW = 720, kLauncherH = 326 + kLauncherRows * 34;
 Picture DrawLauncher(const Machine& m, const Cursor& c, const LauncherBox& box);
 

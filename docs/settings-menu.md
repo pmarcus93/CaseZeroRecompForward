@@ -9,7 +9,7 @@ still untested.
 
 `runtime/host/settings_menu.*` holds every row once: its name, values, default, help line,
 what the running game is using, and which environment variable pins it. `settings_menu_draw.cpp`
-turns a selection into rectangles and clickable places on a fixed canvas (720x598 for the
+turns a selection into rectangles and clickable places on a fixed canvas (720x632 for the
 launcher, 1280x720 for the panel). Neither includes SDL, Vulkan or guest memory.
 
 | | launcher | panel |
