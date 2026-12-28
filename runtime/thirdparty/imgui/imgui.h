@@ -74,10 +74,12 @@ Index of this file:
 //-----------------------------------------------------------------------------
 
 // Includes
+#ifndef CZ_IMGUI_IN_NAMESPACE   // CZ: host/dear_imgui.h includes these outside the namespace
 #include <float.h>                  // FLT_MIN, FLT_MAX
 #include <stdarg.h>                 // va_list, va_start, va_end
 #include <stddef.h>                 // ptrdiff_t, NULL
 #include <string.h>                 // memset, memmove, memcpy, strlen, strchr, strcpy, strcmp
+#endif
 
 // Define attributes of all API symbols declarations (e.g. for DLL under Windows)
 // IMGUI_API is used for core imgui functions, IMGUI_IMPL_API is used for the default backends files (imgui_impl_xxx.h)
