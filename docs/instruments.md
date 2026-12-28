@@ -509,6 +509,8 @@ CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to th
                    its frame's submit and the display, one log line each. The manual, the
                    proof and what it cannot see: `input-delay-timer.md`. Off, each call is
                    a load and a branch and the swap packet is unchanged
+CZ_INPUT_FRESH=0   control: the newest input of a frame is the title's own last poll, up to 8 ms
+                   old, instead of one made as the title takes its input (`input-latency.md`)
 CZ_INPUT_TIMER_TEST=read:MS,submit:MS,show:MS  that timer's control: a known delay added
                    inside one step, which must show up in that step
 CZ_INPUT_TIMER_PRESS=RSRIGHT:50:1900  press one input at the HOST from 50 s, about every

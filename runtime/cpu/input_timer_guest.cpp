@@ -16,6 +16,7 @@
 #include "ppc_recomp_shared.h"
 
 #include "../host/input_timer.h"
+#include "input_latency.h"
 
 extern "C" PPC_FUNC(__imp__sub_82806E28);
 extern "C" PPC_FUNC(__imp__sub_827CC770);
@@ -30,6 +31,7 @@ constexpr uint32_t kFrameCounter = 2896;
 
 PPC_FUNC(sub_82806E28)
 {
+    InputLatency_BeforeTake(ctx, base, ctx.r3.u32);
     if (InputTimer::On())
     {
         const uint32_t pad = ctx.r3.u32;

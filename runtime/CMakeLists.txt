@@ -390,6 +390,7 @@ add_executable(cz_runtime
     cpu/guest_probe.cpp
     cpu/debug_tunables.cpp
     cpu/pc_options.cpp               # part 60: the resurrected PC graphics menu
+    cpu/input_latency.cpp            # when the title reads the controller
     cpu/input_timer_guest.cpp        # the input delay timer: its Case Zero addresses
     cpu/native_kbm.cpp               # part 92: native KB/M via the title's own input layer
     cpu/camera_fov.cpp               # part 62: the fov-property watch (culling fix)

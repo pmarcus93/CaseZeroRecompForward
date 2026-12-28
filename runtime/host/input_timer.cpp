@@ -103,6 +103,11 @@ uint32_t g_times = 0, g_refused = 0;   // display times reported, and not believ
 int g_group = kNoGroup;
 uint32_t g_hostHeld = 0, g_fakeHeld = 0;
 
+// HOW OLD THE NEWEST READING IS when the title takes its input: every frame, not only those
+// with a press, so it is known long before enough presses are in.
+uint64_t g_lastRead = 0;
+std::vector<float> g_age;
+
 // When each frame of the title passed the steps between b and c.
 struct FrameTimes { uint32_t frame; uint64_t handed, drawing, swap; };
 FrameTimes g_frames[64];
@@ -195,6 +200,14 @@ void LogSummary()
     }
     fprintf(stderr, "[input-timer] last %zu presses, ms%s | %u never read by the game\n",
             g_done.size(), line.c_str(), g_missed);
+    if (!g_age.empty())
+    {
+        std::sort(g_age.begin(), g_age.end());
+        fprintf(stderr, "[input-timer] newest reading when the title took its input: median %.2f, "
+                        "p95 %.2f, worst %.2f ms old (%zu frames)\n", g_age[g_age.size() / 2],
+                g_age[g_age.size() * 95 / 100], g_age.back(), g_age.size());
+        g_age.clear();
+    }
     if (g_times && g_refused * 10 > g_times)
         fprintf(stderr, "[input-timer] %u of %u display times were not real and count as N/A: "
                         "macOS gives none for a window that is covered or minimised\n",
@@ -360,6 +373,7 @@ void GameRead(uint32_t packet, const Pad& pad, bool synthetic)
         return;
     const uint64_t now = Now();
     std::lock_guard<std::mutex> lock(g_m);
+    g_lastRead = now;
     if (synthetic)
     {
         // The sequence is what the game hears, so a real press made meanwhile never reaches
@@ -402,6 +416,8 @@ void GameTook(uint32_t newestPacket, int samples)
         return;
     const uint64_t now = Now();
     std::lock_guard<std::mutex> lock(g_m);
+    if (g_lastRead && g_age.size() < 20000)
+        g_age.push_back(float(Ms(g_lastRead, now)));
     for (Press& p : g_open)
         if (p.read && !p.took && p.packet <= newestPacket)
         {
