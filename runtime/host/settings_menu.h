@@ -56,7 +56,7 @@ enum class Row : int
     Resolution, DisplayMode, VSync, FrameCap, FieldOfView, MetalFx,
     Shadows, ShadowBias, Msaa, Brightness, ZombieDetail, WorldDetail,
     PadLayout, MouseSensitivity, QuickCamera, Subtitles, SkipIntroLogos, PerfPanel,
-    PerfPanelCorner, PerfPanelLayout, PerfPanelOpacity,
+    PerfPanelCorner, PerfPanelLayout, PerfPanelOpacity, MetalHud,
     Count   // also "no row": the player is on the tabs
 };
 
@@ -72,6 +72,7 @@ struct Machine
     uint64_t refreshNs = 0;      // the screen's refresh period (host/refresh_caps.h)
     uint32_t runningW = 0, runningH = 0;                  // 0 in the launcher
     int runningMsaa = 0;         // sample count this run renders with, 0 in the launcher
+    bool metalHud = false;       // offer the METAL OVERLAY row (macOS, not iPadOS)
     bool metalFx = false;        // offer the METALFX row (macOS)
     bool rayTracing = false;     // offer the RT shadow values (parked, normally false)
 };

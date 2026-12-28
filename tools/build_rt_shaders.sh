@@ -7,8 +7,6 @@
 #   runtime/gpu/gamma_ramp.hlsl -> gamma_ramp_spv.h  the display gamma ramp at present
 #                                                   (part 119; needs no ray query, but
 #                                                   one script builds every internal pass)
-#   runtime/gpu/panel_blend.hlsl -> panel_blend_spv.h  the performance panel below 100%
-#                                                   opacity
 #
 # WHY A COMMITTED GENERATED HEADER rather than a build-time compile: the runtime
 # build must not depend on DXC. The only DXC on this machine lives inside the
@@ -17,7 +15,7 @@
 # every clone that has the runtime but not the recompiler toolchain. The shader is
 # ~40 lines and changes rarely; regenerating is one command:
 #
-#   tools/build_rt_shaders.sh [pass ...]      e.g. panel_blend; every pass without one
+#   tools/build_rt_shaders.sh [pass ...]      e.g. gamma_ramp; every pass without one
 #
 # XENOS_ROOT names the XenosRecomp checkout; default ~/GithubRepo/XenosRecomp.
 #
@@ -68,4 +66,3 @@ PYEOF
 build_pass rt_shadow kRtShadow
 build_pass rt_factor kRtFactor
 build_pass gamma_ramp kGammaRamp
-build_pass panel_blend kPanelBlend
