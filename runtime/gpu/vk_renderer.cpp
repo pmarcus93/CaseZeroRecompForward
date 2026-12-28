@@ -18808,6 +18808,13 @@ bool DrawPanels(VkImage image, VkFormat format, uint32_t w, uint32_t h, uint64_t
                             R->cmd, image, format, w, h, generation);
 }
 
+// What the live panel's scene counts and list of long frames are made of.
+HitchList::Rendered DrawnSoFar()
+{
+    return { uint32_t(R->drawsThisFrame), g_texRealUploads, g_texUploadBytes, g_pipeCount,
+             g_pipeNs, g_gpuNsOfFrame };
+}
+
 // The same in a run with no swapchain, which is how they are checked with no window:
 // the picture instruments read the frame back, so it is drawn on a copy and they read that. A
 // copy, because the frame is the title's own front buffer. Null = nothing drawn.
@@ -18822,7 +18829,8 @@ Image* PanelsOnCopy(Image& frame, uint32_t w, uint32_t h)
     static auto last = std::chrono::steady_clock::now();
     const auto now = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(now - last).count();
-    LivePanel::Frame(ms);
+    LivePanel::Frame(ms, DrawnSoFar());
+    LogMemory();
     PacingGraph::AddSample(ms, PacingGraph::Source::Cpu);
     last = now;
     if (PacingGraph::Visible())
@@ -19490,7 +19498,7 @@ void PresentSwapchain()
             PacingGraph::AddSample(cpuMs, PacingGraph::Source::Cpu);
         }
         lastCall = now;
-        LivePanel::Frame(cpuMs);
+        LivePanel::Frame(cpuMs, DrawnSoFar());
         if (PacingGraph::Visible())
             PerfStats::Frame(g_gpuNsOfFrame);
         LogMemory();

@@ -72,7 +72,34 @@ the game. A value leaves the list when its object goes (the file says how that i
 asked. The title carves them all at boot out of one fixed block, so a full one cannot borrow from
 another. Many are made exactly as large as the one thing they hold and are always full. Red is one
 that changes as you play and is over 95% used. A sample is taken once a second on the title's own
-thread, under its heap lock, and only while the tab is open: quote no frame time from then.
+thread, under its heap lock.
+- *Over time* draws an area for the last 2, 10 or 30 minutes; click a name in the table to add or
+  remove one. The top is full. A steady climb is something that is never given back, a drop at a
+  yellow line is an area change, and a flat line at the top is an area made to be full. It is kept
+  from the start of the run, open or not.
+- *No room* counts what did not fit. **Left out**: the title looked, had no free piece big enough
+  for a texture, and went on without it. **Failed**: its allocator returned nothing, and the title
+  crashes on that. The log has `[gameheap]` for both, the first six textures left out only.
+  `CZ_TEXTURE_REFUSE=N` is the control for the first (`instruments.md`). Without it no texture has
+  been seen left out yet: not in short runs of Case 0-2 with the SW Texture heap 96 MiB smaller,
+  nor at world detail 4 and zombie detail 5 with the heap as it ships (8.9 MB free at the lowest).
+- *The port* is our own side: what is free of the 512 MB that stand for the console's memory, the
+  process, and the textures and graphics memory of the `[mem]` log line.
+
+**The Scene tab** says where Chuck is, what is in the picture and what is being read.
+- The zone is the one with the smallest piece of scenery around him. The title keeps every zone of a
+  level loaded and no "current" one that we know of, so this is our reading, and where two meet it
+  can name either.
+- The zombie counts are the title's own, by the model it draws them with (`lod-and-quality-options.md`).
+- "Write to the log" writes the position, the zone, the draws and the mission clock in one line, to
+  find a place again.
+
+**The Hitches tab** lists the last long frames and what happened around each: the title's own frame
+and which of its parts grew, new shaders, textures, files, the GPU, an area with no room, and what
+was changed here. Long is half as long again as the median of the last 120 frames, and 5 ms longer.
+**Around is not because of**: the list names suspects, `CZ_HITCH_LOG` and an A/B settle it. It is
+kept while the panel is closed, which is the way to use it: play, feel one, press F5. Each is also a
+`[longframe]` line in the log.
 
 **Performance panel** has the F6 panel's switch, position, layout and opacity, and on a Mac Apple's
 Metal overlay. They are settings like the others, so they stay unsaved until "Save to my settings".
@@ -99,6 +126,13 @@ reaches inside the game goes through `runtime/cpu/live_guest.h`, which names the
   there can be (3), and a change retires every frame still out, waits for the GPU and restarts
   the ring (`ApplyFramesInFlight`). Without the panel nothing more is allocated. An instrument
   that needs one frame in flight locks the row.
+- **The long frames** are `host/hitch_list.*`. They look at the pacing samples and, for a freeze the
+  display's samples leave out (over 100 ms), at the present calls. The title's part comes from the
+  hitch recorder (`cpu/hitch_recorder.*`), which this panel switches on without its file.
+- **A texture left out never reached the allocator**, so the `[gameheap]` line, which hooks a failed
+  assert, could not see it. `sub_827CEE78` makes a streamed texture, asks for the largest free piece
+  first and returns 0 when that is too small. What transfers: "no allocation failed" and "nothing
+  was refused" are two questions.
 - **Drawing: Dear ImGui 1.93.1** (MIT, `runtime/thirdparty/imgui`, recorded in
   `THIRD_PARTY.md`). The first version used the project's own rectangles and 5x7 font, which was
   enough for one list and said it would change if the panel grew windows and graphs. It is about

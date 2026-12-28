@@ -472,6 +472,8 @@ add_executable(cz_runtime
     host/frame_start.cpp             # under a frame cap, when the title starts a frame
     host/input_timer.cpp             # the input delay timer: a press, followed to the display
     cpu/live_values.cpp              # the title's named values, for the live panel
+    cpu/live_zone.cpp                # which zone the player is in, for the live panel
+    host/hitch_list.cpp              # the long frames and what happened around them, for it too
     host/live_panel.cpp              # the live tuning panel (F5, CZ_LIVE_PANEL=1)
     host/dear_imgui.cpp              # its widgets: Dear ImGui, vendored, in a namespace of its own
     gpu/imgui_layer.cpp              # ...drawn over the finished frame

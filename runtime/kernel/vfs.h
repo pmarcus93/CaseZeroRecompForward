@@ -42,6 +42,7 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // `assets/game/`, deduced from the .xex path in main.cpp.
 void VfsSetGameRoot(const std::string& hostPath);
@@ -66,3 +67,14 @@ void VfsForget(const std::string& guestPath);
 // The title's disc reads so far (NtReadFile), for the renderer's per-frame trace: count,
 // bytes and the time spent reading, summed over whichever threads read.
 extern std::atomic<uint64_t> g_fileReads, g_fileReadBytes, g_fileReadNs;
+
+// WHICH files, for the live panel: the last few read, newest first. Off until FileUse_Keep.
+struct FileUse
+{
+    std::string name;            // without its folders
+    int64_t firstNs = 0, lastNs = 0;   // steady_clock; `first` of the latest unbroken stretch
+    uint64_t bytes = 0;          // in that stretch
+    int reading = 0;             // reads of it in progress now
+};
+void FileUse_Keep();
+std::vector<FileUse> FileUse_Latest();

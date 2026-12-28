@@ -89,6 +89,7 @@
 #include <cctype>
 #include <cstring>
 #include <cmath>
+#include <mutex>
 #include <sys/stat.h>
 #include <string>
 #include <vector>
@@ -1783,6 +1784,19 @@ FallSlot g_fallSlots[2];
 constexpr float kFallSpeed = -2.0f;  // units/s; a walk down a ramp is nowhere near it
 }
 
+// Player 0's last sample, for the live panel (live_zone.cpp). Good for half a second.
+static std::mutex g_playerAtMutex;
+static float g_playerAt[3];
+static long long g_playerAtMs = -1000;
+bool LiveGuest_PlayerAt(float out[3])
+{
+    std::lock_guard<std::mutex> lock(g_playerAtMutex);
+    if (DebugElapsedMs() - g_playerAtMs > 500)
+        return false;
+    std::memcpy(out, g_playerAt, sizeof g_playerAt);
+    return true;
+}
+
 static void PumpFallWatch(PPCContext& ctx, uint8_t* base)
 {
     static const bool off = getenv("CZ_NO_FALL_WATCH") != nullptr;
@@ -1806,6 +1820,12 @@ static void PumpFallWatch(PPCContext& ctx, uint8_t* base)
                         s.pos[0], s.pos[1], s.pos[2], (now - s.fallSinceMs) / 1000.0);
             s = FallSlot{};
             continue;
+        }
+        if (i == 0)
+        {
+            std::lock_guard<std::mutex> lock(g_playerAtMutex);
+            std::memcpy(g_playerAt, p, sizeof p);
+            g_playerAtMs = now;
         }
         if (!s.valid)
         {

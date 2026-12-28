@@ -195,6 +195,18 @@ size_t GuestHeap::UsedBytes()
     return n;
 }
 
+void GuestHeap::PhysicalFree(size_t& free, size_t& largest, size_t& size)
+{
+    std::lock_guard lock(rangeMutex);
+    free = largest = 0;
+    size = kPhysEnd - kPhysBase;
+    for (const auto& [addr, bytes] : physFree)
+    {
+        free += bytes;
+        largest = std::max<size_t>(largest, bytes);
+    }
+}
+
 void* GuestHeap::AllocVirtual(size_t size, bool largePages)
 {
     size = std::max<size_t>(1, size);
