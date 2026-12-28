@@ -2571,6 +2571,8 @@ bool Host_WindowInit()
     PreferWaylandWhenOffered();
 
     if (getenv("CZ_NO_WINDOW"))
+        InputTimer::Init();          // the window path does it further down; steps b to c still work
+    if (getenv("CZ_NO_WINDOW"))
     {
         fprintf(stderr, "[host] CZ_NO_WINDOW=1 — headless: no window, no present, and "
                         "XamInputGetState answers with its neutral pad. This is the "

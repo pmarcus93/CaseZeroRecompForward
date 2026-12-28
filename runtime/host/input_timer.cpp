@@ -483,6 +483,10 @@ void Submitted(const float camera[12])
             p.submit = now;
             g_showDelayDue = true;
         }
+    // Without a window nothing is ever displayed, so the submit is the last step there is.
+    static const bool headless = getenv("CZ_NO_WINDOW") != nullptr;
+    if (headless)
+        std::erase_if(g_open, [](const Press& p) { return p.submit ? (Finish(p), true) : false; });
     const double change = CameraChange(camera);
     const bool jumped = !(change < kJump);
     const bool moved = !jumped && change > kMoved;
