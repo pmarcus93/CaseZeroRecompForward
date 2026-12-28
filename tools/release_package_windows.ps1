@@ -64,6 +64,10 @@ if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "tools"), (Join-Path $Stage "assets\package") | Out-Null
 
 Copy-Item $exe $Stage
+# The version details Windows shows for the exe (runtime/host/cz_runtime.rc.in). A build
+# folder configured before that file existed, or for another version, stops here.
+$exeVersion = (Get-Item $exe).VersionInfo.ProductVersion
+if ($exeVersion -ne $Version) { Fail "the exe says version '$exeVersion', VERSION says $Version - configure and build again" }
 
 # SDL2 has two layouts: bin\ when it was built and installed (section 7), lib\x64\ in
 # libsdl.org's own SDL2-devel-*-VC.zip. Both are real SDL2 and CMake accepts both.
