@@ -30,6 +30,7 @@
 #include "../cpu/thread_budget.h"
 #include "../cpu/thread_counters.h"
 #include "../host/input_timer.h"
+#include "../host/live_panel.h"
 
 #include <vulkan/vulkan.h>
 #if defined(__APPLE__)
@@ -5703,6 +5704,9 @@ struct Renderer
     FrameSlot frames[kMaxFramesInFlight];
     uint32_t frameSlot = 0;
     uint32_t framesInFlight = 1;
+    // How many of `frames` have their buffers: `framesInFlight`, or the most there can be when
+    // the live panel may change that during the run (ApplyFramesInFlight).
+    uint32_t frameSlots = 1;
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;
     bool recording = false;
@@ -16551,6 +16555,30 @@ VkPipeline GetPipeline(const PipelineKey& key, const ShaderMeta& vs, const Shade
 // Defined next to the submit, because that is where the ring's state is maintained.
 void WaitAllFramesIdle();
 
+int RetireOldestFrame();
+std::atomic<uint32_t> g_fifWant{ 0 }, g_fifMax{ 0 };
+
+// FRAMES IN FLIGHT, CHANGED DURING THE RUN (the live panel). The count is the ring's modulus
+// and the divisor of the arenas, so it may only change with the ring empty: every frame still
+// out is retired in order (its guest write-backs are owed to the title), the GPU is idle, and
+// the ring restarts at slot 0. Nothing is allocated; `frameSlots` covers every count offered.
+// One stall of a few frames per change, at the boundary where the arenas already grow.
+void ApplyFramesInFlight()
+{
+    const uint32_t want = g_fifWant.load(std::memory_order_relaxed);
+    if (want == R->framesInFlight || want < 1 || want > R->frameSlots)
+        return;
+    for (uint32_t i = 0; i < R->framesInFlight; ++i)
+    {
+        RetireOldestFrame();
+        R->frameSlot = (R->frameSlot + 1) % R->framesInFlight;
+    }
+    vkDeviceWaitIdle(R->device);
+    fprintf(stderr, "[vk] frames in flight: %u -> %u LIVE\n", R->framesInFlight, want);
+    R->framesInFlight = want;
+    R->frameSlot = 0;
+}
+
 void GrowArenaIfNeeded()
 {
     if (R->arenaWant > R->arena.size)
@@ -18634,7 +18662,7 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
     vkGetSwapchainImagesKHR(R->device, fresh, &got, R->swap.images.data());
     R->swap.everPresented.assign(got, false);
     R->swap.renderSem.resize(got, VK_NULL_HANDLE);
-    R->swap.acquireSem.resize(R->framesInFlight + 1, VK_NULL_HANDLE);
+    R->swap.acquireSem.resize(R->frameSlots + 1, VK_NULL_HANDLE);
     VkSemaphoreCreateInfo semi{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     for (VkSemaphore& sem : R->swap.renderSem)
         vkCreateSemaphore(R->device, &semi, nullptr, &sem);
@@ -19568,6 +19596,7 @@ void PresentSwapchain()
             PacingGraph::AddSample(cpuMs, PacingGraph::Source::Cpu);
         }
         lastCall = now;
+        LivePanel::Frame(cpuMs);
         if (PacingGraph::Visible())
             PerfStats::Frame(g_gpuNsOfFrame);
         LogMemory();
@@ -33111,6 +33140,7 @@ bool InitCommon()
     // A one-frame skew there is a diagnostic that quietly answers about the wrong frame,
     // which is worse than a slower diagnostic (gotcha 7's cousin: an instrument that
     // reports about something other than what it names).
+    bool heldAtOne = false;
     if (Env("CZ_VK_SNAP_ON_BLACK") || Env("CZ_VK_SNAP_ON_DARK") ||
         Env("CZ_VK_FRAME_STATS_SURFACE") || Env("CZ_VK_SNAP_DUMP") ||
         EnvOn("CZ_VK_NO_SUBMIT"))
@@ -33120,7 +33150,13 @@ bool InitCommon()
                             "no-submit instrument is on and those read the resolve state "
                             "of the frame being RECORDED, not the one being presented\n");
         R->framesInFlight = 1;
+        heldAtOne = true;
     }
+    // Room for every slot up front, so that a change during the run allocates nothing. Not when
+    // an instrument holds it at one: that would be reading the wrong frame.
+    R->frameSlots = LivePanel::Enabled() && !heldAtOne ? kMaxFramesInFlight : R->framesInFlight;
+    g_fifWant.store(R->framesInFlight, std::memory_order_relaxed);
+    g_fifMax.store(R->frameSlots, std::memory_order_relaxed);
     fprintf(stderr, "[vk] frames in flight: %u%s\n", R->framesInFlight,
             R->framesInFlight == 1 ? " (submit and wait; the pre-part-23 renderer)" : "");
 
@@ -33150,7 +33186,7 @@ bool InitCommon()
         fprintf(stderr, "[vk] CZ_VK_PREZERO_POISON=1 — the pre-zero writes 0xAA instead "
                         "of 0. THE PICTURE MUST BREAK; if it does not, the fast path "
                         "never engaged and every number from it is meaningless\n");
-    if (!CreateBuffer(R->arena, (arenaMb << 20) * R->framesInFlight,
+    if (!CreateBuffer(R->arena, (arenaMb << 20) * R->frameSlots,
                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
                           VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
@@ -33165,7 +33201,7 @@ bool InitCommon()
         (g_prezeroOff ? false
                       : !CreateBuffer(R->sharedArena,
                                       VkDeviceSize(kSharedStride) * 24576 *
-                                          R->framesInFlight,
+                                          R->frameSlots,
                                       VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                                       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                                           VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
@@ -33240,7 +33276,7 @@ bool InitCommon()
     // fetched yet — a corrupted picture that appears only when a diagnostic is on, which
     // is the worst kind. Sized like `R->readback` so a front-buffer resolve larger than
     // the frame extent still fits rather than being silently truncated.
-    for (uint32_t i = 0; i < R->framesInFlight; ++i)
+    for (uint32_t i = 0; i < R->frameSlots; ++i)
     {
         if (!CreateBuffer(R->frames[i].present,
                           std::max(uint64_t(RSX(R->targetWidth)) * RS(R->targetHeight),
@@ -35006,6 +35042,7 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
     // anything, which before part 23 the caller's fence wait did for them. See
     // GrowArenaIfNeeded for why the old placement was a measurement defect: it charged a
     // device-wait and an allocation to `other`.
+    ApplyFramesInFlight();
     GrowArenaIfNeeded();
     // B1 (part 111): the shared sub-arena grows under the same rule, and then this
     // frame's pre-zero is posted. The ORDER is load-bearing — growth destroys the buffer
@@ -37669,7 +37706,7 @@ void ApplyPendingRenderScale()
                             "features will truncate at this scale\n", what);
     };
     growBuffer(R->readback, "snapshot readback");
-    for (uint32_t i = 0; i < R->framesInFlight; ++i)
+    for (uint32_t i = 0; i < R->frameSlots; ++i)
         growBuffer(R->frames[i].present, "present readback");
     R->presentPixels.resize(size_t(RSX(R->targetWidth)) * RS(R->targetHeight) * 4);
 
@@ -37769,6 +37806,14 @@ void VkRenderer_RequestSwapchainRebuild()
 // The EDRAM sample count THIS run is using (1, 2 or 4), for the panel's "applies at
 // next launch" star: the setting can differ from it until a relaunch. 0 before the
 // renderer exists.
+int VkRenderer_FramesInFlight() { return int(g_fifWant.load(std::memory_order_relaxed)); }
+int VkRenderer_FramesInFlightMax() { return int(g_fifMax.load(std::memory_order_relaxed)); }
+void VkRenderer_RequestFramesInFlight(int n)
+{
+    g_fifWant.store(uint32_t(std::clamp(n, 1, std::max(1, VkRenderer_FramesInFlightMax()))),
+                    std::memory_order_relaxed);
+}
+
 int VkRenderer_MsaaSamples()
 {
     return R ? int(R->msaaSamples) : 0;

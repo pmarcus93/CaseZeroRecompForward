@@ -499,6 +499,12 @@ CZ_FAKE_START_MS=N synthetic press every N ms. A MEASUREMENT ARM, NOT A
                    every press and must NEVER be on for a gate run (gotcha 78).
                    Kept now that real input exists: it is the control for "was it
                    really my press that moved the boot"
+CZ_LIVE_PANEL=1    the live tuning panel: F5 opens it, Shift+F5 switches between two sets of
+                   values. Changes the frame cap, VSync, frames in flight, resolution,
+                   detail, shadows and field of view during play, without touching the
+                   settings file. Makes room for 3 frames in flight and turns the input
+                   timer on, so it is not a bench configuration. `live-panel.md`
+CZ_LIVE_PANEL_KEYS=12:F5,Down,WAIT,S-F5   presses that panel's keys, two a second from 12 s
 CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to the game's read,
                    its frame's submit and the display, one log line each. The manual, the
                    proof and what it cannot see: `input-delay-timer.md`. Off, each call is

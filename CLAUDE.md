@@ -62,6 +62,7 @@ Then, by subject (all under `docs/`):
 | RT shadows (parked) | `rt-remix-plan.md`, `rtx-remix-prior-art.md` |
 | the launcher and the in-game settings panel | `settings-menu.md` |
 | RecompLauncher (another project's launcher that installs this port) | `recomplauncher.md` |
+| the live tuning panel (F5, development) | `live-panel.md` |
 | speedrun interface | `speedrunning.md` (the handout), `speedrun-block.md` (the record) |
 | Steam Deck | `steam-deck-plan.md`, `steam-deck-testing.md` |
 | iPad (experimental) | `ipad.md` |
