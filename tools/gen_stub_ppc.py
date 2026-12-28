@@ -71,6 +71,7 @@ def main():
         return 1
 
     syms = set()
+    imports = set()
     for root, _, files in os.walk(args.runtime):
         for f in files:
             if not f.endswith((".cpp", ".h")):
@@ -82,6 +83,9 @@ def main():
             # reference spelled only as __imp__sub_X — found as 30 link errors the
             # first time this ran against a real build.
             syms.update(re.findall(r"sub_([0-9A-F]{8})\b", text))
+            # The console's own functions (__imp__XamGetSystemVersion). The real header
+            # declares them all; their bodies are the runtime's, so none is emitted here.
+            imports.update(re.findall(r"\b__imp__([A-Z]\w+)", text))
             # X-macro hook lists build the symbol by token pasting (sub_##addr), so
             # the address appears only as a bare hex first argument: X(82846068, ...).
             syms.update(re.findall(r"\b[A-Za-z_]\w*\(\s*([0-9A-F]{8})\s*[,)]", text))
@@ -119,15 +123,23 @@ def main():
                 "#include \"ppc_context.h\"\n\n")
         for a in addrs:
             f.write(f"PPC_EXTERN_FUNC(sub_{a:08X});\n")
+        for name in sorted(imports):
+            f.write(f"PPC_EXTERN_FUNC(__imp__{name});\n")
 
     # The exact idiom of a real TU: a weak alias so any strong PPC_FUNC hook in the
-    # runtime overrides the stub the same way it overrides real recompiled code.
+    # runtime overrides the stub the same way it overrides real recompiled code. Mach-O has
+    # no aliases, so on macOS it is a weak wrapper, as in the code XenonRecomp writes there.
     with open(os.path.join(args.out, "ppc_recomp.stub.cpp"), "w") as f:
-        f.write("#include \"ppc_recomp_shared.h\"\n\n")
+        f.write("#include \"ppc_recomp_shared.h\"\n\n"
+                "#ifdef __APPLE__\n"
+                "#define STUB_ALIAS(name, target) PPC_WEAK_FUNC(name) { target(ctx, base); }\n"
+                "#else\n"
+                "#define STUB_ALIAS(name, target) "
+                "__attribute__((alias(#target))) PPC_WEAK_FUNC(name);\n"
+                "#endif\n\n")
         for a in addrs:
-            f.write(f"__attribute__((alias(\"__imp__sub_{a:08X}\"))) "
-                    f"PPC_WEAK_FUNC(sub_{a:08X});\n"
-                    f"PPC_FUNC_IMPL(__imp__sub_{a:08X}) {{}}\n\n")
+            f.write(f"PPC_FUNC_IMPL(__imp__sub_{a:08X}) {{}}\n"
+                    f"STUB_ALIAS(sub_{a:08X}, __imp__sub_{a:08X})\n\n")
 
     with open(os.path.join(args.out, "ppc_func_mapping.cpp"), "w") as f:
         f.write("#include \"ppc_recomp_shared.h\"\n\n"
