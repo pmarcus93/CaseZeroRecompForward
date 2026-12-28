@@ -94,7 +94,9 @@ jobs:
           python3 tools/check_recomplauncher.py
 
   windows:
-    runs-on: windows-2025
+    # Visual Studio 2022, as the releases use. windows-2025 has Visual Studio 2026, whose C++
+    # library wants Clang 22 while the image has Clang 20 (2026-12-28).
+    runs-on: windows-2022
     timeout-minutes: 75
     steps:
       # With CRLF in the checkout the recompiler patches do not apply.
@@ -108,7 +110,8 @@ jobs:
       # vcpkg builds ffmpeg from source, which took 24 minutes of a 26 minute run. Its own
       # GitHub cache (x-gha) was removed from vcpkg in 2025, so its packages go in a folder
       # that actions/cache keeps. vcpkg names each one by a hash of all that went into it, so
-      # an older cache is safe to start from.
+      # an older cache is safe to start from. The key names the compiler: on an exact hit
+      # nothing is saved, so a cache from another one would hide that all was rebuilt.
       - name: find the vcpkg version
         id: vcpkg
         shell: bash
@@ -117,8 +120,8 @@ jobs:
         id: cache
         with:
           path: ${{ runner.temp }}\vcpkg-cache
-          key: vcpkg-x64-windows-1-${{ steps.vcpkg.outputs.commit }}
-          restore-keys: vcpkg-x64-windows-1-
+          key: vcpkg-vs2022-1-${{ steps.vcpkg.outputs.commit }}
+          restore-keys: vcpkg-vs2022-1-
       - name: install the libraries
         run: |
           $cache = "${{ runner.temp }}\vcpkg-cache"
