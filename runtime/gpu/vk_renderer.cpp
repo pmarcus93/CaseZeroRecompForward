@@ -16560,6 +16560,8 @@ int RetireOldestFrame();
 std::atomic<uint32_t> g_fifWant{ 0 }, g_fifMax{ 0 };
 std::atomic<bool> g_fifFollowsCap{ false };   // macOS, until somebody sets a count
 
+uint32_t FramesInFlightForCap() { return Vd_EffectiveCapFps() > 0 ? 2 : 3; }
+
 // FRAMES IN FLIGHT, CHANGED DURING THE RUN (the frame cap on macOS, the live panel). The count is the ring's modulus
 // and the divisor of the arenas, so it may only change with the ring empty: every frame still
 // out is retired in order (its guest write-backs are owed to the title), the GPU is idle, and
@@ -16568,7 +16570,7 @@ std::atomic<bool> g_fifFollowsCap{ false };   // macOS, until somebody sets a co
 void ApplyFramesInFlight()
 {
     if (g_fifFollowsCap.load(std::memory_order_relaxed))
-        g_fifWant.store(Vd_EffectiveCapFps() > 0 ? 2 : 3, std::memory_order_relaxed);
+        g_fifWant.store(FramesInFlightForCap(), std::memory_order_relaxed);
     const uint32_t want = g_fifWant.load(std::memory_order_relaxed);
     if (want == R->framesInFlight || want < 1 || want > R->frameSlots)
         return;
@@ -37891,6 +37893,10 @@ int VkRenderer_FramesInFlight() { return int(g_fifWant.load(std::memory_order_re
 int VkRenderer_FramesInFlightMax() { return int(g_fifMax.load(std::memory_order_relaxed)); }
 void VkRenderer_RequestFramesInFlight(int n)
 {
+    // What following the cap gives anyway is not a choice of a count: a switch of sides on the live
+    // panel asks for it too, and the next change of the cap must still be followed.
+    if (g_fifFollowsCap.load(std::memory_order_relaxed) && uint32_t(n) == FramesInFlightForCap())
+        return;
     g_fifFollowsCap.store(false, std::memory_order_relaxed);
     g_fifWant.store(uint32_t(std::clamp(n, 1, std::max(1, VkRenderer_FramesInFlightMax()))),
                     std::memory_order_relaxed);
