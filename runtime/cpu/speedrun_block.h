@@ -93,3 +93,10 @@ void SpeedrunBlock_Publish(uint8_t* base);
 // the first or with the block switched off. For host instruments (CZ_PACING_LOG tags each
 // present with it); not part of the block's contract. Any thread.
 const char* SpeedrunBlock_StateName();
+
+// Is an EXCLUSIVE cinematic (a full cutscene with its own camera) playing IN THE GAME right
+// now? Read straight from the guest, so it still answers with CZ_SPEEDRUN_BLOCK=0. The
+// renderer asks once a frame, to frame cutscenes at 16:9 on a wide screen. The in-game test
+// matters: the main menu's moving backdrop is an exclusive cinematic too
+// (700_prologue_intro, state FrontEnd), and a menu should fill the screen.
+bool Cinematic_InGameExclusive(const uint8_t* base);

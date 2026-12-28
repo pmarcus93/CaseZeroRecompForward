@@ -2625,6 +2625,29 @@ CZ_SHADER_SPV_RT=<dir>  where the route (b) VARIANT cache lives. Default is the
                    census's population — no more, none missing. A cache built
                    without the hook loads with `0 variant module(s)` and the
                    panel's RT rungs disappear rather than doing nothing
+CZ_VK_NO_CINE_FRAMING=1  **the control arm for 16:9 cutscenes on a wide surface**
+                   (2026-12-28). A cutscene's camera is authored for 16:9 and is not one
+                   of those `cpu/camera_fov.cpp` widens, so the composite patch (row1
+                   times k) cut its height to 1/k: 24% of the picture at 1680x720. While an
+                   exclusive cinematic plays in the game, the composite now divides row0
+                   by k instead, which puts the whole authored frame in the central 16:9
+                   with the scene continuing at the sides. This switch restores the crop.
+                   The main menu's backdrop is an exclusive cinematic too
+                   (`700_prologue_intro`, state FrontEnd) and is left as it was, which is
+                   why the test includes the game state.
+                   Checked on `701_chuck_arrives_in_town` and `702_in_the_garage`: frames
+                   paired by camera direction with a 1280x720 run correlate at a median of
+                   0.97 to 0.99, against 0.79 (centre crop) and 0.87 (whole frame squeezed)
+                   for the control. Counter: "COMPOSITE viewproj framed at 16:9 (cutscene)".
+                   16:10 has the same crop on the other axis (the sides) and still does it
+CZ_VK_CINE_BARS=1  show those cutscenes between black bars, the central 16:9 only, in the
+                   window and in every host copy of the frame. The live panel's
+                   "Ultrawide cutscenes" switch does the same while playing. The comparison with
+                   16:9 above was made this way
+CZ_VK_CINE_FRAMING_TRACE=1  one line per frame: whether the next frame is a cutscene, and
+                   the fov term and forward vector of this frame's first composite camera.
+                   It answers whether the framing and the camera change on the same frame.
+                   The route: DebugJump, A on Case 0-1, about 39 s from launch
 CZ_VK_WIDE_ALL_TARGETS=1  the control arm for the targets with a shape of their own
                    (2026-12-28): the wide patch corrects every UI projection again, also
                    in a draw whose viewport is not 16:9. The title draws the clock of
