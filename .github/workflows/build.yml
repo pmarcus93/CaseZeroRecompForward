@@ -74,10 +74,10 @@ jobs:
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
         run: brew install ccache sdl2 ffmpeg vulkan-headers vulkan-loader
 
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: .ccache
-          key: ccache-${{ matrix.name }}-${{ github.sha }}
+          key: ccache-${{ matrix.name }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: ccache-${{ matrix.name }}-
 
       - name: fetch the recompilers and XenonLive
@@ -108,6 +108,13 @@ jobs:
           for t in $TESTS; do echo "== $t"; "runtime/build/$t"; done
           python3 tools/check_recomplauncher.py
 
+      # A failed run keeps what it compiled as well, so its fix is quick to check.
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles('.ccache/**') != ''
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.name }}-${{ github.sha }}-${{ github.run_attempt }}
+
   windows:
     # Visual Studio 2022, as the releases use. windows-2025 has Visual Studio 2026, whose C++
     # library wants Clang 22 while the image has Clang 20 (2026-12-28).
@@ -122,12 +129,12 @@ jobs:
 
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1.13.0
 
-      # vcpkg builds ffmpeg from source, 10 minutes with the debug half that nothing here uses:
-      # hence the release-only triplet. Its own
-      # GitHub cache (x-gha) was removed from vcpkg in 2025, so its packages go in a folder
-      # that actions/cache keeps. vcpkg names each one by a hash of all that went into it, so
-      # an older cache is safe to start from. The key names the compiler: on an exact hit
-      # nothing is saved, so a cache from another one would hide that all was rebuilt.
+      # vcpkg builds ffmpeg from source: 6 minutes, 10 with the debug half that nothing here
+      # uses, hence the release-only triplet. Its own GitHub cache (x-gha) was removed from
+      # vcpkg in 2025, so its packages go in a folder that actions/cache keeps. It names each
+      # one by a hash of all that went into it, so an older cache is safe to start from. The
+      # key names the compiler: on an exact hit nothing is saved, so a cache from another one
+      # would hide that all was rebuilt.
       - name: find the vcpkg version
         id: vcpkg
         shell: bash
@@ -164,10 +171,10 @@ jobs:
           }
           Expand-Archive $zip "${{ runner.temp }}\ccache"
           "${{ runner.temp }}\ccache\$name" >> $env:GITHUB_PATH
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: .ccache
-          key: ccache-windows-${{ github.sha }}
+          key: ccache-windows-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: ccache-windows-
 
       - name: fetch the recompilers and XenonLive
@@ -221,3 +228,10 @@ jobs:
           $info = (Get-Item runtime/build/cz_runtime.exe).VersionInfo
           $info | Format-List ProductName, FileDescription, ProductVersion, FileVersion
           if ($info.ProductVersion -ne $want) { Write-Error "the exe says '$($info.ProductVersion)', VERSION says $want"; exit 1 }
+
+      # A failed run keeps what it compiled as well, so its fix is quick to check.
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles('.ccache/**') != ''
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.sha }}-${{ github.run_attempt }}
