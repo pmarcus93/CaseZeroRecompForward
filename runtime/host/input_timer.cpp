@@ -599,25 +599,6 @@ void Read(int group, Stat out[kSteps])
         out[i] = StatOf(group, i);
 }
 
-std::vector<std::string> Table(int group)
-{
-    static const char* const kLabel[kSteps] = { "HOST TO GAME", "GAME TO SUBMIT",
-                                                "SUBMIT TO SCREEN", "TOTAL" };
-    Stat s[kSteps];
-    Read(group, s);
-    std::vector<std::string> lines;
-    for (int i = 0; i < kSteps; ++i)
-    {
-        char b[96];
-        const std::string median = s[i].n ? Text(s[i].median) : "N/A";
-        const std::string worst = s[i].n ? Text(s[i].worst) : "N/A";
-        snprintf(b, sizeof b, "%-17s%7s%7s%7s", kLabel[i], Text(s[i].last).c_str(),
-                 median.c_str(), worst.c_str());
-        lines.push_back(b);
-    }
-    return lines;
-}
-
 int TestReadMs() { return g_testRead; }
 int TestSubmitMs() { return g_testSubmit; }
 void TestShowDelay()

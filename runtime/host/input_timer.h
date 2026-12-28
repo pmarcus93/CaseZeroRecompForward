@@ -79,7 +79,6 @@ constexpr int kAll = -2, kNoGroup = -1;
 void SetGroup(int group);
 void ClearGroup(int group);                         // kAll clears everything
 void Read(int group, Stat out[kSteps]);
-std::vector<std::string> Table(int group);          // four lines, for a panel
 
 // ---- the proof: a known delay, added on purpose -----------------------------------
 // CZ_INPUT_TIMER_TEST=read:MS | submit:MS | show:MS holds the press back inside one step.

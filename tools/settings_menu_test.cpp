@@ -678,6 +678,13 @@ static void Unsaved()
     }
     Settings_KeepUnsaved();
     Check(Saved("msaa=4") && !Settings_HasUnsaved(), "keeping them writes them");
+    // Its sliders and lists: the same range and text as the menu's own rows.
+    const Machine m;
+    const Scale s = ScaleOf(Row::ZombieDetail, m);
+    PutValue(Row::ZombieDetail, s.hi + 100, m);
+    Check(ScaleOf(Row::ZombieDetail, m).now == s.hi && s.step > 0, "a value stays in its range");
+    PutValue(Row::Msaa, 1, m);
+    Check(Settings_Msaa() == 2 && ValueText(Row::Msaa, 1) == "2X", "a list's value and its text");
 }
 
 int main(int argc, char** argv)

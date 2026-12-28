@@ -9,25 +9,28 @@ It is off for players. `CZ_LIVE_PANEL=1` turns it on; without it F5 does nothing
 ## Using it
 
 ```
-F5            open and close
+F5            open and close (Escape closes too)
 Shift+F5      switch between side A and side B, open or closed
-arrows, Enter, or the mouse (click left or right of a value, or the wheel)
 ```
+Two windows, "Live panel" and "Numbers", used with the mouse, or with the arrows, Space and Tab.
+Drag a title bar to move one and its corner to resize it; where they were left is kept in
+`live_panel_layout.ini`, next to the settings file.
+
 While it is open the keyboard and the mouse are the panel's and the game gets neither. **The
 controller stays with the game**, so a value can be changed while playing.
 
 | row | takes effect |
 |---|---|
 | frame cap, VSync, zombie and world detail, shadows, field of view, quick camera | at once |
-| resolution | on Enter, as in the settings menu |
+| resolution | when picked, with one short stall |
 | frames in flight | at the next frame, with one short stall |
-| anti-aliasing | after a restart: the EDRAM image and every pipeline state their sample count. SAVE TO MY SETTINGS first, because a restart reads the file |
+| anti-aliasing | after a restart: the EDRAM image and every pipeline state their sample count. "Save to my settings" first, because a restart reads the file |
 
 An environment variable that pins a value (`CZ_FPS_CAP`, `CZ_VK_RES`, ...) still wins over it.
 
 **Your settings file is not touched.** What the panel sets is in force and is not written,
-not even by a later save of something else (F6, the settings menu). SAVE TO MY SETTINGS writes
-it; BACK TO MY SETTINGS returns to what the file holds. Frames in flight is not a setting, so
+not even by a later save of something else (F6, the settings menu). "Save to my settings" writes
+it; "Back to my settings" returns to what the file holds. Frames in flight is not a setting, so
 it is not saved there.
 
 **Sides A and B.** Each holds a full set of values and its own numbers: the median and 99th
@@ -39,28 +42,39 @@ Changing a value clears that side's numbers. The log has a line for each switch.
 
 **Presets** are named sets in `live_panel_presets.txt`, next to the settings file.
 
-With the panel closed, NUMBERS WHILE PLAYING shows the side in force and the input delay in the
+With the panel closed, "Numbers while playing" shows the side in force and the input delay in the
 top right corner. It is drawn in both sides alike, so it does not favour one.
 
 ## How it is built
 
 `runtime/host/live_panel.*`. No guest address, so another port takes the file as it is.
 
-- **The rows are the settings menu's own** (`host/settings_menu.h`), pressed through the same
-  `Press()`: one place holds a row's name, range and steps.
+- **The values are the settings menu's own rows** (`ScaleOf`, `ValueText` and `PutValue` in
+  `host/settings_menu.h`): one place holds a row's range, steps and texts.
 - **Values not saved:** `Settings_Unsaved` (`host/settings.h`). `settings_menu_test` checks it.
 - **Frames in flight** was read once at startup, because it divides the per-frame arenas and is
   the size of the frame ring. With the panel on, the renderer makes the buffers for the most
   there can be (3), and a change retires every frame still out, waits for the GPU and restarts
   the ring (`ApplyFramesInFlight`). Without the panel nothing more is allocated. An instrument
   that needs one frame in flight locks the row.
-- **Drawing: the project's own rectangles and 5x7 font, not Dear ImGui.** ImGui would bring
-  better widgets, and it is MIT. But here it comes only with the optional XenonLive overlay, it
-  would need its own Vulkan backend beside the swapchain copy, and this panel is one list. The
-  existing path (F4, the settings panel) already draws lists, takes the mouse and scales to the
-  window. Nothing was added, so there is no licence to record. If the panel grows into an
-  editor with graphs and windows, that is the time to change.
+- **Drawing: Dear ImGui 1.93.1** (MIT, `runtime/thirdparty/imgui`, recorded in
+  `THIRD_PARTY.md`). The first version used the project's own rectangles and 5x7 font, which was
+  enough for one list and said it would change if the panel grew windows and graphs. It is about
+  to, so it did.
+- **Its own copy, in the namespace `czimgui`** (`host/dear_imgui.h`). The optional XenonLive
+  overlay links another version of the same library. Two copies with the same names in one
+  program do not fail to link: the linker takes each function from whichever comes first, and one
+  version's code then reads the other's structures. Ours is compiled as one file inside a
+  namespace, with every system header included before it opens. The panel depends on neither the
+  overlay nor anything online.
+- **Drawn last over the finished frame** by `gpu/imgui_layer.*`, with dynamic rendering, on the
+  thread that records the frame. Dear ImGui is not thread-safe, so the window thread only queues
+  the keys and the mouse. Drawing into a swapchain image needs a usage bit the game does not
+  otherwise ask for, so only a run with the panel asks for it.
+- **With no window** (`CZ_NO_WINDOW=1`) it is drawn on a copy of the frame, and the picture
+  instruments (`CZ_VK_FRAME_DUMP`) read that. That is how it is checked.
 
-`CZ_LIVE_PANEL_KEYS=START_S:KEY,KEY,...` presses its keys on its own, two a second (SDL key
-names, `S-F5`, `WAIT`), through SDL's event queue. It is how the panel is checked without a
-person.
+`CZ_LIVE_PANEL_KEYS=START_S:STEP,STEP,...` uses it on its own, two steps a second, with a window or
+without. A step is an SDL key name (`S-F5` is Shift+F5), `@X/Y` (move the pointer there, in window
+points, 1280x720 without a window), `HOLD`, `DROP` or `CLICK` (the left button), `"TEXT` (typed) or
+`WAIT`. For example `12:F5,WAIT,@84/277,HOLD,@150/277,DROP` drags the zombie detail slider.

@@ -116,6 +116,18 @@ struct Outcome
 };
 Outcome Press(uint32_t button, const Machine& m, Cursor& c);
 
+// A WHOLE-NUMBER ROW ALL AT ONCE, for a front end with sliders and lists instead of left and
+// right (the live tuning panel). Resolution and Frame cap are not whole-number rows: of those
+// only `pinned` means anything.
+struct Scale
+{
+    int lo = 0, hi = 0, step = 1, now = 0;
+    bool pinned = false;         // an environment variable holds it
+};
+Scale ScaleOf(Row r, const Machine& m);
+std::string ValueText(Row r, int value);
+void PutValue(Row r, int value, const Machine& m);
+
 // Whether holding a direction on this row repeats: only ladders. A list that wraps
 // (window mode, on/off, language) takes one step per press, because repeating it only
 // spins through the same few values, and a display-mode change can block the window

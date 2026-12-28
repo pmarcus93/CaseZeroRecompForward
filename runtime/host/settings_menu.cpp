@@ -737,6 +737,19 @@ Outcome Press(uint32_t button, const Machine& m, Cursor& c)
     return out;
 }
 
+Scale ScaleOf(Row r, const Machine& m)
+{
+    const Range g = RangeOf(r, m);
+    return { g.lo, g.hi, g.step, Get(r, m), PinOf(r) != nullptr };
+}
+std::string ValueText(Row r, int value) { return Text(r, value); }
+void PutValue(Row r, int value, const Machine& m)
+{
+    const Range g = RangeOf(r, m);
+    if (!PinOf(r))
+        Set(r, std::clamp(value, g.lo, g.hi));
+}
+
 bool Repeats(Row r, const Machine& m)
 {
     return r == Row::Resolution || r == Row::FrameCap ||

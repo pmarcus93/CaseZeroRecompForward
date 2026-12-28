@@ -31,6 +31,7 @@
 #include "../cpu/thread_counters.h"
 #include "../host/input_timer.h"
 #include "../host/live_panel.h"
+#include "imgui_layer.h"
 
 #include <vulkan/vulkan.h>
 #if defined(__APPLE__)
@@ -18615,6 +18616,8 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
     // The exception: a translucent performance panel is blended over the finished frame.
     if (PacingGraph::Visible() && Settings_PerfPanelOpacity() < 100)
         R->swap.wantDrawable = true;
+    if (LivePanel::Enabled())    // and so is the live tuning panel
+        R->swap.wantDrawable = true;
     const bool drawable = R->swap.wantDrawable &&
                           (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
     if (drawable)
@@ -18712,6 +18715,65 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
 // thread; this one can be set from the guest thread running a menu verb. The exported
 // setter is defined at global scope near VkRenderer_DumpStats.
 std::atomic<bool> g_swapRebuildRequest{ false };
+
+bool DrawLivePanel(VkImage image, VkFormat format, uint32_t w, uint32_t h, uint64_t generation)
+{
+    if (!LivePanel::Enabled())
+        return false;
+    return ImGuiLayer::Draw({ R->instance, R->physical, R->device, R->queueFamily, R->queue,
+                              kMaxFramesInFlight },
+                            R->cmd, image, format, w, h, generation);
+}
+
+// The live tuning panel in a run with no swapchain, which is how it is checked with no window:
+// the picture instruments read the frame back, so it is drawn on a copy and they read that. A
+// copy, because the frame is the title's own front buffer. Null = nothing drawn.
+Image* LivePanelOnCopy(Image& frame, uint32_t w, uint32_t h)
+{
+    static Image* copy = nullptr;
+    static uint64_t generation = 0;
+    if (!LivePanel::Enabled())
+        return nullptr;
+    Host_LivePanelHeadless();
+    static auto last = std::chrono::steady_clock::now();
+    const auto now = std::chrono::steady_clock::now();
+    LivePanel::Frame(std::chrono::duration<double, std::milli>(now - last).count());
+    last = now;
+    if (!LivePanel::Visible())
+        return nullptr;
+    if (!copy || copy->width != w || copy->height != h || copy->format != frame.format)
+    {
+        vkDeviceWaitIdle(R->device);     // a frame in flight may still use the old one
+        if (copy)
+        {
+            vkDestroyImageView(R->device, copy->view, nullptr);
+            vkDestroyImage(R->device, copy->image, nullptr);
+            vkFreeMemory(R->device, copy->memory, nullptr);
+            delete copy;
+        }
+        copy = new Image;
+        ++generation;
+        if (!CreateImage(*copy, w, h, frame.format,
+                         VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                             VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                         VK_IMAGE_ASPECT_COLOR_BIT))
+        {
+            delete copy;
+            copy = nullptr;
+            return nullptr;
+        }
+    }
+    Barrier(R->cmd, frame, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT);
+    Barrier(R->cmd, *copy, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT);
+    VkImageCopy c{};
+    c.srcSubresource = c.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    c.extent = { w, h, 1 };
+    vkCmdCopyImage(R->cmd, frame.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copy->image,
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    if (DrawLivePanel(copy->image, copy->format, w, h, generation))
+        Count("live panel drawn, no swapchain");
+    return copy;
+}
 
 // Draw the performance panel over the frame with its own alpha (gpu/panel_blend.hlsl).
 // `pixels` holds it as R8G8B8A8. The image is TRANSFER_DST before and after. False = nothing
@@ -19431,6 +19493,11 @@ void RecordSwapchainBlit(Image& source, uint32_t width, uint32_t height)
                              R->swap.height, R->swap.rebuilds))
             Count("swap: xenonlive overlay drawn");
     }
+
+    // The live tuning panel (F5, CZ_LIVE_PANEL=1): last, so it lies over everything else.
+    if (R->swap.drawable && DrawLivePanel(R->swap.images[index], R->swap.format, R->swap.width,
+                                          R->swap.height, R->swap.rebuilds))
+        Count("swap: live panel drawn");
 
     // The dump copy goes here, AFTER the frame blit and AFTER the overlay, while the
     // image is still TRANSFER_DST.
@@ -34962,12 +35029,14 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
         // armed that the run did not mean to arm, which is exactly the defect part 76
         // found in `play_session.sh`.
         GpuSeg _g(kGpReadback);
-        Barrier(R->cmd, present, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        Image* withPanel = R->wantSwapchain ? nullptr : LivePanelOnCopy(present, width0, height0);
+        Image& shown = withPanel ? *withPanel : present;
+        Barrier(R->cmd, shown, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                 VK_IMAGE_ASPECT_COLOR_BIT);
         VkBufferImageCopy copy{};
         copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
         copy.imageExtent = { width0, height0, 1 };
-        vkCmdCopyImageToBuffer(R->cmd, present.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        vkCmdCopyImageToBuffer(R->cmd, shown.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                rec.present.buffer, 1, &copy);
     }
     // The swapchain blit goes LAST in the command buffer, after the readback copy when

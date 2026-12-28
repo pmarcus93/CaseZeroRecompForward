@@ -504,7 +504,9 @@ CZ_LIVE_PANEL=1    the live tuning panel: F5 opens it, Shift+F5 switches between
                    detail, shadows and field of view during play, without touching the
                    settings file. Makes room for 3 frames in flight and turns the input
                    timer on, so it is not a bench configuration. `live-panel.md`
-CZ_LIVE_PANEL_KEYS=12:F5,Down,WAIT,S-F5   presses that panel's keys, two a second from 12 s
+CZ_LIVE_PANEL_KEYS=12:F5,WAIT,@84/277,CLICK,S-F5   uses that panel on its own, two steps a second
+                   from 12 s: keys, the pointer, clicks and typed text (`live-panel.md`). With
+                   CZ_NO_WINDOW=1 and CZ_VK_FRAME_DUMP it checks the panel with no window
 CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to the game's read,
                    its frame's submit and the display, one log line each. The manual, the
                    proof and what it cannot see: `input-delay-timer.md`. Off, each call is

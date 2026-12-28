@@ -472,6 +472,8 @@ add_executable(cz_runtime
     host/frame_start.cpp             # under a frame cap, when the title starts a frame
     host/input_timer.cpp             # the input delay timer: a press, followed to the display
     host/live_panel.cpp              # the live tuning panel (F5, CZ_LIVE_PANEL=1)
+    host/dear_imgui.cpp              # its widgets: Dear ImGui, vendored, in a namespace of its own
+    gpu/imgui_layer.cpp              # ...drawn over the finished frame
     host/pacing_graph.cpp            # the F6 performance panel: the frame pacing graph...
     host/perf_stats.cpp              # ...and the CPU, GPU, memory and heat under it
     host/settings.cpp                # part 60: the PC options screen's persistent store
