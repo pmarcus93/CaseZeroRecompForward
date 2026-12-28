@@ -20994,7 +20994,7 @@ running machine's glibc as "not built on the old base".
 sha256 `1cc49bcf…`, cached under `thirdparty/appimage/`) + a zstd squashfs of the stage
 minus `assets/`, with an `AppRun` that seeds `assets/package/PUT_YOUR_GAME_HERE.txt`
 BESIDE the image on the first launch, a `.desktop` and our own icon
-(`tools/release/make_icon.py`, no Capcom byte). The runtime change it needed is
+(`tools/release/icon/cz_runtime.svg` since 2026-12-28, no Capcom byte). The runtime change it needed is
 `host_paths.cpp` step 1b: an AppImage's executable is a read-only mount under
 `/tmp/.mount_XXXX` that moves every launch, so the data root resolves from `$APPIMAGE`
 (the file the player launched), and only when the executable is inside `$APPDIR` — a

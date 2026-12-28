@@ -2648,6 +2648,13 @@ CZ_VK_CINE_FRAMING_TRACE=1  one line per frame: whether the next frame is a cuts
                    the fov term and forward vector of this frame's first composite camera.
                    It answers whether the framing and the camera change on the same frame.
                    The route: DebugJump, A on Case 0-1, about 39 s from launch
+CZ_VK_WIDE_ALL_TARGETS=1  the control arm for the targets with a shape of their own
+                   (2026-12-28): the wide patch corrects every UI projection again, also
+                   in a draw whose viewport is not 16:9. The title draws the clock of
+                   Chuck's watch that way into a 128x128 target, so under this arm the
+                   watch face is squeezed, with dark strips beside it, on a wide screen.
+                   Engagement evidence: the counter
+                   `draw: raw projection left alone (target is not 16:9)`
 CZ_VK_NO_WIDE_FILL=1  **the control arm for the full-screen FILL exemption** (part 121).
                    The wide patch divides a raw-form (UI) projection's x scale by k,
                    which centres the HUD and the frontend art at 16:9 on a wider
@@ -4553,6 +4560,14 @@ CZ_VK_XFORM_STRICT=1  the control arm for the scene-transform classifier's unit-
                    `[fov-composite] bEff A -> B` when the world's composite fov changes
                    by > 0.5% (20/s cap) — the two instruments that separated "the patch
                    is unpaired" from "the classifier rejects the camera" (gotcha 541)
+CZ_VK_XFORM_NO_LEAN=1  the control arm for the scene-transform classifier's leaning up row
+                   (2026-12-28): the up row must again be within 0.01 of perpendicular to
+                   the view row. While the camera is squeezed (closing the save screen in
+                   the safe house bathroom, then turning right) the title's up row leans by
+                   up to 0.074 for 20 frames, and under this arm those frames are not
+                   recognized: at 21:9 the view gets too tall, then snaps back. By default
+                   the lean is allowed and the 9/16 ratio is tested against
+                   0.5625*sqrt(1 - lean^2), which every captured frame fits
 CZ_VK_NO_FETCH_CLAMP=1  the control arm for the fetch constants' ADDRESS MODES (part 108,
                    item 0ae): every sampler REPEAT, the part-41..107 renderer, where a
                    screen-space blur sampling past a full-screen texture's edge read the

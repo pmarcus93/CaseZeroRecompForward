@@ -1,0 +1,38 @@
+// The Windows executable's icon and version details, what Explorer's Properties > Details
+// and the Task Manager show. An executable with no icon, no name and no version also gives
+// an antivirus model nothing to tell it from a throwaway program.
+//
+// CMake fills in the @names@ from VERSION (runtime/CMakeLists.txt). Numbers instead of the
+// winver.h names, so that this file includes nothing: VS_VERSION_INFO is resource 1, and
+// spelled by name without the header it would compile, and Windows would not find it.
+// The first icon in an executable is the one Windows shows for the file.
+1 ICON "@CZ_ICON_FILE@"
+
+1 VERSIONINFO
+FILEVERSION @CZ_VERSION_COMMAS@,0
+PRODUCTVERSION @CZ_VERSION_COMMAS@,0
+FILEFLAGSMASK 0x3f
+FILEFLAGS 0x0
+FILEOS 0x40004      // VOS_NT_WINDOWS32
+FILETYPE 0x1        // VFT_APP
+FILESUBTYPE 0x0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"    // US English, Unicode
+        BEGIN
+            VALUE "CompanyName", "Case Zero Recomp Forward project"
+            VALUE "FileDescription", "Case Zero Recomp Forward"
+            VALUE "FileVersion", "@CZ_PROJECT_VERSION@"
+            VALUE "InternalName", "cz_runtime"
+            VALUE "OriginalFilename", "cz_runtime.exe"
+            VALUE "ProductName", "Case Zero Recomp Forward"
+            VALUE "ProductVersion", "@CZ_PROJECT_VERSION@"
+            VALUE "Comments", "https://github.com/pmarcus93/CaseZeroRecompForward"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

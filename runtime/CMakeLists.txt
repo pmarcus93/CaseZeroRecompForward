@@ -930,6 +930,17 @@ message(STATUS "Case Zero Recomp Forward ${CZ_PROJECT_VERSION} (${CZ_PROJECT_BUI
 set_source_files_properties(host/project_version.cpp PROPERTIES COMPILE_DEFINITIONS
     "CZ_PROJECT_VERSION=\"${CZ_PROJECT_VERSION}\";CZ_PROJECT_BUILD=\"${CZ_PROJECT_BUILD}\"")
 
+# The Windows executable's icon and version details (host/cz_runtime.rc.in).
+if(WIN32)
+    enable_language(RC)
+    set(CZ_ICON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../tools/release/icon/cz_runtime.ico")
+    string(REPLACE "." "," CZ_VERSION_COMMAS "${CZ_PROJECT_VERSION}")
+    configure_file(host/cz_runtime.rc.in "${CMAKE_CURRENT_BINARY_DIR}/cz_runtime.rc" @ONLY)
+    target_sources(cz_runtime PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/cz_runtime.rc")
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/cz_runtime.rc" PROPERTIES
+        OBJECT_DEPENDS "${CZ_ICON_FILE}")
+endif()
+
 # THE PRESENT-PACING SCHEDULER'S CHECK (tools/present_pacing_test.cpp): the cadence
 # predictions for whole and fractional refresh ratios against a simulated FIFO display.
 # Pure arithmetic, so it builds in seconds and needs nothing the runtime needs. Run

@@ -176,7 +176,22 @@ tools/release_publish.sh FOLDER            # --partial if a platform is not read
 
 The dry run prints the page's text. The script checks the files against the machines that built
 them, writes `SHA256SUMS`, and opens a **draft** on `origin`. Do not use `gh release create` by hand: inside a fork, `gh` picks the
-original repository. Read the draft on GitHub, then press Publish.
+original repository. Read the draft on GitHub.
+
+**Scan the files before pressing Publish.** Upload each archive, and `cz_runtime.exe` by itself,
+to [VirusTotal](https://www.virustotal.com). It shares what it gets with antivirus companies, so
+upload only what is about to be public. Compare the SHA-256 on the report with `SHA256SUMS`: it
+is the only sure sign of which file a report is about.
+
+- No detections: publish.
+- One engine, with a name that ends in `!ml`: a machine learning guess, not a match with known
+  malware. v1.5.1's AppImage got `Trojan:Script/Wacatac.C!ml` from Microsoft alone, 1 of 60
+  (2026-12-28). Scan the parts separately to see which one causes it, then change the build or
+  publish with a line about it in the release notes.
+- Several engines, or a name that is not a guess: do not publish. Check the build machine and the
+  bundled libraries first.
+
+Then press Publish.
 
 A platform left out can join later with `gh release upload vX.Y.Z FILE -R <repository>`.
 Upload the regenerated `SHA256SUMS` with it (`--clobber`).

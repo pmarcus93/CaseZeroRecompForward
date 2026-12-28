@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- SKY + LIGHT (offsets are fractions of the 720 px sky rect, horizon at ~0.994) -->
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#04020b"/>
+      <stop offset="0.28" stop-color="#0d0520"/>
+      <stop offset="0.56" stop-color="#240d3b"/>
+      <stop offset="0.75" stop-color="#501744"/>
+      <stop offset="0.86" stop-color="#93293b"/>
+      <stop offset="0.915" stop-color="#dc5728"/>
+      <stop offset="0.965" stop-color="#ffb146"/>
+      <stop offset="1" stop-color="#ffd071"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffec9c" stop-opacity="0.9"/>
+      <stop offset="0.10" stop-color="#ffc14a" stop-opacity="0.72"/>
+      <stop offset="0.28" stop-color="#f27624" stop-opacity="0.5"/>
+      <stop offset="0.55" stop-color="#bd362f" stop-opacity="0.2"/>
+      <stop offset="0.82" stop-color="#4c1642" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#1c0828" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="horizonHaze" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb54b" stop-opacity="0.42"/>
+      <stop offset="0.34" stop-color="#ff7c26" stop-opacity="0.25"/>
+      <stop offset="0.68" stop-color="#b3362f" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#1a0826" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sunDisc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff9d6"/>
+      <stop offset="0.5" stop-color="#ffd067"/>
+      <stop offset="1" stop-color="#ff8b26"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f152e"/>
+      <stop offset="0.11" stop-color="#220c20"/>
+      <stop offset="0.5" stop-color="#100715"/>
+      <stop offset="1" stop-color="#06020b"/>
+    </linearGradient>
+    <linearGradient id="mesaFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a153c"/>
+      <stop offset="0.55" stop-color="#24102e"/>
+      <stop offset="1" stop-color="#15081f"/>
+    </linearGradient>
+    <linearGradient id="mesaNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24102d"/>
+      <stop offset="1" stop-color="#0e0518"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d0642f"/>
+      <stop offset="0.07" stop-color="#8c3130"/>
+      <stop offset="0.22" stop-color="#45162c"/>
+      <stop offset="0.52" stop-color="#1c0b1d"/>
+      <stop offset="1" stop-color="#08030d"/>
+    </linearGradient>
+    <linearGradient id="roadSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb24a" stop-opacity="0.38"/>
+      <stop offset="0.4" stop-color="#ff7a22" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ff7a22" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- MATCHED FLAT CZ GLYPHS: both 360 x 500, both 96 px stroke weight, one geometric display face -->
+    <!-- C: half-ellipse ring with square, vertical-cut terminals at x=360 -->
+    <path id="glyphC" d="M 360 0 L 180 0 C 80.6 0 0 111.9 0 250 C 0 388.1 80.6 500 180 500 L 360 500 L 360 404 L 180 404 C 133.6 404 96 335.0 96 250 C 96 165.0 133.6 96 180 96 L 360 96 Z"/>
+    <!-- Z: flat polygon with 96 px bars and a 96 px perpendicular diagonal (121.4 px horizontal run) -->
+    <path id="glyphZ" d="M 420 0 L 780 0 L 780 96 L 541.4 404 L 780 404 L 780 500 L 420 500 L 420 404 L 658.6 96 L 420 96 Z"/>
+
+    <filter id="blurWide" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <filter id="blurMed" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="sunBlur" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+
+    <!-- BACKGROUND PROPS -->
+    <g id="cactus">
+      <path d="M -12 0 L -11 -78 C -11 -92 11 -92 11 -78 L 12 0 Z"/>
+      <path d="M -11 -38 C -32 -38 -37 -43 -37 -57 L -37 -74 C -37 -82 -26 -82 -26 -74 L -26 -55 C -26 -50 -23 -49 -11 -49 Z"/>
+      <path d="M 11 -52 C 32 -52 38 -57 38 -71 L 38 -89 C 38 -97 27 -97 27 -89 L 27 -69 C 27 -64 24 -63 11 -63 Z"/>
+    </g>
+
+    <!-- FINISH -->
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0.48" stop-color="#030107" stop-opacity="0"/>
+      <stop offset="0.82" stop-color="#030107" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#030107" stop-opacity="0.82"/>
+    </radialGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" stitchTiles="stitch" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0"/>
+    </filter>
+  </defs>
+
+  <!-- ============ SKY ============ -->
+  <rect x="0" y="0" width="1024" height="720" fill="url(#sky)"/>
+
+  <!-- stars -->
+  <g fill="#ffe8cf">
+    <circle cx="66" cy="66" r="1.6" opacity="0.55"/>
+    <circle cx="150" cy="142" r="1.1" opacity="0.4"/>
+    <circle cx="244" cy="48" r="1.8" opacity="0.6"/>
+    <circle cx="340" cy="92" r="1.1" opacity="0.35"/>
+    <circle cx="438" cy="46" r="1.3" opacity="0.45"/>
+    <circle cx="594" cy="70" r="1.6" opacity="0.5"/>
+    <circle cx="682" cy="44" r="1.1" opacity="0.38"/>
+    <circle cx="760" cy="72" r="1.7" opacity="0.55"/>
+    <circle cx="858" cy="60" r="1.2" opacity="0.42"/>
+    <circle cx="962" cy="150" r="1.8" opacity="0.5"/>
+    <circle cx="62" cy="232" r="1.2" opacity="0.36"/>
+    <circle cx="86" cy="360" r="1" opacity="0.3"/>
+    <circle cx="34" cy="470" r="1.1" opacity="0.3"/>
+    <circle cx="964" cy="252" r="1.3" opacity="0.4"/>
+    <circle cx="944" cy="388" r="1.1" opacity="0.3"/>
+    <circle cx="990" cy="498" r="1" opacity="0.25"/>
+    <circle cx="56" cy="580" r="1" opacity="0.24"/>
+    <circle cx="968" cy="590" r="1" opacity="0.25"/>
+    <circle cx="476" cy="160" r="1.2" opacity="0.34"/>
+    <circle cx="516" cy="58" r="1.4" opacity="0.42"/>
+  </g>
+
+  <!-- high dust clouds -->
+  <g opacity="0.5" filter="url(#blurMed)">
+    <path d="M -40 472 C 92 446 196 458 306 480 C 244 494 114 492 -40 508 Z" fill="#2e123c"/>
+    <path d="M 744 462 C 848 434 946 442 1068 460 L 1068 498 C 962 488 862 488 744 498 Z" fill="#32123c"/>
+    <path d="M 82 558 C 250 538 350 546 470 558 C 402 572 234 572 82 582 Z" fill="#5f1f46" opacity="0.7"/>
+    <path d="M 600 552 C 734 532 844 538 950 554 C 866 568 738 566 600 574 Z" fill="#682149" opacity="0.65"/>
+  </g>
+
+  <!-- sun glow + disc -->
+  <ellipse cx="512" cy="708" rx="510" ry="370" fill="url(#sunGlow)"/>
+  <circle cx="512" cy="708" r="92" fill="#ffb03c" opacity="0.62" filter="url(#sunBlur)"/>
+  <circle cx="512" cy="708" r="88" fill="url(#sunDisc)"/>
+
+  <!-- ============ LAND ============ -->
+  <rect x="0" y="716" width="1024" height="308" fill="url(#ground)"/>
+
+  <!-- mesas are the first draft's silhouettes lowered 56 px to sit on the 716 horizon -->
+  <g transform="translate(0 56)">
+    <!-- left -->
+    <path d="M -10 662 L -10 622 L 28 618 L 44 596 L 92 594 L 108 584 L 192 584 L 208 602 L 236 604 L 252 626 L 292 632 L 318 648 L 360 657 L 360 662 Z" fill="url(#mesaFar)"/>
+    <path d="M -6 622 L 28 618 L 44 596 L 92 594 L 108 584 L 192 584 L 208 602 L 236 604 L 252 626 L 292 632 L 318 648" fill="none" stroke="#ff9440" stroke-width="2.4" opacity="0.55" stroke-linejoin="round"/>
+    <g fill="#0e0619" opacity="0.45">
+      <rect x="52" y="602" width="34" height="60"/>
+      <rect x="112" y="592" width="26" height="70"/>
+      <rect x="160" y="590" width="30" height="72"/>
+    </g>
+    <path d="M 58 602 L 54 656 M 128 594 L 132 660 M 176 590 L 172 660 M 220 608 L 224 658" stroke="#8d3d55" stroke-width="2" opacity="0.3"/>
+    <path d="M 70 662 L 86 636 L 136 630 L 150 618 L 198 620 L 210 640 L 244 650 L 256 662 Z" fill="url(#mesaNear)"/>
+    <path d="M 86 636 L 136 630 L 150 618 L 198 620 L 210 640 L 244 650" fill="none" stroke="#ff8a3c" stroke-width="2" opacity="0.34"/>
+    <path d="M 105 660 L 112 640 M 150 634 L 150 660 M 190 624 L 192 660" stroke="#6f2a42" stroke-width="2" opacity="0.32"/>
+    <!-- right -->
+    <path d="M 1034 662 L 1034 612 L 992 608 L 974 588 L 922 586 L 904 574 L 830 574 L 812 596 L 776 602 L 758 624 L 716 634 L 694 650 L 650 657 L 650 662 Z" fill="url(#mesaFar)"/>
+    <path d="M 1034 612 L 992 608 L 974 588 L 922 586 L 904 574 L 830 574 L 812 596 L 776 602 L 758 624 L 716 634 L 694 650" fill="none" stroke="#ff9440" stroke-width="2.4" opacity="0.55" stroke-linejoin="round"/>
+    <g fill="#0e0619" opacity="0.45">
+      <rect x="842" y="582" width="30" height="72"/>
+      <rect x="894" y="590" width="24" height="66"/>
+      <rect x="950" y="594" width="34" height="62"/>
+    </g>
+    <path d="M 860 582 L 856 660 M 914 590 L 918 660 M 982 602 L 978 660" stroke="#8d3d55" stroke-width="2" opacity="0.3"/>
+    <path d="M 820 662 L 838 640 L 880 634 L 894 618 L 948 616 L 964 638 L 1000 644 L 1016 662 Z" fill="url(#mesaNear)"/>
+    <path d="M 838 640 L 880 634 L 894 618 L 948 616 L 964 638 L 1000 644" fill="none" stroke="#ff8a3c" stroke-width="2" opacity="0.34"/>
+    <path d="M 868 660 L 874 644 M 916 624 L 918 660 M 962 642 L 964 660" stroke="#6f2a42" stroke-width="2" opacity="0.32"/>
+  </g>
+
+  <!-- warm haze sitting on the horizon -->
+  <ellipse cx="512" cy="718" rx="520" ry="118" fill="url(#horizonHaze)"/>
+
+  <!-- distant scrub line -->
+  <path transform="translate(0 56)" d="M 0 664 C 140 654 250 662 360 660 C 468 656 552 662 668 660 C 790 656 902 662 1024 654 L 1024 672 L 0 674 Z" fill="#150820" opacity="0.85"/>
+
+  <!-- ============ HIGHWAY ============ -->
+  <path d="M 504 716 L 520 716 L 942 1024 L 82 1024 Z" fill="url(#road)"/>
+  <!-- shoulder wash -->
+  <path d="M 504 716 L 82 1024 L 36 1024 L 498 716 Z" fill="#57203a" opacity="0.5"/>
+  <path d="M 520 716 L 942 1024 L 988 1024 L 526 716 Z" fill="#57203a" opacity="0.5"/>
+  <!-- glow reflecting down the road -->
+  <path d="M 504 716 L 520 716 L 942 1024 L 82 1024 Z" fill="url(#roadSheen)"/>
+  <!-- subtle tire-track shading -->
+  <path d="M 495 716 L 256 1024 L 300 1024 L 499 716 Z" fill="#030108" opacity="0.16"/>
+  <path d="M 529 716 L 768 1024 L 724 1024 L 525 716 Z" fill="#030108" opacity="0.16"/>
+  <!-- edge lines -->
+  <path d="M 504.4 716 L 88 1024 L 95 1024 L 505.4 716 Z" fill="#ffc060" opacity="0.55"/>
+  <path d="M 519.6 716 L 936 1024 L 929 1024 L 518.6 716 Z" fill="#ffc060" opacity="0.55"/>
+  <!-- centre dashes in perspective -->
+  <g fill="#ffc55a" opacity="0.9">
+    <path d="M 511.3 744 L 512.7 744 L 512.8 749 L 511.2 749 Z"/>
+    <path d="M 510.9 770 L 513.1 770 L 513.3 778 L 510.7 778 Z"/>
+    <path d="M 510.4 800 L 513.6 800 L 514 812 L 510 812 Z"/>
+    <path d="M 509.8 842 L 514.2 842 L 514.7 864 L 509.3 864 Z"/>
+    <path d="M 508.6 906 L 515.4 906 L 516.1 940 L 507.9 940 Z"/>
+    <path d="M 506.4 978 L 517.6 978 L 518.6 1020 L 505.4 1020 Z"/>
+  </g>
+
+  <!-- cacti + roadside -->
+  <g fill="#0d0515">
+    <use xlink:href="#cactus" transform="translate(138 834) scale(1.42)"/>
+    <use xlink:href="#cactus" transform="translate(906 834) scale(1.18)"/>
+  </g>
+  <g fill="none" stroke="#ff8a3c" stroke-width="2.4" opacity="0.45" stroke-linecap="round">
+    <path d="M 122.5 834 L 122 728 C 122 720 126 718 132 716"/>
+    <path d="M 892 834 L 892.5 748 C 893 740 897 738 902 737"/>
+  </g>
+  <!-- scrub tufts -->
+  <g fill="#08030f">
+    <path d="M 72 902 C 78 884 82 878 86 872 C 88 884 92 890 98 902 Z"/>
+    <path d="M 960 918 C 966 898 972 890 976 884 C 978 898 984 906 990 918 Z"/>
+    <path d="M 206 786 C 210 774 214 770 217 766 C 219 774 222 778 226 786 Z"/>
+    <path d="M 810 790 C 814 778 818 774 821 770 C 823 778 826 782 830 790 Z"/>
+  </g>
+
+  <!-- ============ FLAT CZ ON THE SKY ============ -->
+  <!-- local pair is 780 x 500 (C 360 px, 60 px gap, Z 360 px); scaled to 72%, centred at (512, 338), 75% opacity -->
+  <g transform="translate(512 338) scale(0.72) translate(-390 -250)" opacity="0.75">
+    <!-- soft halo only: every blurred copy sits BEHIND the solid glyphs -->
+    <g filter="url(#blurWide)" opacity="0.85">
+      <use xlink:href="#glyphC" fill="#ff520f" stroke="#ff520f" stroke-width="18" stroke-linejoin="round"/>
+      <use xlink:href="#glyphZ" fill="#ff520f" stroke="#ff520f" stroke-width="18" stroke-linejoin="round"/>
+    </g>
+    <g filter="url(#blurMed)" opacity="0.9">
+      <use xlink:href="#glyphC" fill="#ff9a24" stroke="#ff9a24" stroke-width="8" stroke-linejoin="round"/>
+      <use xlink:href="#glyphZ" fill="#ff9a24" stroke="#ff9a24" stroke-width="8" stroke-linejoin="round"/>
+    </g>
+    <!-- flat, single-colour, completely empty fills: no outline, wear, blood or texture -->
+    <use xlink:href="#glyphC" fill="#ffc247"/>
+    <use xlink:href="#glyphZ" fill="#ffc247"/>
+  </g>
+
+  <!-- ============ FINISH ============ -->
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#vignette)"/>
+  <rect x="0" y="0" width="1024" height="1024" filter="url(#grain)" opacity="0.065"/>
+</svg>
