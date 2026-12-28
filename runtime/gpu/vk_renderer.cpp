@@ -35008,11 +35008,11 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
     SubmitFrame();
     if (InputTimer::On())
     {
-        // Something that turns with the player's camera and stands still when it does: c8 to
-        // c10 of the frame's first draw, a rotation and a position (seen in gameplay
-        // 2026-12-28: exactly unchanged at rest, and moving for as long as the stick is held).
+        // The player's camera: the first rows of the view-projection of the frame's biggest
+        // draw. NOT of its first draw, which is a shadow pass: its matrix is the light's and
+        // follows the camera some frames later (docs/input-delay-timer.md).
         float camera[12];
-        memcpy(camera, R->camConsts + 32, sizeof camera);
+        memcpy(camera, R->camConstsBig, sizeof camera);
         InputTimer::Submitted(camera);
         InputTimer::TestShowDelay();
     }

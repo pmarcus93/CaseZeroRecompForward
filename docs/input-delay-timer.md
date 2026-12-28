@@ -47,7 +47,7 @@ draw thread), `swap written` (drawing) and `submitted` (the pump and the rendere
 ## The camera check
 
 After a push of the right stick the timer also says which submitted frame is the first where the
-camera moved, from the constants of the frame's first draw. It shares nothing with the
+camera moved, from the view-projection of the frame's biggest draw. It shares nothing with the
 numbers above, so it checks them: a camera moving BEFORE the tagged frame would mean the tag is
 wrong. It is judged only when the camera had been still, and only in the log.
 
@@ -96,12 +96,10 @@ Medians, ms, on a menu:
 
 - **No delay near 1 second.** The complaint this was built for came from the sister port, and
   real controller presses are still owed here.
-- **The camera first moves three title frames after the frame that holds the press.** 41 of 41
-  checks, at 25 and at 75 to 115 fps, with 2 and with 3 frames in flight. So it is counted in
-  frames, not time, and it is decided before the renderer. Whether the original game does the
-  same on hardware is not known.
-- **The delay therefore follows the frame rate.** From the press to the submit of the first frame
-  with a moved camera, medians: 260 ms at 25 fps, 83 ms at 75 fps.
+- **Retracted 2026-12-28: "the camera first moves three title frames after the frame that holds the
+  press" (41 of 41), and the delays that followed from it.** The check read the frame's first draw, a
+  shadow pass, so it timed the light and not the player's camera. Read from the biggest draw, the
+  camera moves in the frame that holds the press (`input-latency.md` §3).
 - **2 frames in flight instead of 3 changed nothing up to c** at the 30 fps cap. Its effect on d
   is not measured.
 - **With no cap, frames wait for the display**: c to d was about 67 ms at 75 fps against 30 to 40
