@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "../cpu/live_guest.h"
 #include "../gpu/vd.h"
 #include "../gpu/vk_renderer.h"
 #include "dear_imgui.h"
@@ -39,7 +40,8 @@ std::mutex g_m;                  // everything below down to the input queue: th
 struct Values
 {
     int cap = 0, vsync = 0, fif = 0, w = 0, h = 0, msaa = 0, zombies = 0, world = 0,
-        shadows = 0, fov = 0, quickCamera = 0;
+        shadows = 0, fov = 0, quickCamera = 0, brightness = 0, shadowBias = 0, mouse = 0,
+        follow = 0;
     bool operator==(const Values&) const = default;
 };
 struct Field { const char* name; int Values::*at; };
@@ -49,7 +51,9 @@ constexpr Field kFields[] = {
     { "res_h", &Values::h },            { "msaa", &Values::msaa },
     { "crowd_lod_x10", &Values::zombies }, { "world_lod_x10", &Values::world },
     { "shadow_tier", &Values::shadows },   { "fov", &Values::fov },
-    { "quick_camera", &Values::quickCamera },
+    { "quick_camera", &Values::quickCamera }, { "exposure_x10", &Values::brightness },
+    { "shadow_bias_x100", &Values::shadowBias }, { "mouse_sens", &Values::mouse },
+    { "camera_follow_x10", &Values::follow },
 };
 
 Values Now()
@@ -59,7 +63,9 @@ Values Now()
     Settings_InternalRes(w, h);
     v = { Settings_FpsCap(), Settings_VSync(), VkRenderer_FramesInFlight(), int(w), int(h),
           Settings_Msaa(), Settings_CrowdLodX10(), Settings_WorldLodX10(), Settings_ShadowRow(),
-          Settings_Fov(), Settings_QuickCamera() };
+          Settings_Fov(), Settings_QuickCamera(), Settings_ExposureX10(),
+          Settings_ShadowBiasX100(), Settings_MouseSens(),
+          int(std::lround(LiveGuest::CameraFollow() * 10)) };
     return v;
 }
 
@@ -90,6 +96,10 @@ void Put(const Values& v)
         Settings_SetShadowRow(v.shadows);
         Settings_SetFov(v.fov);
         Settings_SetQuickCamera(v.quickCamera != 0);
+        Settings_SetExposureX10(v.brightness);
+        Settings_SetShadowBiasX100(v.shadowBias);
+        Settings_SetMouseSens(v.mouse);
+        LiveGuest::SetCameraFollow(float(std::clamp(v.follow, 2, 50)) * 0.1f);
     }
     // What the setters accepted, not what was asked: a hand-edited preset may hold anything.
     Values is = Now();
@@ -440,6 +450,81 @@ void DrawValues()
     MenuValue("Shadows", MenuRow::Shadows, As::List, m);
     MenuValue("Field of view", MenuRow::FieldOfView, As::Slider, m);
     MenuValue("Quick camera", MenuRow::QuickCamera, As::Box, m);
+    float follow = LiveGuest::CameraFollow();
+    if (ImGui::SliderFloat("Camera follow", &follow, 0.2f, 5.0f, "%.1f x",
+                           ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_NoInput))
+    {
+        follow = std::round(follow * 10) * 0.1f;
+        ByHand("Camera follow", Ms(follow) + " x", [&] { LiveGuest::SetCameraFollow(follow); });
+    }
+    Why("How fast the picture turns to where the stick aims. 1 is the game's own. Not a setting: "
+        "it is never saved there.");
+    MenuValue("Brightness", MenuRow::Brightness, As::Slider, m);
+    MenuValue("Shadow bias", MenuRow::ShadowBias, As::Slider, m);
+    MenuValue("Mouse sensitivity", MenuRow::MouseSensitivity, As::Slider, m);
+}
+
+// ---- the game's own switches and the hour -------------------------------------------------
+void DrawGame()
+{
+    ImGui::SeparatorText("Time of day");
+    bool held = LiveGuest::HourHeld();
+    if (ImGui::Checkbox("Hold the light at", &held))
+    {
+        if (held)
+            LiveGuest::HoldHour(LiveGuest::HeldHour());
+        else
+            LiveGuest::ReleaseHour();
+        MarkHere("Light", held ? "held" : "follows the clock");
+    }
+    ImGui::SameLine();
+    // The slider counts quarters of an hour.
+    int quarter = int(std::lround(LiveGuest::HeldHour() * 4)) % 96;
+    const auto clock = [&] {
+        char b[16];
+        snprintf(b, sizeof b, "%02d:%02d", quarter / 4, quarter % 4 * 15);
+        return std::string(b);
+    };
+    if (ImGui::SliderInt("##hour", &quarter, 0, 95, clock().c_str(), ImGuiSliderFlags_NoInput))
+    {
+        LiveGuest::HoldHour(float(quarter) / 4);
+        MarkHere("Light", clock());
+    }
+    ImGui::TextDisabled("The mission clock runs on: %s", LiveGuest::MissionClock().c_str());
+
+    ImGui::SeparatorText("The studio's debug switches");
+    static ImGuiTextFilter filter;
+    filter.Draw("Search");
+    ImGui::SameLine();
+    if (ImGui::Button("All off"))
+        for (int i = 0; i < LiveGuest::Switches(); ++i)
+            if (LiveGuest::SwitchOn(i))
+                LiveGuest::SetSwitch(i, false);
+    ImGui::TextDisabled("These act on the game: an unlock can reach a save.");
+    if (!ImGui::BeginChild("switches"))
+    {
+        ImGui::EndChild();
+        return;
+    }
+    const char* group = nullptr;
+    for (int i = 0; i < LiveGuest::Switches(); ++i)
+    {
+        const LiveGuest::Switch s = LiveGuest::SwitchAt(i);
+        if (!filter.PassFilter(s.name))
+            continue;
+        if (group != s.group)
+        {
+            group = s.group;
+            ImGui::TextDisabled("%s", Plain(std::string(group, strcspn(group, ">"))).c_str());
+        }
+        bool on = LiveGuest::SwitchOn(i);
+        if (ImGui::Checkbox(Plain(s.name).c_str(), &on))
+        {
+            LiveGuest::SetSwitch(i, on);
+            MarkHere(Plain(s.name), on ? "on" : "off");
+        }
+    }
+    ImGui::EndChild();
 }
 
 // ---- the sides, the presets, the settings file, the other tools ---------------------------
@@ -523,7 +608,7 @@ void DrawSettingsFile()
     if (ImGui::Button("Save to my settings"))
     {
         Settings_KeepUnsaved();
-        g_note = "Saved, all but frames in flight.";
+        g_note = "Saved, all but frames in flight and camera follow.";
     }
     ImGui::SameLine();
     if (ImGui::Button("Back to my settings"))
@@ -1092,7 +1177,7 @@ void Build(float scale)
         ImGui::SetNextWindowPos(ImVec2(x * scale, y * scale), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(w * scale, h * scale), ImGuiCond_FirstUseEver);
     };
-    place(16, 16, 440, 620);
+    place(16, 16, 440, 700);
     if (ImGui::Begin("Live panel", nullptr, ImGuiWindowFlags_NoCollapse))
     {
         if (g_note.empty())
@@ -1100,16 +1185,29 @@ void Build(float scale)
         else
             ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.7f, 1), "%s", g_note.c_str());
         ImGui::PushItemWidth(ImGui::GetFontSize() * 13);
-        ImGui::SeparatorText("Compare");
-        DrawSides();
-        ImGui::SeparatorText("Values");
-        DrawValues();
-        ImGui::SeparatorText("Presets");
-        DrawPresets();
-        ImGui::SeparatorText("My settings");
-        DrawSettingsFile();
-        ImGui::SeparatorText("Tools");
-        DrawTools();
+        if (ImGui::BeginTabBar("tabs"))
+        {
+            if (ImGui::BeginTabItem("Settings"))
+            {
+                ImGui::SeparatorText("Compare");
+                DrawSides();
+                ImGui::SeparatorText("Values");
+                DrawValues();
+                ImGui::SeparatorText("Presets");
+                DrawPresets();
+                ImGui::SeparatorText("My settings");
+                DrawSettingsFile();
+                ImGui::SeparatorText("Tools");
+                DrawTools();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Game"))
+            {
+                DrawGame();
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
         ImGui::PopItemWidth();
     }
     ImGui::End();

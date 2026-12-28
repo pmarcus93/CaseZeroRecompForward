@@ -7,11 +7,13 @@
 //                  of the way they stay behind each frame is left at 82A570B0.
 #include "input_latency.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
 #include "../host/settings.h"
+#include "live_guest.h"
 #include "ppc_recomp_shared.h"
 
 namespace
@@ -68,6 +70,12 @@ void InputLatency_BeforeTake(PPCContext& ctx, uint8_t* base, uint32_t pad)
 //
 // The title has already made its step, so its step is scaled: the target need not be known. The
 // mouse camera stays only 10% behind and is left alone.
+//
+// The live tuning panel can make the turn faster or slower still: `times` as many 60 fps frames.
+static std::atomic<float> g_follow{ 1.0f };
+float LiveGuest::CameraFollow() { return g_follow.load(std::memory_order_relaxed); }
+void LiveGuest::SetCameraFollow(float times) { g_follow.store(times, std::memory_order_relaxed); }
+
 CameraAngles InputLatency_BeforeCamera(uint8_t* base, uint32_t cam)
 {
     return { LoadFloat(base, cam + kYaw), LoadFloat(base, cam + kPitch) };
@@ -76,13 +84,16 @@ CameraAngles InputLatency_BeforeCamera(uint8_t* base, uint32_t cam)
 void InputLatency_AfterCamera(uint8_t* base, uint32_t cam, CameraAngles before)
 {
     static const char* forced = getenv("CZ_QUICK_CAMERA");
-    if (!(forced ? atoi(forced) != 0 : Settings_QuickCamera()))
+    const bool quick = forced ? atoi(forced) != 0 : Settings_QuickCamera();
+    const float times = LiveGuest::CameraFollow();
+    if (!quick && times == 1)
         return;
     const float behind = LoadFloat(base, kStaysBehind);
     const float step = std::fmin(LoadFloat(base, cam + kTimeStep), 0.1f);
-    if (!(behind > 0.5f && behind < 1.0f && step > 1.0f / 60))
+    const float frames = (quick && step > 1.0f / 60 ? step * 60 : 1) * times;
+    if (!(behind > 0.5f && behind < 1.0f) || frames == 1)
         return;
-    const float scale = (1 - std::pow(behind, step * 60)) / (1 - behind);
+    const float scale = (1 - std::pow(behind, frames)) / (1 - behind);
 
     constexpr float kPi = 3.14159265f;
     const auto wrapped = [](float a) { return a > kPi ? a - 2 * kPi : a < -kPi ? a + 2 * kPi : a; };
