@@ -234,7 +234,7 @@ bool Settings_SkipIntroLogos();
 void Settings_SetSkipIntroLogos(bool on);
 
 // PERFORMANCE PANEL: the frame graph with the CPU, GPU, memory and heat readings
-// (host/pacing_graph.h). F6 is the same switch; the row is for a machine with no keyboard.
+// (host/perf_panel.h). F6 is the same switch; the row is for a machine with no keyboard.
 bool Settings_PerfPanel();
 void Settings_SetPerfPanel(bool on);
 // Which corner it sits in, whether the readings are under the graph or beside it, and how
@@ -247,6 +247,9 @@ void Settings_SetPerfPanelWide(bool wide);
 constexpr int kPerfPanelOpacity[] = { 50, 70, 100 };
 int Settings_PerfPanelOpacity();
 void Settings_SetPerfPanelOpacity(int percent);   // one of kPerfPanelOpacity
+// METAL OVERLAY, macOS only: Apple's own graph and GPU readings (host/metal_hud.h).
+bool Settings_MetalHud();
+void Settings_SetMetalHud(bool on);
 
 // CONTROLLER LAYOUT: whose names and shapes the button prompts carry. It never moves a
 // button: every pad is read by position (host/window.cpp, ReadPadsByPosition). AUTO takes
@@ -292,6 +295,7 @@ struct CzSettingsDefaults
     CzPanelCorner perfPanelCorner;
     bool perfPanelWide;
     int perfPanelOpacity;
+    bool metalHud;
 };
 CzSettingsDefaults Settings_Defaults();
 

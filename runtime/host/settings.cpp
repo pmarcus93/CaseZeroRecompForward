@@ -100,6 +100,7 @@ struct State
     CzPanelCorner perfPanelCorner = CzPanelCorner::TopLeft;
     bool perfPanelWide = false;
     int perfPanelOpacity = 100;
+    bool metalHud = false;      // macOS: Apple's own overlay
     // Every field, for the live panel's unsaved values (SaveLocked). A new one goes here too.
     auto All()
     {
@@ -107,7 +108,7 @@ struct State
                         msaa, fpsCap, fov, aspect, rtShadows, exposureX10,
                         crowdLodX10, worldLodX10, shadowBiasX100, metalfx,
                         mouseSens, quickCamera, language, skipIntroLogos, padLayout, perfPanel,
-                        perfPanelCorner, perfPanelWide, perfPanelOpacity);
+                        perfPanelCorner, perfPanelWide, perfPanelOpacity, metalHud);
     }
 };
 
@@ -215,7 +216,8 @@ void SaveLocked()
             "perf_panel=%d\n"       // 1 = the frame graph and the CPU/GPU readings (F6)
             "perf_panel_corner=%d\n" // 0 top left, 1 top right, 2 bottom left, 3 bottom right
             "perf_panel_wide=%d\n"   // 1 = the readings beside the graph, 0 = under it
-            "perf_panel_opacity=%d\n", // its background: 50, 70 or 100 percent
+            "perf_panel_opacity=%d\n" // its background: 50, 70 or 100 percent
+            "metal_hud=%d\n",      // macOS: 1 = Apple's Metal overlay
             int(now.displayMode), now.resW, now.resH, now.renderScale,
             now.vsync ? 1 : 0, now.shadowTier, now.msaa, now.fpsCap,
             now.fov, now.aspect, now.rtShadows, now.exposureX10,
@@ -224,7 +226,7 @@ void SaveLocked()
             now.language, now.skipIntroLogos ? 1 : 0, now.metalfx,
             int(now.padLayout), now.perfPanel ? 1 : 0,
             int(now.perfPanelCorner), now.perfPanelWide ? 1 : 0,
-            now.perfPanelOpacity);
+            now.perfPanelOpacity, now.metalHud ? 1 : 0);
     fclose(f);
 }
 
@@ -339,6 +341,8 @@ static void LoadLocked(const std::string& path)
             g_state.perfPanelCorner = CzPanelCorner(v);
         else if (!strcmp(key, "perf_panel_wide"))
             g_state.perfPanelWide = v != 0;
+        else if (!strcmp(key, "metal_hud"))
+            g_state.metalHud = v != 0;
         else if (!strcmp(key, "perf_panel_opacity"))
         {
             // Another value could be shown but not stepped to, so it is refused.
@@ -679,6 +683,19 @@ void Settings_SetPerfPanelOpacity(int percent)
     SaveLocked();
 }
 
+bool Settings_MetalHud()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.metalHud;
+}
+
+void Settings_SetMetalHud(bool on)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_state.metalHud = on;
+    SaveLocked();
+}
+
 CzPadLayout Settings_PadLayout()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -888,7 +905,8 @@ CzSettingsDefaults Settings_Defaults()
     return { d.displayMode, d.resW, d.resH, d.vsync, d.shadowTier, d.msaa, d.fpsCap, d.fov,
              d.exposureX10, d.crowdLodX10, d.worldLodX10, d.shadowBiasX100, d.metalfx,
              d.mouseSens, d.quickCamera, d.language, d.skipIntroLogos, d.padLayout, d.perfPanel,
-             d.perfPanelCorner, d.perfPanelWide, d.perfPanelOpacity };
+             d.perfPanelCorner, d.perfPanelWide, d.perfPanelOpacity,
+             d.metalHud };
 }
 
 int Settings_BootLanguage()

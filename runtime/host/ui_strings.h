@@ -40,6 +40,7 @@ enum class UiStr
     PerfPanelCorner,
     PerfPanelLayout,
     PerfPanelOpacity,
+    MetalHud,
     // what each row does, one line
     HelpResolution,
     HelpDisplayMode,
@@ -62,6 +63,7 @@ enum class UiStr
     HelpPerfPanelCorner,
     HelpPerfPanelLayout,
     HelpPerfPanelOpacity,
+    HelpMetalHud,
     // what each tab holds, shown while the player is on the tabs
     HelpTabDisplay,
     HelpTabGraphics,

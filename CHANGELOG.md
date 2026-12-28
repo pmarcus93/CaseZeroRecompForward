@@ -10,6 +10,10 @@ Releases of **Case Zero Recomp Forward**, newest first.
 - New setting: quick camera, off by default. The original camera follows the stick more slowly at
   lower frame rates. With this on, below 60 fps it follows as quickly as at 60: at 30 fps it trails
   the stick by about 60 ms instead of 133.
+- The performance panel (F6) has a new look, with clearer text and a larger frame rate. The frame
+  graph is now blue, and red still marks an uneven frame.
+- New setting on Mac: Metal overlay, off by default. It shows Apple's own performance graph while
+  you play, without restarting the game. It needs macOS 13 or later.
 
 ## [1.5.1] - 2026-12-27
 

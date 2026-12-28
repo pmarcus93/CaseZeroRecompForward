@@ -9,6 +9,9 @@
 
 #include "../host/dear_imgui.h"
 #include "../host/live_panel.h"
+#include "../host/pacing_graph.h"
+#include "../host/perf_panel.h"
+#include "../host/perf_stats.h"
 
 namespace ImGuiLayer
 {
@@ -43,8 +46,10 @@ bool Init(const Gpu& gpu, VkFormat format)
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NoMouseCursorChange;
-    static const std::string layout = LivePanel::LayoutPath();
-    io.IniFilename = layout.c_str();       // where the windows were left
+    // Where the live panel's windows were left. The performance panel has nothing to keep, and a
+    // player gets no file for it.
+    static const std::string layout = LivePanel::Enabled() ? LivePanel::LayoutPath() : "";
+    io.IniFilename = layout.empty() ? nullptr : layout.c_str();
     io.Fonts->AddFontDefaultVector();
 
     g_format = format;
@@ -129,14 +134,15 @@ void Turn(VkCommandBuffer cmd, VkImage image, VkImageLayout from, VkImageLayout 
 bool Draw(const Gpu& gpu, VkCommandBuffer cmd, VkImage image, VkFormat format, uint32_t width,
           uint32_t height, uint64_t generation)
 {
-    if (g_failed || !LivePanel::Visible() || !width || !height)
+    const bool live = LivePanel::Visible(), perf = PacingGraph::Visible();
+    if (g_failed || !(live || perf) || !width || !height)
         return false;
     if (!g_ready)
     {
         if (!Init(gpu, format))
         {
             g_failed = true;
-            fprintf(stderr, "[imgui] could not start: the live panel cannot be drawn\n");
+            fprintf(stderr, "[imgui] could not start: the F5 and F6 panels cannot be drawn\n");
             return false;
         }
         g_ready = true;
@@ -167,10 +173,13 @@ bool Draw(const Gpu& gpu, VkCommandBuffer cmd, VkImage image, VkFormat format, u
     last = now;
     io.DisplaySize = ImVec2(float(width), float(height));
     Scale(height);
-    LivePanel::TakeInput(io);              // before NewFrame, which is what applies it
+    if (live)
+        LivePanel::TakeInput(io);          // before NewFrame, which is what applies it
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
-    LivePanel::Build(g_scale);
+    PerfPanel::Build(g_scale);
+    if (live)
+        LivePanel::Build(g_scale);
     ImGui::Render();
     ImDrawData* data = ImGui::GetDrawData();
     if (!data || !data->TotalVtxCount)
@@ -193,6 +202,11 @@ bool Draw(const Gpu& gpu, VkCommandBuffer cmd, VkImage image, VkFormat format, u
     vkCmdEndRendering(cmd);
     Turn(cmd, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    // The performance panel says what drawing it costs, the live panel's windows with it.
+    if (perf)
+        PerfStats::PanelCost(std::chrono::duration<double, std::milli>(
+                                 std::chrono::steady_clock::now() - now)
+                                 .count());
     return true;
 }
 } // namespace ImGuiLayer
