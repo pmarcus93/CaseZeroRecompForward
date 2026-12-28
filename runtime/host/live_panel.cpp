@@ -34,7 +34,7 @@ std::mutex g_m;                  // everything below: the window thread changes 
 struct Values
 {
     int cap = 0, vsync = 0, fif = 0, w = 0, h = 0, msaa = 0, zombies = 0, world = 0,
-        shadows = 0, fov = 0;
+        shadows = 0, fov = 0, quickCamera = 0;
     bool operator==(const Values&) const = default;
 };
 struct Field { const char* name; int Values::*at; };
@@ -44,6 +44,7 @@ constexpr Field kFields[] = {
     { "res_h", &Values::h },            { "msaa", &Values::msaa },
     { "crowd_lod_x10", &Values::zombies }, { "world_lod_x10", &Values::world },
     { "shadow_tier", &Values::shadows },   { "fov", &Values::fov },
+    { "quick_camera", &Values::quickCamera },
 };
 
 Values Now()
@@ -53,7 +54,7 @@ Values Now()
     Settings_InternalRes(w, h);
     v = { Settings_FpsCap(), Settings_VSync(), VkRenderer_FramesInFlight(), int(w), int(h),
           Settings_Msaa(), Settings_CrowdLodX10(), Settings_WorldLodX10(), Settings_ShadowRow(),
-          Settings_Fov() };
+          Settings_Fov(), Settings_QuickCamera() };
     return v;
 }
 
@@ -83,6 +84,7 @@ void Put(const Values& v)
         Settings_SetWorldLodX10(v.world);
         Settings_SetShadowRow(v.shadows);
         Settings_SetFov(v.fov);
+        Settings_SetQuickCamera(v.quickCamera != 0);
     }
     // What the setters accepted, not what was asked: a hand-edited preset may hold anything.
     Values is = Now();
@@ -253,7 +255,7 @@ bool SavePresets()
 // ---- the rows -------------------------------------------------------------------------
 enum class Row
 {
-    Cap, VSync, Fif, Resolution, Msaa, Zombies, World, Shadows, Fov,
+    Cap, VSync, Fif, Resolution, Msaa, Zombies, World, Shadows, Fov, QuickCamera,
     SwapSide, Copy, Clear, Preset, SaveAs, SaveMine, BackToMine,
     Readout, Perf, Jump, DebugMenu, Count
 };
@@ -273,6 +275,7 @@ constexpr MenuPlace kMenu[] = {
     { Row::World, MenuRow::WorldDetail, SettingsMenu::Tab::Graphics },
     { Row::Shadows, MenuRow::Shadows, SettingsMenu::Tab::Graphics },
     { Row::Fov, MenuRow::FieldOfView, SettingsMenu::Tab::Display },
+    { Row::QuickCamera, MenuRow::QuickCamera, SettingsMenu::Tab::Game },
 };
 const MenuPlace* MenuOf(Row r)
 {

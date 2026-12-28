@@ -18,7 +18,7 @@ controller stays with the game**, so a value can be changed while playing.
 
 | row | takes effect |
 |---|---|
-| frame cap, VSync, zombie and world detail, shadows, field of view | at once |
+| frame cap, VSync, zombie and world detail, shadows, field of view, quick camera | at once |
 | resolution | on Enter, as in the settings menu |
 | frames in flight | at the next frame, with one short stall |
 | anti-aliasing | after a restart: the EDRAM image and every pipeline state their sample count. SAVE TO MY SETTINGS first, because a restart reads the file |
