@@ -499,6 +499,16 @@ CZ_FAKE_START_MS=N synthetic press every N ms. A MEASUREMENT ARM, NOT A
                    every press and must NEVER be on for a gate run (gotcha 78).
                    Kept now that real input exists: it is the control for "was it
                    really my press that moved the boot"
+CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to the game's read,
+                   its frame's submit and the display, one log line each. The manual, the
+                   proof and what it cannot see: `input-delay-timer.md`. Off, each call is
+                   a load and a branch and the swap packet is unchanged
+CZ_INPUT_TIMER_TEST=read:MS,submit:MS,show:MS  that timer's control: a known delay added
+                   inside one step, which must show up in that step
+CZ_INPUT_TIMER_PRESS=RSRIGHT:50:1900  press one input at the HOST from 50 s, about every
+                   1,900 ms, so the timer's first step is covered without a person. Takes
+                   over from CZ_FAKE_PRESS_SEQ at that time. NONE:50 hands over to the real
+                   controller instead. Synthetic input all the same (gotcha 78)
 CZ_FAKE_PRESS_SEQ=START,A,A  which buttons that arm sends, one per interval, HOLDING
                    the last rather than wrapping. Unset = START every interval, as
                    before. It exists because everything more than one menu level past

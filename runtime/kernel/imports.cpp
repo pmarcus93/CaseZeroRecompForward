@@ -87,6 +87,7 @@
 #include "xlive_social.h" // XenonLive: the XLiveBase messages (friends, invites)
 #include "xlive_session.h"  // the XGI session surface (co-op), off by default
 #include "xlive_stats.h"    // the leaderboard read path, on with CZ_XLIVE_ONLINE
+#include "../host/input_timer.h"
 
 // ---------------------------------------------------------------------------
 // Stub helpers
@@ -4535,7 +4536,9 @@ static uint32_t XamInputGetState_x(uint32_t userIndex, uint32_t flags,
     // on the arm wins and says so on every press, which is the loudness gotcha 78 is
     // about.
     HostPadState pad{};
-    if (fakeStartMs <= 0 && Host_PadState(userIndex, pad))
+    // The input delay timer's own presses are made at the host, so once they start the
+    // synthetic sequence that got the run there gives way to them.
+    if ((fakeStartMs <= 0 || InputTimer::RobotRunning()) && Host_PadState(userIndex, pad))
     {
         state->packetNumber = pad.packet;
         state->gamepad.buttons = pad.buttons;
@@ -5242,6 +5245,38 @@ PPC_FUNC(__imp__XamInputGetKeystrokeEx)
     NativeKbm_HandleKeystroke(ctx, base);
 }
 
+// The input delay timer's step b (host/input_timer.h): what the title was just told. With
+// CZ_INPUT_TIMER_TEST=submit:MS the answer is then held back that long, which is a known
+// delay between the read and the frame.
+static void TimeGameRead(GuestInputState* state)
+{
+    static const bool fake = [] {
+        const char* e = getenv("CZ_FAKE_START_MS");
+        return e && atoi(e) > 0;
+    }();
+    const auto& g = state->gamepad;
+    InputTimer::GameRead(state->packetNumber,
+                         { uint16_t(g.buttons), uint8_t(g.leftTrigger), uint8_t(g.rightTrigger),
+                           int16_t(g.thumbLX), int16_t(g.thumbLY), int16_t(g.thumbRX),
+                           int16_t(g.thumbRY) },
+                         fake && !InputTimer::RobotRunning());
+    if (const int ms = InputTimer::TestSubmitMs())
+    {
+        using Clock = std::chrono::steady_clock;
+        static std::mutex m;      // the title polls from more than one thread
+        static std::deque<std::pair<Clock::time_point, GuestInputState>> waiting;
+        static GuestInputState out{};
+        std::lock_guard<std::mutex> lock(m);
+        waiting.push_back({ Clock::now() + std::chrono::milliseconds(ms), *state });
+        while (!waiting.empty() && waiting.front().first <= Clock::now())
+        {
+            out = waiting.front().second;
+            waiting.pop_front();
+        }
+        *state = out;
+    }
+}
+
 GUEST_FUNCTION_HOOK(__imp__XamInputGetCapabilities, XamInputGetCapabilities_x)
 PPC_FUNC(__imp__XamInputGetState)
 {
@@ -5266,6 +5301,9 @@ PPC_FUNC(__imp__XamInputGetState)
     // This game has a ControllerDisconnected screen and polls capabilities ~1,100
     // times a boot per user, so that is a claim it acts on.
     const uint64_t result = ctx.r3.u64;
+
+    if (InputTimer::On() && padUser == 0 && uint32_t(result) == 0 && padState >= 0x1000)
+        TimeGameRead(reinterpret_cast<GuestInputState*>(base + padState));
 
     // Part 92: the native keyboard's one-time verify + connect. Runs here because
     // this seam is on a guest thread every frame from boot, which is what the

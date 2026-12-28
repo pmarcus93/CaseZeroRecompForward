@@ -23,6 +23,7 @@
 #include "../host/window.h"
 #include "pump_split.h"   // part 117: the walk on one core, the renderer on another
 #include "../cpu/ab_arm.h"
+#include "../host/input_timer.h"
 #include "vk_renderer.h"
 #include "xenos.h"   // register indices, for the bin trace's window scissor
 
@@ -3035,11 +3036,14 @@ uint32_t ExecutePacket(uint8_t* base, const Source& fetch, uint32_t pos, uint32_
                 // frame's pixels with this frame's descriptor once per swap — a
                 // one-frame lag that is invisible in a still and looks like input lag
                 // in motion.
+                // The input delay timer's frame number (gpu/vd.cpp), 0 when it is off.
+                const uint32_t tag = bodyCount >= 5 ? body(4) : 0;
                 if (split::g_on)
                 {
-                    split::EnqueueSwap(body(1), body(2), body(3));
+                    split::EnqueueSwap(body(1), body(2), body(3), tag);
                     break;
                 }
+                InputTimer::SwapReached(tag);
                 VkRenderer_OnSwap(base, body(1), body(2), body(3));
                 Host_Present(body(1), body(2), body(3));
                 // The speedrun status block publishes here rather than inside

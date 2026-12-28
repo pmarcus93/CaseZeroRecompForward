@@ -42,6 +42,7 @@
 #include "vk_renderer.h"
 #include "../host/settings.h"
 #include "../host/refresh_caps.h"
+#include "../host/input_timer.h"
 
 // kernel/imports.cpp — the clock sources the timestamp bundle is refreshed from.
 uint64_t KernelSystemTime();
@@ -1652,11 +1653,17 @@ PPC_FUNC(__imp__VdSwap)
     for (uint32_t i = 0; i < 6; i++)
         emit(fetchPtr ? PPC_LOAD_U32(fetchPtr + i * 4) : 0);
 
-    emit(0xC0036400); // type3, opcode 0x64 XE_SWAP, four body dwords
+    // The input delay timer's frame number rides in a fifth body dword, so that it reaches
+    // the renderer with the frame and not beside it (host/input_timer.h). Off, the packet is
+    // the one hardware gets.
+    const uint32_t tag = InputTimer::SwapTag();
+    emit(tag ? 0xC0046400 : 0xC0036400); // type3, opcode 0x64 XE_SWAP, four body dwords
     emit(0x53574150); // 'SWAP'
     emit(frontBuffer);
     emit(width);
     emit(height);
+    if (tag)
+        emit(tag);
 
     // ...and then NO-OP THE REST OF THE RESERVATION. This is not tidiness; it is the
     // whole export (finding 39).

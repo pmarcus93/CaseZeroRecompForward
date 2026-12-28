@@ -29,6 +29,7 @@
 #include "../cpu/speedrun_block.h"   // the state name CZ_PACING_LOG tags presents with
 #include "../cpu/thread_budget.h"
 #include "../cpu/thread_counters.h"
+#include "../host/input_timer.h"
 
 #include <vulkan/vulkan.h>
 #if defined(__APPLE__)
@@ -9369,6 +9370,10 @@ void Pace_Collect()
                     (unsigned long long)R->pw.doneNs[e.waitId % 64].load(),
                     (unsigned long long)g_gpuNsOfFrame, (unsigned long long)P.refreshNs);
         }
+        for (uint32_t i = 0; i < n && InputTimer::On(); ++i)
+            InputTimer::Displayed(t[i].presentID,
+                                  PresentPacing::ClockToNs(P.clock, t[i].actualPresentTime),
+                                  PresentPacing::ClockNowNs(P.clock));
         for (uint32_t i = 0; i < n; ++i)
             Pace_Observe(PresentPacing::ClockToNs(P.clock, t[i].actualPresentTime),
                          PresentPacing::ClockToNs(P.clock, t[i].desiredPresentTime));
@@ -18335,6 +18340,13 @@ void PresentWait_Thread()
             P.doneNs[id % 64].store(PresentPacing::ClockNowNs(R->pace.clock));
             P.lastDoneNs.store(nowNs, std::memory_order_relaxed);
             P.lastDoneId.store(id, std::memory_order_release);
+#if !defined(__APPLE__)
+            // Only where nothing better reports the display time (TimerPresentId).
+            if (InputTimer::On() && !(R->pace.swapchainReady &&
+                                      R->pace.backend ==
+                                          Renderer::Pace::Backend::DisplayTiming))
+                InputTimer::Displayed(id, nowNs, SteadyNs(std::chrono::steady_clock::now()));
+#endif
             const uint64_t waited = nowNs > postNs ? nowNs - postNs : 0;
             P.latencySumNs.fetch_add(waited, std::memory_order_relaxed);
             P.latencyCount.fetch_add(1, std::memory_order_relaxed);
@@ -19446,6 +19458,22 @@ void RecordSwapchainBlit(Image& source, uint32_t width, uint32_t height)
 // a fence — which is the whole reason this is cheaper than the readback: nothing on the
 // CPU waits for the GPU to finish the frame before the window can show it.
 
+// Which feedback the input delay timer gets for this present: the display time by its
+// VK_GOOGLE_display_timing id, else the present wait's by its own id, else none (0). Not the
+// present wait on macOS, where MoltenVK completes it 10 to 13 ms after the present whatever
+// the display does (docs/present-pacing.md).
+uint64_t TimerPresentId(uint32_t displayTimingId, uint64_t waitId)
+{
+    if (R->pace.swapchainReady && R->pace.backend == Renderer::Pace::Backend::DisplayTiming)
+        return displayTimingId;
+#if defined(__APPLE__)
+    (void)waitId;
+    return 0;
+#else
+    return waitId;
+#endif
+}
+
 void PresentSwapchain()
 {
     if (R->swap.acquired == UINT32_MAX)
@@ -19523,6 +19551,12 @@ void PresentSwapchain()
                                             targetNs };
     if (R->pw.on && (rc == VK_SUCCESS || rc == VK_SUBOPTIMAL_KHR))
         PresentWait_Post(R->swap.swapchain, presentId);
+    if (InputTimer::On())
+    {
+        const uint64_t afterNs = PresentPacing::ClockNowNs(R->pace.clock);
+        InputTimer::Presented(TimerPresentId(pi.pNext ? pt.presentID : 0, presentId), beforeNs,
+                              afterNs);
+    }
     // The present-CALL interval, the graph's fallback when there is no present_wait.
     {
         static std::chrono::steady_clock::time_point lastCall{};
@@ -34936,6 +34970,16 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
         rec.pixelFrame = R->frame;
 
     SubmitFrame();
+    if (InputTimer::On())
+    {
+        // Something that turns with the player's camera and stands still when it does: c8 to
+        // c10 of the frame's first draw, a rotation and a position (seen in gameplay
+        // 2026-12-28: exactly unchanged at rest, and moving for as long as the stick is held).
+        float camera[12];
+        memcpy(camera, R->camConsts + 32, sizeof camera);
+        InputTimer::Submitted(camera);
+        InputTimer::TestShowDelay();
+    }
     // Immediately after the submit, and before the fence wait below: the present waits on
     // the submit's SEMAPHORE, so the window can be handed this frame while the CPU is
     // still retiring the previous one. That ordering is the item — the readback path
