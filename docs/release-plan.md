@@ -937,7 +937,9 @@ clone does not build it — `tools/ci/regen_patches.sh` is the maintenance verb)
 Linux leg was verified end to end LOCALLY before the YAML existed and its first real run
 is green; the stub generator paid for two scanner lessons (no word boundary inside
 `__imp__sub_`; X-macro lists carry addresses as bare hex). macOS is absent on purpose
-until milestone C.
+until milestone C. (2026-12-28, on the fork: `tools/ci/*.patch` had gone stale, without
+XenonRecomp 0014 to 0018, and is gone; `tools/ci/fetch_deps.sh` applies `patches/`. No deploy
+key is needed, and macOS has a job.)
 
 **E.2's Windows script** (`tools/release_package_windows.ps1`): DLLs beside the exe
 because that is the search path Windows has, MSVC runtime from the toolchain's redist

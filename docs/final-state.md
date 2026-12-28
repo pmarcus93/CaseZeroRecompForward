@@ -135,9 +135,7 @@ ultrawide, keyboard and mouse, MSAA, the three v1.1.3 detail settings.
 3. **XenonLive and XenonLive_Launcher** (both public: `wivi514/XenonLive`,
    `wivi514/XenonLive_Launcher`), cloned beside this repository. `runtime/CMakeLists.txt`
    requires the XenonLive checkout at configure time; the launcher repo supplies the
-   in-game overlay. v1.1.3 was built with `134d49b` / `e59d3ed`. (The CI workflow still
-   clones XenonLive over a deploy key and its comments call it private; that predates
-   the repository going public.)
+   in-game overlay. v1.1.3 was built with `134d49b` / `e59d3ed`.
 4. Then the build order in `CLAUDE.md` (Commands): unpack, `ppc/` from
    `config/CaseZero.toml`, the shader cache (the runtime builds it itself on first run),
    cmake.

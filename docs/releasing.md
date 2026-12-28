@@ -14,9 +14,10 @@ project's plan and execution record: read it for why a gate exists, and this for
 - **Configure after the tag exists.** The build string is read by CMake at configure time, so
   an old build directory reports an old commit until `cmake -S runtime -B <dir>` runs again.
 - **A published version is never rebuilt in place.** Raise PATCH.
-- **No CI runner can build a release**, because none may hold the game. CI compiles the host
-  code against a stub, and on this fork it skips even that (it wants a deploy key to clone
-  XenonLive, which has since become public).
+- **No CI runner can build a release**, because none may hold the game. CI
+  (`.github/workflows/build.yml`) builds our own code on Windows, Linux and macOS with a
+  stand-in for the game's, and runs the tests that need no game data. A green run says the
+  code compiles, not that a package works.
 
 ## What is built where
 

@@ -1,268 +1,186 @@
-# CI (release-plan E.1), honestly scoped:
+# The code check: does our own code still build on Windows, Linux and macOS?
 #
 #   A GREEN TICK HERE DOES NOT MEAN "THE RELEASE BUILDS".
 #
-# No runner has an XEX — no runner may — so the real recompiled image (57,822
-# functions, 156 MB of generated C++) can never exist here. What this workflow
-# proves is exactly and only:
+# No runner has the game, and none may, so the recompiled image (57,800 functions of
+# generated C++) cannot exist here. tools/gen_stub_ppc.py writes a stand-in with an empty
+# body for each guest function the runtime names. What a green run proves:
 #
-#   * the ~30 HOST sources under runtime/ compile and link on Linux and Windows,
-#     against upstream XenonRecomp/XenosRecomp plus this repo's vendored local
-#     patches (tools/ci/*.patch — regenerate with tools/ci/regen_patches.sh);
-#   * `cz_runtime --smoke` passes against a STUB image (tools/gen_stub_ppc.py):
-#     every symbol the runtime references resolves, every mapping entry is sane.
+#   * every source under runtime/ compiles and links on the three systems, against the
+#     recompilers with patches/ applied, as a release is built;
+#   * `cz_runtime --smoke` passes: each symbol resolves, each mapping entry is sane;
+#   * the test programs that need no game data pass;
+#   * the Windows exe carries the version in VERSION (runtime/host/cz_runtime.rc.in).
 #
-# That catches the overwhelming majority of what a port breaks — includes,
-# platform ifdefs, link lines — and nothing else. The release artifacts are built
-# and gated on the dev machines (tools/release_package_linux.sh + the clean-
-# container gate; tools/release_package_windows.ps1), where the game exists.
+# It makes no package. Releases are built on machines that have the game: docs/releasing.md.
 #
-# macOS has no job. The port builds there (tools/release_build_macos.sh, on a Mac that
-# has the game); nobody has added the stub-image equivalent yet.
-#
-# ON THE FORK (Case Zero Recomp Forward) BOTH BUILD JOBS SKIP: they want a deploy key
-# for XenonLive that the fork does not hold. XenonLive has since become public, so an
-# https clone would do; that change has not been made or tested.
+# Nothing here needs a secret, so a pull request from a fork gets the same check.
 name: build
 
 on:
   push:
     branches: [master]
+    paths-ignore: ['docs/**', '**.md']
   pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run of the push before it.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # The upstream commits the vendored patches apply onto (their merge-bases with
-  # our local checkouts). tools/ci/regen_patches.sh prints fresh values; a stale
-  # pin fails loudly at the `git apply` step, which names that script.
-  XENON_BASE: ddd128bcca99fe8bfbb99bea583c972351fa6ace
-  XENOS_BASE: 990d03b28a27b50277ee5d8d942e1c5f873869d1
+  TESTS: present_pacing_test refresh_caps_test settings_menu_test package_install_test
 
 jobs:
-  # libxlive lives in a sibling repo (wivi514/XenonLive, private when this was written) and
-  # runtime/CMakeLists.txt requires it, so both build jobs need the read-only
-  # deploy key in secrets.XLIVE_DEPLOY_KEY. A pull request from a FORK is given
-  # no secrets at all, so there the checkout is unreachable and the builds
-  # cannot run. They SKIP rather than fail: a permanently red job on every
-  # outside contribution teaches people to ignore the whole workflow, which is
-  # the same reason given above for keeping this file honest.
-  #
-  # This job exists only because `secrets` is not a context you may read from a
-  # job-level `if:` — it has to be turned into an output first.
-  gate:
-    runs-on: ubuntu-latest
-    outputs:
-      have_xlive: ${{ steps.check.outputs.have_xlive }}
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: macos, os: macos-15 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - id: check
-        env:
-          XLIVE_DEPLOY_KEY: ${{ secrets.XLIVE_DEPLOY_KEY }}
-        run: |
-          if [ -n "$XLIVE_DEPLOY_KEY" ]; then
-            echo "have_xlive=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "have_xlive=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No XLIVE_DEPLOY_KEY (fork PR?) — skipping the build jobs."
-          fi
+      - uses: actions/checkout@v7
 
-  linux:
-    needs: gate
-    if: needs.gate.outputs.have_xlive == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: install build dependencies
+      - name: install the libraries (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build clang libsdl2-dev libvulkan-dev \
             libavcodec-dev libavutil-dev libcurl4-openssl-dev
+          echo "CC=clang" >> "$GITHUB_ENV"
+          echo "CXX=clang++" >> "$GITHUB_ENV"
 
-      - name: clone recompilers at pinned bases and apply local patches
-        run: |
-          git clone --recursive https://github.com/hedge-dev/XenonRecomp ../XenonRecomp
-          git -C ../XenonRecomp checkout $XENON_BASE
-          git -C ../XenonRecomp submodule update --init --recursive
-          git -C ../XenonRecomp apply "$PWD/tools/ci/xenonrecomp-local.patch"
-          git clone https://github.com/hedge-dev/XenosRecomp ../XenosRecomp
-          git -C ../XenosRecomp checkout $XENOS_BASE
-          git -C ../XenosRecomp submodule update --init thirdparty/dxc-bin
-          git -C ../XenosRecomp apply "$PWD/tools/ci/xenosrecomp-local.patch"
-
-      - name: build XenonUtils (the XEX loader the runtime links)
-        run: |
-          cmake -S ../XenonRecomp -B ../XenonRecomp/build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-          cmake --build ../XenonRecomp/build --target XenonUtils fmt xxhash
-
-
-      # libxlive, from the PRIVATE sibling repo, over a READ-ONLY deploy key.
-      # It is not optional: kernel/xlive_glue.cpp and the four other xlive_*.cpp
-      # translation units are unconditionally in the build, so without this the
-      # runtime's configure step dies at the FATAL_ERROR in runtime/CMakeLists.txt
-      # that names this checkout. Depth 1 — no history is needed to compile it.
-      - name: clone XenonLive (private; read-only deploy key)
-        shell: bash
+      - name: install the libraries (macOS)
+        if: runner.os == 'macOS'
         env:
-          XLIVE_DEPLOY_KEY: ${{ secrets.XLIVE_DEPLOY_KEY }}
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$XLIVE_DEPLOY_KEY" > ~/.ssh/xlive_ci
-          chmod 600 ~/.ssh/xlive_ci
-          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
-          # IdentitiesOnly: the runner's agent may already hold other keys, and a
-          # deploy key that is offered SECOND is a "repository not found" that
-          # reads exactly like a permissions problem.
-          GIT_SSH_COMMAND="ssh -i ~/.ssh/xlive_ci -o IdentitiesOnly=yes" \
-            git clone --depth 1 git@github.com:wivi514/XenonLive.git ../XenonLive
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+        run: brew install ninja pkgconf sdl2 ffmpeg vulkan-headers vulkan-loader
 
-      - name: generate the stub image
-        run: python3 tools/gen_stub_ppc.py --out ../stub-ppc --xenon ../XenonRecomp
+      - name: fetch the recompilers and XenonLive
+        run: tools/ci/fetch_deps.sh ../deps
 
-      - name: configure and build the runtime
-        run: |
-          cmake -S runtime -B runtime/build -G Ninja \
-            -DCZ_PPC_DIR="$PWD/../stub-ppc" \
-            -DXENON_ROOT="$PWD/../XenonRecomp" \
-            -DXENON_BUILD="$PWD/../XenonRecomp/build" \
-            -DXENOS_ROOT="$PWD/../XenosRecomp" \
-            -DXLIVE_ROOT="$PWD/../XenonLive"
-          cmake --build runtime/build -j"$(nproc)"
+      - name: write the stand-in for the game's code
+        run: python3 tools/gen_stub_ppc.py --out ../deps/stub-ppc --xenon ../deps/XenonRecomp
 
-      - name: smoke against the stub image
-        run: runtime/build/cz_runtime --smoke
-
-  windows:
-    needs: gate
-    if: needs.gate.outputs.have_xlive == 'true'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: ilammy/msvc-dev-cmd@v1
-
-      - name: install ninja
-        run: choco install -y ninja
-
-      # vcpkg with the GitHub Actions binary cache: the first run builds ffmpeg
-      # and SDL2 from source (slow); every later run restores binaries. The
-      # export step must run FIRST — vcpkg reads the cache credentials from the
-      # environment at install time.
-      - name: expose the GHA cache to vcpkg
-        uses: actions/github-script@v7
-        with:
-          # Both URL spellings: GitHub's cache service v2 moved the endpoint to
-          # ACTIONS_RESULTS_URL, and a vcpkg looking for the old name on a new
-          # runner silently runs with NO cache — which is a ~80-minute ffmpeg
-          # rebuild on every push, indistinguishable from a slow cache hit.
-          script: |
-            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
-            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL || '');
-            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
-
-      - name: install SDL2, ffmpeg, Vulkan via vcpkg
-        env:
-          VCPKG_BINARY_SOURCES: clear;x-gha,readwrite
-        run: |
-          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg" install `
-            sdl2 ffmpeg[avcodec]:x64-windows vulkan-headers vulkan-loader curl `
-            --triplet x64-windows
-
-      - name: clone recompilers at pinned bases and apply local patches
-        shell: bash
-        run: |
-          git clone --recursive https://github.com/hedge-dev/XenonRecomp ../XenonRecomp
-          git -C ../XenonRecomp checkout $XENON_BASE
-          git -C ../XenonRecomp submodule update --init --recursive
-          git -C ../XenonRecomp apply "$PWD/tools/ci/xenonrecomp-local.patch"
-          git clone https://github.com/hedge-dev/XenosRecomp ../XenosRecomp
-          git -C ../XenosRecomp checkout $XENOS_BASE
-          git -C ../XenosRecomp submodule update --init thirdparty/dxc-bin
-          git -C ../XenosRecomp apply "$PWD/tools/ci/xenosrecomp-local.patch"
-
-      # MultiThreadedDLL (/MD) to match the runtime: upstream XenonRecomp hardcodes
-      # /MT, the vendored patch makes it overridable, and NOT overriding it is a
-      # guaranteed lld-link /failifmismatch on 'RuntimeLibrary' — this job's first
-      # readable failure (part 85; czwin overrides it the same way).
       - name: build XenonUtils
         run: |
-          cmake -S ../XenonRecomp -B ../XenonRecomp/build -G Ninja `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
-            -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
-          cmake --build ../XenonRecomp/build --target XenonUtils fmt xxhash
+          cmake -S ../deps/XenonRecomp -B ../deps/xenon-build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build ../deps/xenon-build --target XenonUtils fmt xxhash
 
+      - name: build the runtime
+        run: |
+          deps=$(cd ../deps && pwd)
+          cmake -S runtime -B runtime/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF \
+            -DCZ_PPC_DIR="$deps/stub-ppc" \
+            -DXENON_ROOT="$deps/XenonRecomp" -DXENON_BUILD="$deps/xenon-build" \
+            -DXENOS_ROOT="$deps/XenosRecomp" -DXLIVE_ROOT="$deps/XenonLive"
+          cmake --build runtime/build -- -k 0
 
-      # libxlive, from the PRIVATE sibling repo, over a READ-ONLY deploy key.
-      # It is not optional: kernel/xlive_glue.cpp and the four other xlive_*.cpp
-      # translation units are unconditionally in the build, so without this the
-      # runtime's configure step dies at the FATAL_ERROR in runtime/CMakeLists.txt
-      # that names this checkout. Depth 1 — no history is needed to compile it.
-      - name: clone XenonLive (private; read-only deploy key)
+      - name: smoke check and tests
+        run: |
+          runtime/build/cz_runtime --smoke
+          for t in $TESTS; do echo "== $t"; "runtime/build/$t"; done
+          python3 tools/check_recomplauncher.py
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      # With CRLF in the checkout the recompiler patches do not apply.
+      - name: keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1.13.0
+
+      # vcpkg builds ffmpeg from source, which took 24 minutes of a 26 minute run. Its own
+      # GitHub cache (x-gha) was removed from vcpkg in 2025, so its packages go in a folder
+      # that actions/cache keeps. vcpkg names each one by a hash of all that went into it, so
+      # an older cache is safe to start from.
+      - name: find the vcpkg version
+        id: vcpkg
         shell: bash
-        env:
-          XLIVE_DEPLOY_KEY: ${{ secrets.XLIVE_DEPLOY_KEY }}
+        run: echo "commit=$(git -C "$VCPKG_INSTALLATION_ROOT" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: ${{ runner.temp }}\vcpkg-cache
+          key: vcpkg-x64-windows-1-${{ steps.vcpkg.outputs.commit }}
+          restore-keys: vcpkg-x64-windows-1-
+      - name: install the libraries
         run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$XLIVE_DEPLOY_KEY" > ~/.ssh/xlive_ci
-          chmod 600 ~/.ssh/xlive_ci
-          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
-          # IdentitiesOnly: the runner's agent may already hold other keys, and a
-          # deploy key that is offered SECOND is a "repository not found" that
-          # reads exactly like a permissions problem.
-          GIT_SSH_COMMAND="ssh -i ~/.ssh/xlive_ci -o IdentitiesOnly=yes" \
-            git clone --depth 1 git@github.com:wivi514/XenonLive.git ../XenonLive
+          $cache = "${{ runner.temp }}\vcpkg-cache"
+          New-Item -ItemType Directory -Force $cache | Out-Null
+          $env:VCPKG_BINARY_SOURCES = "clear;files,$((Resolve-Path $cache).Path),readwrite"
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg" install --triplet x64-windows `
+            sdl2 "ffmpeg[core,avcodec]" vulkan-headers vulkan-loader curl
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      # Saved here and not at the end, so a compile error in our code does not lose it.
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}\vcpkg-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
-      - name: generate the stub image
-        run: python tools/gen_stub_ppc.py --out ../stub-ppc --xenon ../XenonRecomp
+      - name: fetch the recompilers and XenonLive
+        shell: bash
+        run: tools/ci/fetch_deps.sh ../deps
 
-      # Configure and build are separate steps and both tee into log files that the
-      # always() artifact below publishes — this repo's sessions read CI through the
-      # public API, which serves step VERDICTS but not step logs, and a red step
-      # whose error text is unreachable cannot be iterated on (part 85 hit exactly
-      # that on this job's first run).
-      - name: configure the runtime
+      - name: write the stand-in for the game's code
+        run: python tools/gen_stub_ppc.py --out ../deps/stub-ppc --xenon ../deps/XenonRecomp
+
+      # The DLL C runtime, to match the runtime's: docs/windows-build-setup.md.
+      - name: build XenonUtils
         run: |
-          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
-          cmake -S runtime -B runtime/build -G Ninja `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
-            -DCZ_PPC_DIR="$PWD/../stub-ppc" `
-            -DXENON_ROOT="$PWD/../XenonRecomp" `
-            -DXENON_BUILD="$PWD/../XenonRecomp/build" `
-            -DXENOS_ROOT="$PWD/../XenosRecomp" `
-            -DXLIVE_ROOT="$PWD/../XenonLive" `
-            -DCMAKE_PREFIX_PATH="$vcpkg" `
-            -DCZ_SDL2_PREFIX="$vcpkg" `
-            -DCZ_FFMPEG_PREFIX="$vcpkg" `
-            -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF 2>&1 | Tee-Object configure.log
+          cmake -S ../deps/XenonRecomp -B ../deps/xenon-build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
+            -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build ../deps/xenon-build --target XenonUtils fmt xxhash
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: build the runtime
         run: |
-          cmake --build runtime/build 2>&1 | Tee-Object build.log
+          $deps = (Resolve-Path ../deps).Path -replace '\\', '/'
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\', '/'
+          cmake -S runtime -B runtime/build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
+            -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF `
+            -DCZ_PPC_DIR="$deps/stub-ppc" `
+            -DXENON_ROOT="$deps/XenonRecomp" -DXENON_BUILD="$deps/xenon-build" `
+            -DXENOS_ROOT="$deps/XenosRecomp" -DXLIVE_ROOT="$deps/XenonLive" `
+            -DCMAKE_PREFIX_PATH="$vcpkg" -DCZ_SDL2_PREFIX="$vcpkg" -DCZ_FFMPEG_PREFIX="$vcpkg"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build runtime/build -- -k 0
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      # The exe links vcpkg's import libraries but nothing deploys their DLLs (the
-      # vcpkg CMake toolchain would; this build uses plain prefixes on purpose), so
-      # without this copy the process dies at load with STATUS_DLL_NOT_FOUND and no
-      # output — a one-second "failure" that says nothing. Same rule as the release
-      # bundle: on Windows the DLLs live beside the exe.
-      - name: smoke against the stub image
+      # Windows looks for DLLs beside the exe; without them it dies at start and says nothing.
+      - name: smoke check and tests
         run: |
           Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" runtime/build/
-          runtime/build/cz_runtime.exe --smoke 2>&1 | Tee-Object smoke.log
+          runtime/build/cz_runtime.exe --smoke
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          foreach ($t in $env:TESTS -split ' ') {
+            Write-Host "== $t"
+            & "runtime/build/$t.exe"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
 
-      - name: publish the logs the API cannot serve
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-logs
-          if-no-files-found: ignore
-          path: |
-            configure.log
-            build.log
-            smoke.log
-            runtime/build/CMakeFiles/CMakeError.log
-            runtime/build/CMakeFiles/CMakeConfigureLog.yaml
+      - name: the exe carries the version in VERSION
+        run: |
+          $want = (Get-Content VERSION -TotalCount 1).Trim()
+          $info = (Get-Item runtime/build/cz_runtime.exe).VersionInfo
+          $info | Format-List ProductName, FileDescription, ProductVersion, FileVersion
+          if ($info.ProductVersion -ne $want) { Write-Error "the exe says '$($info.ProductVersion)', VERSION says $want"; exit 1 }
