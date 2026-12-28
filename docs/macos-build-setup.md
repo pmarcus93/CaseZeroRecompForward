@@ -252,6 +252,13 @@ Each entry is a change or a measurement, with its control arm and its numbers.
   draws): two slots median 11.01/11.03 ms, p99 15.1/16.1, 45-47% of frames over 11.5 ms,
   fence 3.0/3.1 ms; three slots 9.06 ms, p99 12.1, 2.2%, fence 0.39 ms (GPU ~9 ms a frame
   at these settings). Three stays; revisit only after a real GPU-time saving.
+  **Since 2026-12-28 three only without a frame cap, two with one.** The third slot buys
+  throughput, which a cap leaves unused. The count follows the cap during the run
+  (`ApplyFramesInFlight`); `CZ_VK_FRAMES_IN_FLIGHT=N` or a count set on the live panel holds it.
+  Uncapped, 2 v 2, headless, 1280x720, MSAA off, about 4,650 draws: two slots 8,789 and 8,683
+  frames in the same 45 s, p99 9.0 ms, fence 0.6 ms; three 9,701 and 9,644, p99 7.0, fence 0.02.
+  NOT measured: whether two slots shorten the time from a press to the display under a cap. That
+  needs a window, and the comparison was skipped.
 - **SHIPPED (2026-12-15, ALL platforms): the fall guard reads the clock on 1 firing in 64.**
   With cz-draw off the critical path the crowd's bound is the guest MAIN THREAD (92-94% busy
   in a `sample`; Draw Thread 55%, cz-draw 63-76%). Its one visible host overhead was

@@ -1005,7 +1005,9 @@ CZ_VK_DIM_DISAGREE=N  WHICH SHADERS DISAGREE WITH THEIR OWN FETCH CONSTANTS ABOU
 CZ_VK_FRAMES_IN_FLIGHT=N  how many frames the CPU may be ahead of the GPU. **Default 2
                    since part 23; `=1` is the pre-part-23 renderer exactly** — submit,
                    block on the fence, read back, present — and is therefore this
-                   change's control arm out of the same binary. Max 3.
+                   change's control arm out of the same binary. Max 3. On macOS the default
+                   is 2 under a frame cap and 3 without one, and follows the cap; a number
+                   here holds it (`macos-build-setup.md`).
                    What it duplicates is only what the CPU writes and the GPU reads, or
                    the reverse: the command buffer, the bump arena (cut into N regions of
                    ONE buffer, allocated N times larger so a frame's own capacity is

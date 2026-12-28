@@ -16557,14 +16557,17 @@ void WaitAllFramesIdle();
 
 int RetireOldestFrame();
 std::atomic<uint32_t> g_fifWant{ 0 }, g_fifMax{ 0 };
+std::atomic<bool> g_fifFollowsCap{ false };   // macOS, until somebody sets a count
 
-// FRAMES IN FLIGHT, CHANGED DURING THE RUN (the live panel). The count is the ring's modulus
+// FRAMES IN FLIGHT, CHANGED DURING THE RUN (the frame cap on macOS, the live panel). The count is the ring's modulus
 // and the divisor of the arenas, so it may only change with the ring empty: every frame still
 // out is retired in order (its guest write-backs are owed to the title), the GPU is idle, and
 // the ring restarts at slot 0. Nothing is allocated; `frameSlots` covers every count offered.
 // One stall of a few frames per change, at the boundary where the arenas already grow.
 void ApplyFramesInFlight()
 {
+    if (g_fifFollowsCap.load(std::memory_order_relaxed))
+        g_fifWant.store(Vd_EffectiveCapFps() > 0 ? 2 : 3, std::memory_order_relaxed);
     const uint32_t want = g_fifWant.load(std::memory_order_relaxed);
     if (want == R->framesInFlight || want < 1 || want > R->frameSlots)
         return;
@@ -33114,6 +33117,10 @@ bool InitCommon()
     // 8.04/8.08/8.94 ms, p99 ~13-14 -> 11.0/11.0/12.0 ms, GPU and cz-draw unchanged. The
     // price is one more frame of latency (~8 ms here). CZ_VK_FRAMES_IN_FLIGHT=2 is the
     // control; other platforms keep two because their encode is not deferred.
+    //
+    // UNDER A FRAME CAP macOS USES TWO AS WELL (2026-12-28): the third slot buys throughput,
+    // which a cap leaves unused. ApplyFramesInFlight follows the cap as it changes. A count
+    // given here or on the live panel stays as given.
 #if defined(__APPLE__)
     constexpr uint32_t kDefaultFramesInFlight = 3;
 #else
@@ -33155,6 +33162,9 @@ bool InitCommon()
     // Room for every slot up front, so that a change during the run allocates nothing. Not when
     // an instrument holds it at one: that would be reading the wrong frame.
     R->frameSlots = LivePanel::Enabled() && !heldAtOne ? kMaxFramesInFlight : R->framesInFlight;
+#if defined(__APPLE__)
+    g_fifFollowsCap.store(!fifEnv && !heldAtOne, std::memory_order_relaxed);
+#endif
     g_fifWant.store(R->framesInFlight, std::memory_order_relaxed);
     g_fifMax.store(R->frameSlots, std::memory_order_relaxed);
     fprintf(stderr, "[vk] frames in flight: %u%s\n", R->framesInFlight,
@@ -37810,6 +37820,7 @@ int VkRenderer_FramesInFlight() { return int(g_fifWant.load(std::memory_order_re
 int VkRenderer_FramesInFlightMax() { return int(g_fifMax.load(std::memory_order_relaxed)); }
 void VkRenderer_RequestFramesInFlight(int n)
 {
+    g_fifFollowsCap.store(false, std::memory_order_relaxed);
     g_fifWant.store(uint32_t(std::clamp(n, 1, std::max(1, VkRenderer_FramesInFlightMax()))),
                     std::memory_order_relaxed);
 }
