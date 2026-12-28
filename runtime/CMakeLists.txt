@@ -469,6 +469,7 @@ add_executable(cz_runtime
     host/package_install.cpp         # the launcher's install: find, check, copy, unpack
     host/stfs_extract.cpp            # release E (§2.3 step 2): the in-process unpack
     host/overlay_gen.cpp             # release-github §0: first-run overlay generation
+    host/frame_start.cpp             # under a frame cap, when the title starts a frame
     host/input_timer.cpp             # the input delay timer: a press, followed to the display
     host/live_panel.cpp              # the live tuning panel (F5, CZ_LIVE_PANEL=1)
     host/pacing_graph.cpp            # the F6 performance panel: the frame pacing graph...

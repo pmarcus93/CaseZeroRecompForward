@@ -23,6 +23,7 @@
 #include "../host/window.h"
 #include "pump_split.h"   // part 117: the walk on one core, the renderer on another
 #include "../cpu/ab_arm.h"
+#include "../host/frame_start.h"
 #include "../host/input_timer.h"
 #include "vk_renderer.h"
 #include "xenos.h"   // register indices, for the bin trace's window scissor
@@ -2010,6 +2011,34 @@ void TileOnceReport()
             (unsigned long long)t.clearChanges, (unsigned long long)t.unexpected);
 }
 
+// HOW LONG A FRAME STOOD AT ITS RELEASE. The title puts a wait for the vblank that releases
+// the frame right ahead of its swap packet, so it is the wait that ended just before the swap.
+// Two clock reads per wait that holds, none for one that does not. Walk thread only.
+uint64_t g_holdSince = 0, g_heldNs = 0, g_holdEnd = 0;
+uint64_t HoldNow()
+{
+    return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+void NoteHold(bool met)
+{
+    if (met != (g_holdSince != 0))
+        return;                  // still holding, or never held
+    const uint64_t now = HoldNow();
+    if (met)
+    {
+        g_heldNs = now - g_holdSince;
+        g_holdEnd = now;
+        g_holdSince = 0;
+    }
+    else
+        g_holdSince = now;
+}
+uint64_t HeldBeforeSwap()
+{
+    return HoldNow() - g_holdEnd < 300'000 ? g_heldNs : 0;
+}
+
 uint32_t ExecutePacket(uint8_t* base, const Source& fetch, uint32_t pos, uint32_t avail,
                        int depth);
 
@@ -2899,6 +2928,7 @@ uint32_t ExecutePacket(uint8_t* base, const Source& fetch, uint32_t pos, uint32_
                 value = reg < kRegCount ? g_regs[reg] : 0;
             }
             const bool met = EvalWaitCondition(info, value, mask, ref);
+            NoteHold(met);
             if (met && pendingUsed)
                 split::NoteWaitSatisfiedByPending();
             if (!met && split::g_on && isMemory)
@@ -3038,6 +3068,7 @@ uint32_t ExecutePacket(uint8_t* base, const Source& fetch, uint32_t pos, uint32_
                 // in motion.
                 // The input delay timer's frame number (gpu/vd.cpp), 0 when it is off.
                 const uint32_t tag = bodyCount >= 5 ? body(4) : 0;
+                FrameStart::Released(HeldBeforeSwap());
                 if (split::g_on)
                 {
                     split::EnqueueSwap(body(1), body(2), body(3), tag);

@@ -511,6 +511,10 @@ CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to th
                    a load and a branch and the swap packet is unchanged
 CZ_INPUT_FRESH=0   control: the newest input of a frame is the title's own last poll, up to 8 ms
                    old, instead of one made as the title takes its input (`input-latency.md`)
+CZ_INPUT_WAIT=0    control: under a frame cap the title reads its input early and the finished
+                   frame waits, instead of the frame starting later (`input-latency.md`)
+CZ_INPUT_WAIT_MARGIN=MS  what every frame must have to spare at its release for the next ones to
+                   start later. Default: 5 ms or 30% of the period, the larger
 CZ_INPUT_TIMER_TEST=read:MS,submit:MS,show:MS  that timer's control: a known delay added
                    inside one step, which must show up in that step
 CZ_INPUT_TIMER_PRESS=RSRIGHT:50:1900  press one input at the HOST from 50 s, about every
