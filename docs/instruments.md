@@ -4530,6 +4530,14 @@ CZ_VK_XFORM_STRICT=1  the control arm for the scene-transform classifier's unit-
                    `[fov-composite] bEff A -> B` when the world's composite fov changes
                    by > 0.5% (20/s cap) — the two instruments that separated "the patch
                    is unpaired" from "the classifier rejects the camera" (gotcha 541)
+CZ_VK_XFORM_NO_LEAN=1  the control arm for the scene-transform classifier's leaning up row
+                   (2026-12-28): the up row must again be within 0.01 of perpendicular to
+                   the view row. While the camera is squeezed (closing the save screen in
+                   the safe house bathroom, then turning right) the title's up row leans by
+                   up to 0.074 for 20 frames, and under this arm those frames are not
+                   recognized: at 21:9 the view gets too tall, then snaps back. By default
+                   the lean is allowed and the 9/16 ratio is tested against
+                   0.5625*sqrt(1 - lean^2), which every captured frame fits
 CZ_VK_NO_FETCH_CLAMP=1  the control arm for the fetch constants' ADDRESS MODES (part 108,
                    item 0ae): every sampler REPEAT, the part-41..107 renderer, where a
                    screen-space blur sampling past a full-screen texture's edge read the

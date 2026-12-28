@@ -2346,10 +2346,23 @@ inline int SceneXformForm(const uint32_t* c, float& bEff)
     const float n0 = std::sqrt(dot3(0, 0)), n1 = std::sqrt(dot3(1, 1));
     if (!(n0 > 0.0f) || !(n1 > 0.0f))
         return 0;
-    if (std::fabs(n0 / n1 - 0.5625f) > 0.002f)   // 9/16; cube faces read 1.0
+    // THE UP ROW MAY LEAN TOWARDS THE VIEW ROW. While the roaming camera is squeezed (a turn
+    // beside the save bathroom's stall) the title builds its view from an up vector that is
+    // not perpendicular to the view direction, for 20 frames in the one captured, by up to
+    // 0.074. The right row is up x view, so it stays perpendicular and shortens by
+    // sqrt(1 - lean^2); every one of those frames fits that to five decimals. At a flat 0.01
+    // the whole scene read "not a scene transform" and the vertical view jumped by k and
+    // back. The ratio is held to the same 0.002 around the shortened 9/16, so the lean
+    // admits only a view built this way. CZ_VK_XFORM_NO_LEAN=1 is the control arm.
+    static const float leanMax = EnvOn("CZ_VK_XFORM_NO_LEAN") ? 0.01f : 0.35f;
+    const float lean = dot3(1, 3) / n1;
+    if (std::fabs(lean) > leanMax)
         return 0;
-    if (std::fabs(dot3(0, 3)) > 0.01f * n0 || std::fabs(dot3(1, 3)) > 0.01f * n1)
-        return 0;                                // rows 0/1 must be ⊥ the view row
+    const float ratio = leanMax > 0.01f ? 0.5625f * std::sqrt(1.0f - lean * lean) : 0.5625f;
+    if (std::fabs(n0 / n1 - ratio) > 0.002f)     // 9/16; cube faces read 1.0
+        return 0;
+    if (std::fabs(dot3(0, 3)) > 0.01f * n0)      // the right row must be ⊥ the view row
+        return 0;
     const float f = dot3(2, 3);                  // row2.xyz = f * row3.xyz, f ~ p22
     if (f < 0.9f || f > 1.1f)
         return 0;
