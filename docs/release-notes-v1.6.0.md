@@ -17,6 +17,7 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 - With a frame cap on, the game reacts sooner to the controller, mouse and keyboard. I have measured this on a Mac, but not on Windows, Linux or a Steam Deck yet.
 - On Mac, with a frame cap on, the game prepares two frames ahead instead of three. A Mac that cannot hold its cap may run slightly slower.
 - New setting: quick camera, off by default. Below 60 fps, the camera follows the stick as quickly as at 60.
+- Zombie detail now starts at 1.0, the original game's level, instead of 2.0 (it was already 1.0 on the Steam Deck). If the game has already saved your settings, yours stays as it is. To see detailed zombies from farther away, raise it in the settings.
 - On ultrawide screens, cutscenes fill the screen without losing the top and bottom of the picture. I have checked two of them, so please open an issue if another one looks wrong at the sides.
 - On ultrawide screens, the view no longer stretches when the camera is pushed close to Chuck, and the face of his watch is no longer squeezed.
 - The performance panel (F6) has a new look.

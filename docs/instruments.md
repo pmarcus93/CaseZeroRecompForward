@@ -5728,8 +5728,8 @@ they came from, by content, out of the live process.
 CZ_ZOMBIE_NAME_FIX=0         the control for the far-soldier variant fix (78632f1): the two
                              misnamed LOD3 meshes classify as shipped (helmet on every far
                              soldier). Default ON; prints `[zvariant]` for each rewritten name.
-CZ_CROWD_LOD=<x>             overrides the ZOMBIE DETAIL setting (the crowd LOD scale; 2.0
-                             default, 1.0 the title's own). CZ_CROWD_LOD=0 is the control:
+CZ_CROWD_LOD=<x>             overrides the ZOMBIE DETAIL setting (the crowd LOD scale; 1.0,
+                             the title's own, is the default). CZ_CROWD_LOD=0 is the control:
                              the title's own lookup. Prints `[crowdlod]` once.
 CZ_WORLD_LOD=<x>             overrides the WORLD DETAIL setting (the static-geometry LOD
                              switch-distance scale; 2.0 default, 1.0 the title's own).

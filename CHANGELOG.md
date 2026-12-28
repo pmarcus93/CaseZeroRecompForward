@@ -14,6 +14,8 @@ For Windows, macOS, Linux and the Steam Deck.
 - New setting: quick camera, off by default. The original camera follows the stick more slowly at
   lower frame rates. With this on, below 60 fps it follows as quickly as at 60: at 30 fps it trails
   the stick by about 60 ms instead of 133.
+- Zombie detail now starts at 1.0, the original game's level, on every system. It was 2.0 except on
+  the Steam Deck. If the game has already saved your settings, yours stays as it is.
 - On ultrawide screens, cutscenes are no longer zoomed in. They now fill the screen with the whole
   height of every shot, instead of losing the top and bottom, and show more at the sides.
 - The performance panel (F6) has a new look, with clearer text and a larger frame rate. The frame

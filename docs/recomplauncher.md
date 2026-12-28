@@ -54,7 +54,7 @@ an update never changes one.
 | VSync | off | on | on |
 | MSAA | 2x | off | off |
 | shadow bias | 0.25 | 1.00 (the game's own) | 1.00 |
-| zombie detail | 2.0 | 2.0 | 1.0 |
+| zombie detail | 1.0 | 1.0 | 1.0 |
 
 They are in the runtime because the manifest's `new` block has one set for every system, and one
 Linux download serves the Deck too. A Deck is recognised by its firmware's product name, `Jupiter`
