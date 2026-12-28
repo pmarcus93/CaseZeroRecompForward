@@ -89,3 +89,6 @@ runtime/build-*-oldbase.configure.log
 /cz_speedrun_block.txt
 /cz_diag.txt
 /cz_diag.txt.1
+
+# The compiler cache of a CI run (.github/workflows/build.yml).
+.ccache/

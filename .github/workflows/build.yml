@@ -34,6 +34,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # ccache keeps each compiled file between runs, so a run compiles only what a change
+  # touched. CMake reads the two launcher variables by itself. The compiler is compared by
+  # content: a new runner image gives the same compiler another date.
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_COMPILERCHECK: content
+  CCACHE_MAXSIZE: 300M
   TESTS: present_pacing_test refresh_caps_test settings_menu_test package_install_test
 
 jobs:
@@ -54,7 +62,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang libsdl2-dev libvulkan-dev \
+          sudo apt-get install -y --no-install-recommends ccache libsdl2-dev libvulkan-dev \
             libavcodec-dev libavutil-dev libcurl4-openssl-dev
           echo "CC=clang" >> "$GITHUB_ENV"
           echo "CXX=clang++" >> "$GITHUB_ENV"
@@ -64,7 +72,13 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-        run: brew install ninja pkgconf sdl2 ffmpeg vulkan-headers vulkan-loader
+        run: brew install ccache sdl2 ffmpeg vulkan-headers vulkan-loader
+
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.name }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.name }}-
 
       - name: fetch the recompilers and XenonLive
         run: tools/ci/fetch_deps.sh ../deps
@@ -86,6 +100,7 @@ jobs:
             -DXENON_ROOT="$deps/XenonRecomp" -DXENON_BUILD="$deps/xenon-build" \
             -DXENOS_ROOT="$deps/XenosRecomp" -DXLIVE_ROOT="$deps/XenonLive"
           cmake --build runtime/build -- -k 0
+          ccache --show-stats
 
       - name: smoke check and tests
         run: |
@@ -107,7 +122,8 @@ jobs:
 
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1.13.0
 
-      # vcpkg builds ffmpeg from source, which took 24 minutes of a 26 minute run. Its own
+      # vcpkg builds ffmpeg from source, 10 minutes with the debug half that nothing here uses:
+      # hence the release-only triplet. Its own
       # GitHub cache (x-gha) was removed from vcpkg in 2025, so its packages go in a folder
       # that actions/cache keeps. vcpkg names each one by a hash of all that went into it, so
       # an older cache is safe to start from. The key names the compiler: on an exact hit
@@ -120,14 +136,15 @@ jobs:
         id: cache
         with:
           path: ${{ runner.temp }}\vcpkg-cache
-          key: vcpkg-vs2022-1-${{ steps.vcpkg.outputs.commit }}
-          restore-keys: vcpkg-vs2022-1-
+          key: vcpkg-vs2022-release-${{ steps.vcpkg.outputs.commit }}
+          restore-keys: vcpkg-vs2022-release-
       - name: install the libraries
         run: |
           $cache = "${{ runner.temp }}\vcpkg-cache"
           New-Item -ItemType Directory -Force $cache | Out-Null
           $env:VCPKG_BINARY_SOURCES = "clear;files,$((Resolve-Path $cache).Path),readwrite"
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg" install --triplet x64-windows `
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg" install `
+            --triplet x64-windows-release --host-triplet x64-windows-release `
             sdl2 "ffmpeg[core,avcodec]" vulkan-headers vulkan-loader curl
           if ($LASTEXITCODE -ne 0) { exit 1 }
       # Saved here and not at the end, so a compile error in our code does not lose it.
@@ -136,6 +153,22 @@ jobs:
         with:
           path: ${{ runner.temp }}\vcpkg-cache
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: install ccache
+        run: |
+          $name = "ccache-4.14.4-windows-x86_64"
+          $zip = "${{ runner.temp }}\ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v4.14.4/$name.zip" -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne "e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e") {
+            Write-Error "the ccache download is not the expected file"; exit 1
+          }
+          Expand-Archive $zip "${{ runner.temp }}\ccache"
+          "${{ runner.temp }}\ccache\$name" >> $env:GITHUB_PATH
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.sha }}
+          restore-keys: ccache-windows-
 
       - name: fetch the recompilers and XenonLive
         shell: bash
@@ -157,7 +190,7 @@ jobs:
       - name: build the runtime
         run: |
           $deps = (Resolve-Path ../deps).Path -replace '\\', '/'
-          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\', '/'
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows-release" -replace '\\', '/'
           cmake -S runtime -B runtime/build -G Ninja -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
             -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF `
@@ -168,11 +201,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           cmake --build runtime/build -- -k 0
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          ccache --show-stats
 
       # Windows looks for DLLs beside the exe; without them it dies at start and says nothing.
       - name: smoke check and tests
         run: |
-          Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/*.dll" runtime/build/
+          Copy-Item "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows-release/bin/*.dll" runtime/build/
           runtime/build/cz_runtime.exe --smoke
           if ($LASTEXITCODE -ne 0) { exit 1 }
           foreach ($t in $env:TESTS -split ' ') {
