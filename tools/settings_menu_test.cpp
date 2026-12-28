@@ -647,6 +647,39 @@ static void Layout(const char* dump)
           " with text or boxes that do not fit");
 }
 
+// The live panel's values (Settings_Unsaved): in force, and in the file only when asked.
+static void Unsaved()
+{
+    std::printf("values set and not saved\n");
+    Load("fps_cap=60\nmsaa=2\n");
+    Settings_SetFov(3);
+    const std::string before = ReadAll(g_file);
+    {
+        Settings_Unsaved unsaved;
+        Settings_SetFpsCap(120);
+        Settings_SetMsaa(4);
+        Settings_SetInternalRes(1920, 1080);
+    }
+    Check(Settings_FpsCap() == 120 && Settings_Msaa() == 4, "the values are in force");
+    Check(ReadAll(g_file) == before && Settings_HasUnsaved(), "the file is untouched");
+    // The player changes something else: only that reaches the file.
+    Settings_SetFov(5);
+    Check(Saved("fov=5") && Saved("fps_cap=60") && Saved("msaa=2") && !Saved("res_w=1920"),
+          "a later save of another row leaves them out");
+    // The same row, set by the player after the panel: theirs is what is saved.
+    Settings_SetFpsCap(30);
+    Check(Saved("fps_cap=30") && Saved("msaa=2"), "the player's own change of the row is saved");
+    Settings_DropUnsaved();
+    Check(Settings_Msaa() == 2 && Settings_FpsCap() == 30 && Settings_Fov() == 5 &&
+              !Settings_HasUnsaved(), "going back gives what the file holds");
+    {
+        Settings_Unsaved unsaved;
+        Settings_SetMsaa(4);
+    }
+    Settings_KeepUnsaved();
+    Check(Saved("msaa=4") && !Settings_HasUnsaved(), "keeping them writes them");
+}
+
 int main(int argc, char** argv)
 {
     // The runtime's own log lines go to stderr; this program's results to stdout.
@@ -663,6 +696,7 @@ int main(int argc, char** argv)
     Mouse();
     Stick();
     ClosingPress();
+    Unsaved();
     Layout(dump);
     std::error_code ec;
     fs::remove(g_file, ec);
