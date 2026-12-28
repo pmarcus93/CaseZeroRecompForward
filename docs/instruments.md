@@ -2625,6 +2625,13 @@ CZ_SHADER_SPV_RT=<dir>  where the route (b) VARIANT cache lives. Default is the
                    census's population — no more, none missing. A cache built
                    without the hook loads with `0 variant module(s)` and the
                    panel's RT rungs disappear rather than doing nothing
+CZ_VK_WIDE_ALL_TARGETS=1  the control arm for the targets with a shape of their own
+                   (2026-12-28): the wide patch corrects every UI projection again, also
+                   in a draw whose viewport is not 16:9. The title draws the clock of
+                   Chuck's watch that way into a 128x128 target, so under this arm the
+                   watch face is squeezed, with dark strips beside it, on a wide screen.
+                   Engagement evidence: the counter
+                   `draw: raw projection left alone (target is not 16:9)`
 CZ_VK_NO_WIDE_FILL=1  **the control arm for the full-screen FILL exemption** (part 121).
                    The wide patch divides a raw-form (UI) projection's x scale by k,
                    which centres the HUD and the frontend art at 16:9 on a wider

@@ -18,6 +18,7 @@ Releases of **Case Zero Recomp Forward**, newest first.
   file now has an icon, a name and a version number, which it did not have before.
 - On ultrawide screens, the view no longer stretches for a moment when the camera is pushed close
   to Chuck, for example when turning around in the safe house bathroom.
+- On ultrawide screens, the face of Chuck's watch is no longer squeezed.
 
 ## [1.5.1] - 2026-12-27
 
