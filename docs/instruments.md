@@ -503,7 +503,9 @@ CZ_LIVE_PANEL=1    the live tuning panel: F5 opens it, Shift+F5 switches between
                    values. Changes the frame cap, VSync, frames in flight, resolution,
                    detail, shadows and field of view during play, without touching the
                    settings file. Makes room for 3 frames in flight and turns the input
-                   timer on, so it is not a bench configuration. `live-panel.md`
+                   timer on, times the title's own scopes and samples its heaps once a
+                   second, so it is not a bench configuration. Logs each long frame with
+                   what happened around it, `[longframe]`. `live-panel.md`
 CZ_LIVE_PANEL_KEYS=12:F5,WAIT,@84/277,CLICK,S-F5   uses that panel on its own, two steps a second
                    from 12 s: keys, the pointer, clicks and typed text (`live-panel.md`). With
                    CZ_NO_WINDOW=1 and CZ_VK_FRAME_DUMP it checks the panel with no window
@@ -4311,6 +4313,8 @@ CZ_STREAM_HEAP_GROWTH_MB=N  MiB (0..32, default 8) moved from the SW Texture hea
                     (sub_8277E778), with the heap's number and name, the bytes asked, and the
                     total and largest free bytes. The title's own print of this goes nowhere,
                     and the fault that follows is guest 0x1C (gotcha 644).
+CZ_TEXTURE_REFUSE=N  every Nth streamed texture is told its heap has no room: the control for the live
+                    panel's count of textures left out (docs/live-panel.md, the Memory tab)
 CZ_LIVE_VALUES=S:NAME=VALUE,...  with CZ_LIVE_PANEL=1: at S seconds, set every live value of that
                     name (docs/live-panel.md, the Values tab). NAME=back undoes it, S:?TEXT logs
                     the values whose name holds TEXT. Each logs "[value]".

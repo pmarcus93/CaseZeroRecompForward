@@ -93,6 +93,9 @@ struct GuestHeap
     size_t Size(void* ptr);
     // Live bytes in the three range arenas, for the `[mem]` log line. Not the o1heap.
     size_t UsedBytes();
+    // The physical arena, which stands for the console's 512 MB: free bytes, the largest free
+    // piece and the arena's size.
+    void PhysicalFree(size_t& free, size_t& largest, size_t& size);
 
     // Which block contains `addr`? Backs NtQueryVirtualMemory, which a title's own
     // heap manager uses to discover the true base and extent of a region it was

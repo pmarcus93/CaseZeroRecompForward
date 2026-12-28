@@ -14,6 +14,13 @@
 //     and largest free bytes, printed when a heap reaches a new low. A sample walks the free
 //     lists under the title's own heap lock, so quote no frame time from such a run.
 //
+// FOR THE LIVE PANEL (2026-12-28), the same samples once a second as a history, and a count of
+// every time a heap had no room. An assert is not the only way that happens. sub_827CEE78 makes
+// each streamed texture: it asks sub_8277C1A8 for the largest free piece, and when the texture is
+// bigger it returns 0 and the title goes on without it (its text for that is "Over budget!"). So a
+// full SW Texture heap never reached the assert, and a log with no [gameheap] line did not mean
+// that nothing was missing on screen.
+//
 // The tables (read from sub_8277DD40, which makes a heap, and sub_8277DF48, the title's own
 // "out of memory" print): size 0x82A73ED0[i], base 0x82A8AA98[i], name 0x829ECD28[i].
 #include <algorithm>
@@ -22,6 +29,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <map>
 #include <mutex>
 
 #include "live_guest.h"
@@ -32,6 +42,7 @@ extern "C" PPC_FUNC(__imp__sub_8277E778);   // allocate(size, flags, heap, ...)
 extern "C" PPC_FUNC(__imp__sub_8277BE30);   // assert(heap, condition, text)
 extern "C" PPC_FUNC(__imp__sub_8277C288);   // total free bytes of a heap
 extern "C" PPC_FUNC(__imp__sub_8277C1A8);   // largest free block of a heap, at an alignment
+extern "C" PPC_FUNC(__imp__sub_827CEE78);   // make a streamed texture; 0 = its heap has no room
 
 namespace
 {
@@ -95,6 +106,29 @@ int64_t NowMs()
 std::atomic<int64_t> g_wantedUntil{ 0 };
 std::mutex g_m;
 std::vector<LiveGuest::Heap> g_heaps;
+std::atomic<bool> g_keepHistory{ false };
+std::map<uint32_t, std::deque<LiveGuest::HeapPoint>> g_history;   // by heap number
+constexpr size_t kHistory = 1800;                                 // half an hour
+std::map<std::pair<uint32_t, bool>, LiveGuest::Shortage> g_shortages;
+
+int64_t NowNs()
+{
+    return std::chrono::nanoseconds(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void NoteShortage(uint8_t* base, uint32_t heap, bool failed, uint32_t asked, uint32_t largest)
+{
+    std::lock_guard<std::mutex> lock(g_m);
+    LiveGuest::Shortage& s = g_shortages[{ heap, failed }];
+    s.number = heap;
+    s.name = Name(base, heap);
+    s.failed = failed;
+    ++s.times;
+    s.last = asked;
+    s.biggest = std::max(s.biggest, asked);
+    s.largest = largest;
+    s.atNs = NowNs();
+}
 
 void SampleForPanel(const PPCContext& ctx, uint8_t* base)
 {
@@ -106,7 +140,16 @@ void SampleForPanel(const PPCContext& ctx, uint8_t* base)
             now.push_back({ h, Name(base, h), PPC_LOAD_U32(kSizes + h * 4), free,
                             Ask(__imp__sub_8277C1A8, ctx, base, h), free, free });
         }
+    const int64_t at = NowNs();
     std::lock_guard<std::mutex> lock(g_m);
+    if (g_keepHistory.load(std::memory_order_relaxed))
+        for (const LiveGuest::Heap& n : now)
+        {
+            std::deque<LiveGuest::HeapPoint>& h = g_history[n.number];
+            h.push_back({ at, n.size - std::min(n.free, n.size), n.size });
+            if (h.size() > kHistory)
+                h.pop_front();
+        }
     for (LiveGuest::Heap& n : now)
         for (const LiveGuest::Heap& was : g_heaps)
             if (was.number == n.number && was.size == n.size)
@@ -123,6 +166,29 @@ std::vector<LiveGuest::Heap> LiveGuest::Heaps()
     g_wantedUntil.store(NowMs() + 2000, std::memory_order_relaxed);
     std::lock_guard<std::mutex> lock(g_m);
     return g_heaps;
+}
+
+void LiveGuest::KeepHeapHistory() { g_keepHistory.store(true, std::memory_order_relaxed); }
+
+void LiveGuest::HeapHistory(uint32_t number, int64_t fromNs, std::vector<HeapPoint>& out)
+{
+    out.clear();
+    std::lock_guard<std::mutex> lock(g_m);
+    const auto it = g_history.find(number);
+    if (it == g_history.end())
+        return;
+    for (const HeapPoint& p : it->second)
+        if (p.atNs >= fromNs)
+            out.push_back(p);
+}
+
+std::vector<LiveGuest::Shortage> LiveGuest::Shortages()
+{
+    std::vector<Shortage> out;
+    std::lock_guard<std::mutex> lock(g_m);
+    for (const auto& [key, s] : g_shortages)
+        out.push_back(s);
+    return out;
 }
 
 PPC_FUNC(sub_8277BE30)
@@ -145,6 +211,9 @@ PPC_FUNC(sub_8277BE30)
                         ? reinterpret_cast<const char*>(base + text) : "?",
                     heap, Name(base, heap), PPC_LOAD_U32(kSizes + heap * 4), t_size, free, largest);
             fflush(stderr);
+            if (text >= 0x82000000u && text < 0x82B40000u &&
+                !strcmp(reinterpret_cast<const char*>(base + text), "Failed to allocate memory!"))
+                NoteShortage(base, heap, true, t_size, largest);
         }
     }
     __imp__sub_8277BE30(ctx, base);
@@ -156,11 +225,12 @@ PPC_FUNC(sub_8277E778)
         const char* e = getenv("CZ_HEAP_WATCH");
         return e && *e && *e != '0';
     }();
-    if ((watch || g_wantedUntil.load(std::memory_order_relaxed)) && !t_inside)
+    const bool keep = g_keepHistory.load(std::memory_order_relaxed);
+    if ((watch || keep || g_wantedUntil.load(std::memory_order_relaxed)) && !t_inside)
     {
         static std::atomic<int64_t> next{ 0 };
         const int64_t now = NowMs();
-        const bool panel = now < g_wantedUntil.load(std::memory_order_relaxed);
+        const bool panel = keep || now < g_wantedUntil.load(std::memory_order_relaxed);
         int64_t due = next.load(std::memory_order_relaxed);
         if ((watch || panel) && now >= due && next.compare_exchange_strong(due, now + 1000))
         {
@@ -179,4 +249,45 @@ PPC_FUNC(sub_8277E778)
     __imp__sub_8277E778(ctx, base);
     LiveValues_Allocated(ctx.r3.u32, t_size);
     t_size = outer;
+}
+
+// CZ_TEXTURE_REFUSE=N, the control for the count below: every Nth streamed texture is told that its
+// heap has no room, so that a count of 0 means something. The title's own streaming slows down
+// before that heap is full, and making the heap 96 MiB smaller did not refuse one.
+static thread_local bool t_refuse = false;
+PPC_FUNC(sub_8277C1A8)
+{
+    __imp__sub_8277C1A8(ctx, base);
+    if (t_refuse)
+        ctx.r3.u64 = 0;
+}
+
+// Makes one streamed texture. The size it needs goes out through r8, before it looks for room.
+PPC_FUNC(sub_827CEE78)
+{
+    static const long every = [] {
+        const char* e = getenv("CZ_TEXTURE_REFUSE");
+        return e ? atol(e) : 0L;
+    }();
+    static std::atomic<long> made{ 0 };
+    const uint32_t sizeAt = ctx.r8.u32;
+    t_refuse = every > 0 && ++made % every == 0;
+    __imp__sub_827CEE78(ctx, base);
+    t_refuse = false;
+    if (ctx.r3.u32 & 0xFF)
+        return;
+    // Which heap, as the function itself works it out: a table by the memory mode in force.
+    const uint32_t heap = PPC_LOAD_U32(0x82A8AE20 + PPC_LOAD_U32(0x82A8AEEC) * 4);
+    const uint32_t asked = sizeAt ? PPC_LOAD_U32(sizeAt) : 0;
+    if (heap >= kHeaps || !PPC_LOAD_U32(kBases + heap * 4))
+        return;
+    const bool outer = t_inside;
+    t_inside = true;
+    const uint32_t largest = Ask(__imp__sub_8277C1A8, ctx, base, heap);
+    t_inside = outer;
+    NoteShortage(base, heap, false, asked, largest);
+    static std::atomic<uint32_t> logged{ 0 };
+    if (logged.fetch_add(1) < 6)
+        fprintf(stderr, "[gameheap] a texture was left out: heap %u \"%s\" has no piece of %u bytes "
+                        "(largest free %u)\n", heap, Name(base, heap), asked, largest);
 }

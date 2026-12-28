@@ -60,8 +60,19 @@ struct GpuMemory
     double usedMb = -1.0;      // this process, by the driver's count; -1 = not told
     double budgetMb = -1.0;    // what the driver says it can have now
 };
-// True when the next line is due, so the caller gathers its numbers only then.
+// True when the next line is due, so the caller gathers its numbers only then. While the live
+// panel asks (MemoryNow) that is once a second, and only every tenth is written to the log.
 bool MemoryLogDue();
 void MemoryLog(const GpuMemory& gpu);
+
+// The same numbers for the live panel, with the 512 MB block that stands for the console's memory.
+struct Memory
+{
+    bool ready = false;
+    GpuMemory gpu;
+    double processMb = -1.0, systemFreeMb = -1.0;   // -1 = not told here
+    double consoleMb = 0.0, consoleFreeMb = 0.0, consoleLargestMb = 0.0;
+};
+Memory MemoryNow();
 
 }   // namespace PerfStats

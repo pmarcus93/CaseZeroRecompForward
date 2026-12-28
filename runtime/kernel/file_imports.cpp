@@ -95,6 +95,62 @@ void CzDrainApcsNow();
 
 std::atomic<uint64_t> g_fileReads{ 0 }, g_fileReadBytes{ 0 }, g_fileReadNs{ 0 };
 
+namespace
+{
+std::atomic<bool> g_keepUse{ false };
+std::mutex g_useMutex;
+std::vector<FileUse> g_use;
+constexpr size_t kUses = 24;
+constexpr int64_t kUseBreakNs = 2'000'000'000;   // a pause this long starts a new stretch
+
+int64_t UseNow()
+{
+    return std::chrono::nanoseconds(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// `begin` before the read, then once more with what it got.
+void NoteUse(const std::string& path, bool begin, uint64_t bytes)
+{
+    const size_t cut = path.find_last_of("\\/");
+    const std::string name = cut == std::string::npos ? path : path.substr(cut + 1);
+    const int64_t now = UseNow();
+    std::lock_guard<std::mutex> lock(g_useMutex);
+    auto it = std::find_if(g_use.begin(), g_use.end(),
+                           [&](const FileUse& u) { return u.name == name; });
+    if (it == g_use.end())
+    {
+        if (!begin)
+            return;                              // it was pushed out while being read
+        if (g_use.size() >= kUses)
+            g_use.erase(std::min_element(g_use.begin(), g_use.end(),
+                                         [](const FileUse& a, const FileUse& b) {
+                                             return a.lastNs < b.lastNs;
+                                         }));
+        g_use.push_back({ name, now, now, 0, 0 });
+        it = std::prev(g_use.end());
+    }
+    if (now - it->lastNs > kUseBreakNs && !it->reading)
+        it->firstNs = now, it->bytes = 0;
+    it->lastNs = now;
+    it->bytes += bytes;
+    it->reading = std::max(0, it->reading + (begin ? 1 : -1));
+}
+}   // namespace
+
+void FileUse_Keep() { g_keepUse.store(true, std::memory_order_relaxed); }
+
+std::vector<FileUse> FileUse_Latest()
+{
+    std::vector<FileUse> out;
+    {
+        std::lock_guard<std::mutex> lock(g_useMutex);
+        out = g_use;
+    }
+    std::sort(out.begin(), out.end(),
+              [](const FileUse& a, const FileUse& b) { return a.lastNs > b.lastNs; });
+    return out;
+}
+
 namespace {
 
 // NTSTATUS values this layer traffics in beyond the shared set in kobject.h.
@@ -658,6 +714,9 @@ uint32_t NtReadFile_x(uint32_t handle, uint32_t event, uint32_t apcRoutine,
             fseeko(file->fp, int64_t(offset), SEEK_SET);
     }
 
+    const bool keepUse = g_keepUse.load(std::memory_order_relaxed);
+    if (keepUse)
+        NoteUse(file->guestPath, true, 0);
     const auto readStart = std::chrono::steady_clock::now();
     const size_t got = fread(buffer, 1, length, file->fp);
     g_fileReadNs.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -665,6 +724,8 @@ uint32_t NtReadFile_x(uint32_t handle, uint32_t event, uint32_t apcRoutine,
                            std::memory_order_relaxed);
     g_fileReads.fetch_add(1, std::memory_order_relaxed);
     g_fileReadBytes.fetch_add(got, std::memory_order_relaxed);
+    if (keepUse)
+        NoteUse(file->guestPath, false, got);
     file->inFlight.fetch_sub(1, std::memory_order_release);
     const uint32_t status = got == 0 && length != 0 ? STATUS_END_OF_FILE : STATUS_SUCCESS;
     if (iosb)

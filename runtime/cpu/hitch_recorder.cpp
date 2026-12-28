@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -46,6 +47,7 @@
 #endif
 
 #include "../gpu/vd.h"
+#include "../host/live_panel.h"
 #include "guest_thread.h"
 #include "ppc_recomp_shared.h"
 #include "speedrun_block.h"
@@ -295,13 +297,14 @@ bool Open()
           "# R t_ms ms callers target/issued/reached (a wait for the ring to reach a fence)\n"
           "# C t_ms cycles_ms thread_times_ms (Windows: two totals of cpu_ms that must agree)\n",
           g_file);
-    g_epoch = Clock::now();
     std::thread(Writer).detach();
     return true;
 }
 
 void Push(Record&& r)
 {
+    if (!g_file)
+        return;
     std::lock_guard lk(g_queueMutex);
     g_queue.push_back(std::move(r));
 }
@@ -426,13 +429,113 @@ void Submitted(const uint8_t* base, uint32_t counter, double value)
     row->self += self;
     ++row->calls;
 }
+
+// ---- for the live panel ---------------------------------------------------------------------
+std::mutex g_panelMutex;
+std::deque<GameFrameInfo> g_panelFrames;
+double g_usualFrame = 0;
+Crowd g_crowd;
+double g_crowdAt = -1e9;
+
+// One game frame's scopes and counts from the Main Thread, by the ids GameFrame gives them. Its
+// usual values are running means over about twenty frames, with a frame that did not enter a
+// scope counting as 0: a scope that runs once a minute is then new every time, which is the point.
+struct ForPanel
+{
+    std::deque<std::string> names;     // by id; a deque, so that the texts never move
+    std::vector<int> crowd;            // by id: which field of Crowd, -1 = none
+    std::vector<float> now, usual;
+    uint64_t frames = 0;
+
+    void Name(const std::string& name)
+    {
+        static constexpr const char* kCrowd[] = { "Zombie Count(num)", "Zombies Rendering(num)",
+                                                  "LOD1 Zombie Count", "LOD2 Zombie Count",
+                                                  "LOD3 Zombie Count" };
+        names.push_back(name);
+        crowd.push_back(-1);
+        for (int i = 0; i < 5; ++i)
+            if (name == kCrowd[i])
+                crowd.back() = i;
+        now.push_back(0);
+        usual.push_back(0);
+    }
+    void Take(int id, const Row& row)
+    {
+        if (row.scope)
+            now[size_t(id)] = float(row.self);
+        else if (const int i = crowd[size_t(id)]; i >= 0)
+        {
+            static constexpr int Crowd::*kField[] = { &Crowd::all, &Crowd::drawn, &Crowd::close,
+                                                      &Crowd::middle, &Crowd::far };
+            std::lock_guard lk(g_panelMutex);
+            g_crowd.*kField[i] = int(row.sum);
+            g_crowdAt = NowMs();
+        }
+    }
+    void Close(const Record& r)
+    {
+        constexpr float kRate = 0.05f;
+        GameFrameInfo f;
+        f.atNs = std::chrono::nanoseconds(Clock::now().time_since_epoch()).count();
+        f.ms = r.ms;
+        f.cpuMs = r.cpu;
+        float best[2] = { 1, 1 };      // under a millisecond more is not worth a name
+        for (size_t i = 0; i < now.size(); ++i)
+        {
+            const float more = now[i] - usual[i];
+            if (frames > 60 && more > best[1])
+            {
+                const int at = more > best[0] ? 0 : 1;
+                if (at == 0)
+                    best[1] = best[0], f.grew[1] = f.grew[0];
+                best[at] = more;
+                f.grew[at] = { names[i].c_str(), now[i], usual[i] };
+            }
+            usual[i] += (now[i] - usual[i]) * kRate;
+            now[i] = 0;
+        }
+        ++frames;
+        std::lock_guard lk(g_panelMutex);
+        g_usualFrame = g_usualFrame > 0 ? g_usualFrame + (r.ms - g_usualFrame) * kRate : r.ms;
+        g_panelFrames.push_back(f);
+        if (g_panelFrames.size() > 512)
+            g_panelFrames.pop_front();
+    }
+};
 }   // namespace
 
 bool On()
 {
     // Not a static initialiser: cz_defaults.env is read in main(), after those have run.
-    static const bool on = Open();
+    static const bool on = [] {
+        g_epoch = Clock::now();
+        const bool file = Open();
+        return file || LivePanel::Enabled();
+    }();
     return on;
+}
+
+std::vector<GameFrameInfo> FramesBetween(int64_t fromNs, int64_t toNs)
+{
+    std::vector<GameFrameInfo> out;
+    std::lock_guard lk(g_panelMutex);
+    for (const GameFrameInfo& f : g_panelFrames)
+        if (f.atNs >= fromNs && f.atNs - int64_t(f.ms * 1e6) <= toNs)
+            out.push_back(f);
+    return out;
+}
+
+double UsualFrameMs()
+{
+    std::lock_guard lk(g_panelMutex);
+    return g_usualFrame;
+}
+
+Crowd CrowdNow()
+{
+    std::lock_guard lk(g_panelMutex);
+    return NowMs() - g_crowdAt < 1000 ? g_crowd : Crowd{};
 }
 
 void GameFrame()
@@ -452,6 +555,8 @@ void GameFrame()
     r.longestKind = std::exchange(t_longestKind, -1);
     r.state = SpeedrunBlock_StateName();
 
+    static ForPanel panel;
+    const bool forPanel = LivePanel::Enabled();
     std::vector<std::string> names;
     {
         std::lock_guard lk(g_threadsMutex);
@@ -461,6 +566,12 @@ void GameFrame()
             for (const Row& row : th->rows)
             {
                 auto [it, fresh] = ids.try_emplace({ th.get(), row.counter }, int(ids.size()));
+                if (fresh && forPanel)
+                    panel.Name(NameOf(g_base, row.counter));
+                if (forPanel && th == t_mine)
+                    panel.Take(it->second, row);
+                if (!g_file)
+                    continue;
                 if (fresh)
                     names.push_back("N " + std::to_string(it->second) +
                                     (row.scope ? " s " : " c ") + th->name + "|" +
@@ -477,6 +588,10 @@ void GameFrame()
     lastT = r.t;
     if (first)
         r.rows.clear();
+    else if (forPanel)
+        panel.Close(r);
+    if (!g_file)
+        return;
     {
         std::lock_guard lk(g_queueMutex);
         for (std::string& n : names)
@@ -553,7 +668,8 @@ constexpr double kLongWaitMs = 3;
 void NoteLongWait(uint32_t id, double ms)
 {
 #if !defined(_WIN32)
-    if (id < HitchRecorder::kRendererIdle || ms < kLongWaitMs || !HitchRecorder::t_isMain)
+    if (!HitchRecorder::g_file || id < HitchRecorder::kRendererIdle || ms < kLongWaitMs ||
+        !HitchRecorder::t_isMain)
         return;
     void* pcs[40];
     const int n = backtrace(pcs, 40);
@@ -571,7 +687,7 @@ void NoteLongWait(uint32_t id, double ms)
 void HitchRecorder::RingWait(double ms, uint32_t target, uint32_t issued, uint32_t reached)
 {
 #if !defined(_WIN32)
-    if (!On() || ms < kLongWaitMs)
+    if (!On() || !g_file || ms < kLongWaitMs)
         return;
     void* pcs[40];
     const int n = backtrace(pcs, 40);

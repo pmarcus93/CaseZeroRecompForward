@@ -1,6 +1,7 @@
 #include "perf_stats.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <ctime>
@@ -34,6 +35,9 @@ using Clock = std::chrono::steady_clock;
 std::mutex g_mutex;
 Snapshot g_shown;
 double g_panelMsSum = 0.0;   // renderer thread only, like everything in Frame()
+Memory g_lastMemory;            // under g_mutex
+std::atomic<int64_t> g_memoryAsked{ 0 };   // steady_clock ticks of the last MemoryNow
+bool g_memoryLogDue = false; // renderer thread only
 
 double ThisThreadCpuSeconds()
 {
@@ -209,18 +213,40 @@ Snapshot Read()
     return g_shown;
 }
 
+Memory MemoryNow()
+{
+    g_memoryAsked.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_lastMemory;
+}
+
 bool MemoryLogDue()
 {
-    static Clock::time_point next{};
+    static Clock::time_point next{}, nextAsked{};
     const auto now = Clock::now();
-    if (now < next)
-        return false;
-    next = now + std::chrono::seconds(10);
-    return true;
+    g_memoryLogDue = now >= next;
+    if (g_memoryLogDue)
+        next = now + std::chrono::seconds(10);
+    const Clock::time_point asked{ Clock::duration(g_memoryAsked.load(std::memory_order_relaxed)) };
+    const bool wanted = now - asked < std::chrono::seconds(2) && now >= nextAsked;
+    if (wanted)
+        nextAsked = now + std::chrono::seconds(1);
+    return g_memoryLogDue || wanted;
 }
 
 void MemoryLog(const GpuMemory& gpu)
 {
+    {
+        constexpr double kMb = 1048576.0;
+        size_t free = 0, largest = 0, size = 0;
+        g_heap.PhysicalFree(free, largest, size);
+        const Memory m{ true, gpu, MemoryMb(), SystemFreeMb(), double(size) / kMb,
+                        double(free) / kMb, double(largest) / kMb };
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_lastMemory = m;
+    }
+    if (!g_memoryLogDue)
+        return;
     static const Clock::time_point start = Clock::now();
     char priv[32] = "", sys[40] = "", used[64] = "";
     if (const double mb = PrivateMb(); mb >= 0.0)

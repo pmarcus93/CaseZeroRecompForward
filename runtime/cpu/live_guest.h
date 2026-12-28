@@ -1,8 +1,8 @@
 #pragma once
 // WHAT THE LIVE TUNING PANEL (host/live_panel.h) CAN REACH INSIDE THE GAME. The panel itself holds
 // no guest address; they are all behind these calls, so another port replaces what implements them:
-// debug_tunables.cpp (switches, time), input_latency.cpp (the camera), heap_watch.cpp (memory),
-// live_values.cpp (named values).
+// debug_tunables.cpp (switches, time, where the player is), input_latency.cpp (the camera),
+// heap_watch.cpp (memory), live_values.cpp (named values), live_zone.cpp (zones).
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -37,6 +37,43 @@ struct Heap
     uint32_t lowest = 0, highest = 0;           // the least and most `free` since sampling began
 };
 std::vector<Heap> Heaps();
+
+// The same heaps over time, one point a second, for the last half hour. Kept from the first call of
+// KeepHeapHistory on, whether anyone looks or not: a graph that starts when it is opened cannot
+// show the area change that came before.
+struct HeapPoint
+{
+    int64_t atNs = 0;                           // steady_clock
+    uint32_t used = 0, size = 0;
+};
+void KeepHeapHistory();
+void HeapHistory(uint32_t number, int64_t fromNs, std::vector<HeapPoint>& out);   // oldest first
+
+// WHEN A HEAP HAD NO ROOM, by heap, since the start. Two different things:
+//   refused   the title looked first, found no piece big enough, and went on without the texture
+//   failed    its allocator returned nothing. The title does not check, so a crash follows.
+struct Shortage
+{
+    uint32_t number = 0;
+    std::string name;
+    bool failed = false;
+    uint32_t times = 0;
+    uint32_t last = 0, biggest = 0;             // bytes asked for
+    uint32_t largest = 0;                       // the biggest free piece at the last one
+    int64_t atNs = 0;                           // the last one, steady_clock
+};
+std::vector<Shortage> Shortages();
+
+// Where the player is. `known` is false with no level running.
+struct Place
+{
+    bool known = false;
+    float x = 0, y = 0, z = 0;
+    int zone = -1;                              // the zone whose scenery is nearest, -1 = not known
+    float zoneDistance = 0;                     // to the edge of that scenery; 0 = inside
+    int zones = 0, zonesReady = 0;              // of this level, and how many of them are loaded
+};
+Place Where();
 
 // The title's own named values: numbers and flags its objects read from text files, live. `id` is
 // good only together with the name, and only until the object goes.

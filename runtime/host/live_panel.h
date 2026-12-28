@@ -18,6 +18,8 @@
 // No guest address in here either: another port takes the file as it is.
 #include <string>
 
+#include "hitch_list.h"
+
 namespace czimgui { struct ImGuiIO; }
 
 namespace LivePanel
@@ -45,5 +47,5 @@ bool Visible();                  // there is something to draw this frame
 std::string LayoutPath();        // where the windows' places are kept
 void TakeInput(czimgui::ImGuiIO& io);
 void Build(float scale);         // between NewFrame and Render
-void Frame(double ms);           // one present interval
+void Frame(double ms, const HitchList::Rendered& drawn);   // one present interval, and its frame
 } // namespace LivePanel

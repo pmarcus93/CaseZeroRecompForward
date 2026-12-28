@@ -11,16 +11,22 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
+#include "../cpu/hitch_recorder.h"
 #include "../cpu/live_guest.h"
+#include "../cpu/speedrun_block.h"
 #include "../gpu/vd.h"
 #include "../gpu/vk_renderer.h"
+#include "../kernel/vfs.h"
 #include "dear_imgui.h"
+#include "hitch_list.h"
 #include "input_timer.h"
 #include "pacing_graph.h"
 #include "perf_panel.h"
+#include "perf_stats.h"
 #include "settings.h"
 #include "refresh_caps.h"
 #include "settings_menu.h"
@@ -167,6 +173,7 @@ void MarkHere(const std::string& what, const std::string& value)
         NowNs() - g_marks.back().at < 1'000'000'000)
         g_marks.pop_back();
     g_marks.push_back({ NowNs(), text });
+    HitchList::Note(text);
     if (g_marks.size() > 200)
         g_marks.pop_front();
 }
@@ -1119,6 +1126,231 @@ void DrawNamed()
 }
 
 // ---- the game's memory -----------------------------------------------------------------------
+std::string Ago(int64_t atNs)
+{
+    const int64_t s = std::max<int64_t>((NowNs() - atNs) / 1'000'000'000, 0);
+    return s < 60 ? std::to_string(s) + " s ago" : std::to_string(s / 60) + " min ago";
+}
+
+// The areas drawn over time, picked in the table below. These three are where trouble shows first.
+std::set<std::string> g_heapGraphs{ "SW Texture heap", "Streaming world heap", "Zombie heap" };
+int g_heapMinutes = 2;
+
+void DrawHeapGraph(const LiveGuest::Heap& h, float height)
+{
+    const int64_t now = NowNs(), span = int64_t(g_heapMinutes) * 60'000'000'000;
+    static std::vector<LiveGuest::HeapPoint> points;
+    LiveGuest::HeapHistory(h.number, now - span, points);
+    const float full = std::max(float(h.size), 1.0f);
+    const Plot p = MakePlot(h.name.c_str(), height, full);
+    ImGui::PushClipRect(p.at, p.at + p.size, true);
+    const auto xOf = [&](int64_t at) { return p.size.x * (1 - float(double(now - at) / double(span))); };
+    std::vector<ImVec2> line;
+    const auto flush = [&] {
+        if (line.size() > 1)
+            p.d->AddPolyline(line.data(), int(line.size()), kBlue, 1.5f);
+        line.clear();
+    };
+    int64_t last = 0;
+    for (const LiveGuest::HeapPoint& q : points)
+    {
+        // No sample for a while: the area was gone, or nothing was allocated. Not a straight line.
+        if (last && q.atNs - last > 4'000'000'000)
+            flush();
+        last = q.atNs;
+        // Three pixels clear of the edge, so that a full area is a line and not a missing one.
+        line.push_back({ p.at.x + xOf(q.atNs),
+                         p.at.y + 3 + (p.size.y - 4) * (1 - std::min(float(q.used) / full, 1.0f)) });
+    }
+    flush();
+    for (const Mark& m : g_marks)
+        if (xOf(m.at) >= 0)
+            p.d->AddLine({ p.at.x + xOf(m.at), p.at.y }, { p.at.x + xOf(m.at), p.at.y + p.size.y },
+                         (kMarkInk & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 110));
+    const std::string label = h.name + ": " + Ms((h.size - h.free) / 1048576.0) + " of " +
+                              Ms(h.size / 1048576.0) + " MB";
+    const ImVec2 at{ p.at.x + 4, p.at.y + p.size.y - ImGui::GetFontSize() - 2 };
+    p.d->AddRectFilled(at - ImVec2(2, 0), at + ImGui::CalcTextSize(label.c_str()) + ImVec2(2, 0),
+                       (kPlot & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 190));
+    p.d->AddText(at, kInk, label.c_str());
+    ImGui::PopClipRect();
+    float hx;
+    if (!p.Hovered(hx) || points.empty())
+        return;
+    const auto near = std::min_element(points.begin(), points.end(), [&](const auto& a, const auto& b) {
+        return std::abs(xOf(a.atNs) - hx) < std::abs(xOf(b.atNs) - hx);
+    });
+    std::string text = Ms(near->used / 1048576.0) + " MB used, " + Ago(near->atNs);
+    for (const Mark& m : g_marks)
+        if (std::abs(xOf(m.at) - hx) < 5)
+            text += "\n" + m.text;
+    ImGui::SetTooltip("%s", text.c_str());
+}
+
+void DrawHeapGraphs(const std::vector<LiveGuest::Heap>& heaps)
+{
+    ImGui::SeparatorText("Over time");
+    for (const int m : { 2, 10, 30 })
+    {
+        if (m != 2)
+            ImGui::SameLine();
+        if (ImGui::RadioButton((std::to_string(m) + " min").c_str(), g_heapMinutes == m))
+            g_heapMinutes = m;
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("The top is full.");
+    for (const LiveGuest::Heap& h : heaps)
+        if (g_heapGraphs.count(h.name))
+            DrawHeapGraph(h, ImGui::GetFontSize() * 3.2f);
+}
+
+void DrawShortages()
+{
+    ImGui::SeparatorText("No room");
+    const std::vector<LiveGuest::Shortage> all = LiveGuest::Shortages();
+    if (all.empty())
+        ImGui::TextDisabled("Nothing was refused or failed so far.");
+    // Most of these are a few KB, which reads as 0.0 MB.
+    const auto size = [](double bytes) {
+        return bytes < 1048576.0 ? std::to_string(int(bytes / 1024.0 + 0.5)) + " KB"
+                                 : Ms(bytes / 1048576.0) + " MB";
+    };
+    for (const LiveGuest::Shortage& s : all)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, s.failed ? kLong : kMarkInk);
+        ImGui::TextWrapped("%s: %u %s", s.name.c_str(), s.times,
+                           s.failed ? "failed, and the game crashes after one"
+                           : s.times == 1 ? "texture left out" : "textures left out");
+        ImGui::PopStyleColor();
+        ImGui::TextDisabled("  last %s: asked %s, biggest piece %s", Ago(s.atNs).c_str(),
+                            size(s.last).c_str(), size(s.largest).c_str());
+        Why(("Most asked at once: " + size(s.biggest) + ". A texture that is left out "
+             "is asked for again, so one can count more than once.").c_str());
+    }
+}
+
+void DrawPortMemory()
+{
+    ImGui::SeparatorText("The port");
+    const PerfStats::Memory m = PerfStats::MemoryNow();
+    if (!m.ready)
+    {
+        ImGui::TextDisabled("Not read yet.");
+        return;
+    }
+    ImGui::Text("Console memory: %.1f of %.0f MB free", m.consoleFreeMb, m.consoleMb);
+    Why(("The block that stands for the console's 512 MB. The game's areas are inside it. Biggest "
+         "free piece: " + Ms(m.consoleLargestMb) + " MB.").c_str());
+    std::string s = "This process: " + (m.processMb < 0 ? std::string("N/A")
+                                                        : std::to_string(int(m.processMb)) + " MB");
+    if (m.systemFreeMb >= 0)
+        s += ", " + std::to_string(int(m.systemFreeMb)) + " MB free in the system";
+    ImGui::TextUnformatted(s.c_str());
+    ImGui::Text("Textures: %.0f MB in %zu, %.0f MB set aside", m.gpu.textureMb, m.gpu.textures,
+                m.gpu.blockMb);
+    if (m.gpu.usedMb >= 0)
+        ImGui::Text("Graphics memory: %.0f of %.0f MB", m.gpu.usedMb, m.gpu.budgetMb);
+}
+
+// ---- what is on screen, where, and what is being loaded ------------------------------------------
+void DrawScene()
+{
+    const HitchList::Scene s = HitchList::Now();
+    ImGui::SeparatorText("Where");
+    const LiveGuest::Place p = LiveGuest::Where();
+    if (!p.known)
+        ImGui::TextDisabled("No level is running.");
+    else
+    {
+        ImGui::Text("Chuck: %.1f, %.1f, %.1f", double(p.x), double(p.y), double(p.z));
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Write to the log"))
+        {
+            fprintf(stderr, "[live-panel] here: %.2f %.2f %.2f, zone %d (%.1f away), %u draws, %s\n",
+                    double(p.x), double(p.y), double(p.z), p.zone, double(p.zoneDistance), s.draws,
+                    LiveGuest::MissionClock().c_str());
+            g_note = "Written to the log.";
+        }
+        if (p.zone < 0)
+            ImGui::TextDisabled("Zone: not known yet");
+        else
+            ImGui::Text("Zone %d, by the scenery around him. %d of %d loaded.", p.zone, p.zonesReady,
+                        p.zones);
+        Why("The game streams its world in zones. Where two meet, this can name either.");
+    }
+    ImGui::SeparatorText("In the picture");
+    ImGui::Text("Draw calls: %u", s.draws);
+    const HitchRecorder::Crowd c = HitchRecorder::CrowdNow();
+    if (c.all < 0 && c.drawn < 0)
+        ImGui::TextDisabled("Zombies: the game is not counting any.");
+    else
+    {
+        const auto n = [](int v) { return v < 0 ? std::string("N/A") : std::to_string(v); };
+        ImGui::Text("Zombies: %s in the level, %s drawn", n(c.all).c_str(), n(c.drawn).c_str());
+        ImGui::Text("  detail: %s close, %s middle, %s far", n(c.close).c_str(),
+                    n(c.middle).c_str(), n(c.far).c_str());
+        Why("The game's own count for its three models of each zombie. Zombie detail moves it.");
+    }
+    ImGui::Text("New textures: %u this frame, %u in the last second (%.1f MB)", s.textures,
+                s.texturesSecond, s.textureMbSecond);
+    ImGui::SeparatorText("Loading");
+    ImGui::Text("%.1f MB/s in %u reads", s.readMbSecond, s.readsSecond);
+    if (!ImGui::BeginTable("files", 3, kTable | ImGuiTableFlags_ScrollY))
+        return;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("File", 0, 2.6f);
+    ImGui::TableSetupColumn("MB", 0, 0.7f);
+    ImGui::TableSetupColumn("Read", 0, 1.1f);
+    ImGui::TableHeadersRow();
+    for (const FileUse& u : FileUse_Latest())
+    {
+        Cell(u.name);
+        Cell(Ms(double(u.bytes) / 1048576));
+        // Most reads end within a millisecond: one a moment ago counts as still going on.
+        Cell(u.reading || NowNs() - u.lastNs < 500'000'000 ? "now" : Ago(u.lastNs));
+    }
+    ImGui::EndTable();
+}
+
+// ---- the long frames ----------------------------------------------------------------------------
+void DrawHitches()
+{
+    static bool onlyPlay = true;
+    ImGui::TextWrapped("Frames that took half as long again as the usual one, and what happened "
+                       "around them: suspects, not proof. Also kept while this panel is closed.");
+    ImGui::Checkbox("Only while playing", &onlyPlay);
+    ImGui::SameLine();
+    if (ImGui::Button("Clear"))
+        HitchList::Clear();
+    if (!ImGui::BeginChild("hitches"))
+    {
+        ImGui::EndChild();
+        return;
+    }
+    int shown = 0;
+    const std::deque<HitchList::Hitch>& all = HitchList::Latest();
+    for (auto h = all.rbegin(); h != all.rend() && shown < 12; ++h)
+    {
+        if (onlyPlay && !h->playing)
+            continue;
+        ++shown;
+        std::string head = Ms(h->ms) + " ms, usually " + Ms(h->usual) + ". " + Ago(h->toNs);
+        if (h->frames > 1)
+            head += ", " + std::to_string(h->frames) + " in a row";
+        if (!h->playing)
+            head += std::string(" (") + h->state + ")";
+        ImGui::Separator();
+        ImGui::PushStyleColor(ImGuiCol_Text, kLong);
+        ImGui::TextUnformatted(head.c_str());
+        ImGui::PopStyleColor();
+        for (const std::string& a : h->around)
+            ImGui::TextWrapped("%s", a.c_str());
+    }
+    if (!shown)
+        ImGui::TextDisabled("None so far.");
+    ImGui::EndChild();
+}
+
 void DrawMemory()
 {
     static bool small = false;
@@ -1137,7 +1369,13 @@ void DrawMemory()
     std::stable_sort(heaps.begin(), heaps.end(), [](const auto& a, const auto& b) {
         return a.size > b.size;
     });
-    if (!ImGui::BeginTable("heaps", 4, kTable | ImGuiTableFlags_ScrollY))
+    DrawHeapGraphs(heaps);
+    DrawShortages();
+    DrawPortMemory();
+    ImGui::SeparatorText("Every area");
+    if (!ImGui::BeginTable("heaps", 4, kTable | ImGuiTableFlags_ScrollY,
+                           ImVec2(0, std::max(ImGui::GetContentRegionAvail().y,
+                                              ImGui::GetFontSize() * 14))))
         return;
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("Area", 0, 2.2f);
@@ -1150,9 +1388,18 @@ void DrawMemory()
         if (!h.size || (!small && h.size < 4u << 20))
             continue;
         const float used = 1 - float(h.free) / float(h.size);
-        Cell(h.name);
+        ImGui::TableNextColumn();
+        const bool graphed = g_heapGraphs.count(h.name) != 0;
+        if (ImGui::Selectable((h.name + "##" + std::to_string(h.number)).c_str(), graphed))
+        {
+            if (graphed)
+                g_heapGraphs.erase(h.name);
+            else
+                g_heapGraphs.insert(h.name);
+        }
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s\nBiggest single free piece: %s MB", h.name.c_str(),
+            ImGui::SetTooltip("%s\nBiggest single free piece: %s MB\nClick: over time, or not",
+                              h.name.c_str(),
                               mb(h.largest).c_str());
         ImGui::TableNextColumn();
         // Many are made exactly as large as the one thing they hold. Full is a warning only in an
@@ -1268,6 +1515,8 @@ void Start()
     std::lock_guard<std::mutex> lock(g_m);
     LoadPresets();
     InputTimer::SetOn(true);
+    LiveGuest::KeepHeapHistory();
+    FileUse_Keep();
     Unsettle();
     fprintf(stderr, "[live-panel] on: F5 opens it, Shift+F5 switches between sides A and B. "
                     "Presets in %s (%zu)\n", PresetPath().c_str(), g_presets.size());
@@ -1283,6 +1532,7 @@ void Toggle()
         return;
     std::lock_guard<std::mutex> lock(g_m);
     g_open = !g_open;
+    HitchList::Note(g_open ? "this panel opened" : "this panel closed");
     g_note.clear();
     Unsettle();          // the panel's own drawing costs frame time: nothing counts under it
 }
@@ -1407,6 +1657,16 @@ void Build(float scale)
                 DrawMemory();
                 ImGui::EndTabItem();
             }
+            if (ImGui::BeginTabItem("Scene"))
+            {
+                DrawScene();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Hitches"))
+            {
+                DrawHitches();
+                ImGui::EndTabItem();
+            }
             ImGui::EndTabBar();
         }
         ImGui::PopItemWidth();
@@ -1428,12 +1688,20 @@ void Build(float scale)
              ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 }
 
-void Frame(double ms)
+void Frame(double ms, const HitchList::Rendered& drawn)
 {
     if (!Enabled() || ms <= 0)
         return;
     LiveGuest::ValuesTick();
     std::lock_guard<std::mutex> lock(g_m);
+    // A loading screen explains a drop in a heap and a long frame alike.
+    static std::string state = "?";
+    if (const char* now = SpeedrunBlock_StateName(); state != now)
+    {
+        state = now;
+        MarkHere("Game", state);
+    }
+    HitchList::Frame(ms, drawn);
     if (g_open)
         return;
     if (!g_counting)
