@@ -5713,11 +5713,11 @@ the row is there for an iPad, which has no F6.
 |---|---|
 | CPU | the whole process's CPU time, as a share of all logical cores |
 | GPU | the GPU time of this game's frames over the time that passed |
-| Memory | macOS and iPadOS: the footprint, which iPadOS ends an app by. Windows: the working set. Linux: resident memory |
+| RAM | macOS and iPadOS: the footprint, which iPadOS ends an app by. Windows: the working set. Linux: resident memory |
 | Game logic, Game drawing | CPU a frame of the title's Main Thread and Draw Thread |
 | Commands, Renderer | CPU a frame of our `cz-pump` (the packet walk) and `cz-draw` |
-| Heat, Low power | macOS and iPadOS only: the system's thermal state, and Low Power Mode |
-| This panel | what drawing it costs the renderer thread a frame, which is inside Renderer. With the live panel open, its windows too |
+| Heat, Power | macOS and iPadOS only: the system's thermal state, and "low" in Low Power Mode |
+| Panel | what drawing it costs the renderer thread a frame, which is inside Renderer. With the live panel open, its windows too |
 
 The bars are shares of the frame and overlap in time, so they do not add up to it. The longest
 is coloured, and red from 90%: that part is what holds the frame back. When none is near the

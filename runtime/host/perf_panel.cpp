@@ -203,7 +203,8 @@ void DrawPacing(float width, float graphHeight)
     DrawLine(frames, t, refreshMs, { width, graphHeight });
 }
 
-// Drawn here because the font has no pictures: a chip with its pins, and a card with its fan.
+// Drawn here because the font has no pictures: a chip with its pins, a card with its fan, a
+// memory stick with its contacts, a thermometer, a bolt, and a window with a graph in it.
 void CpuIcon(ImDrawList* d, ImVec2 at, float s, ImU32 ink)
 {
     const float line = std::max(1.0f, s * 0.08f), in = s * 0.2f;
@@ -228,21 +229,67 @@ void GpuIcon(ImDrawList* d, ImVec2 at, float s, ImU32 ink)
     d->AddRectFilled(at + ImVec2(s * 0.25f, s * 0.74f), at + ImVec2(s * 0.65f, s * 0.86f), ink);
 }
 
-void Box(const char* name, void (*icon)(ImDrawList*, ImVec2, float, ImU32), double percent,
-         ImVec2 size)
+void RamIcon(ImDrawList* d, ImVec2 at, float s, ImU32 ink)
 {
-    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float line = std::max(1.0f, s * 0.08f);
+    d->AddRect(at + ImVec2(0, s * 0.22f), at + ImVec2(s, s * 0.68f), ink, s * 0.06f, line);
+    for (int i = 0; i < 3; ++i)
+    {
+        const float x = s * (0.18f + 0.24f * float(i));
+        d->AddRectFilled(at + ImVec2(x, s * 0.34f), at + ImVec2(x + s * 0.15f, s * 0.56f), ink);
+    }
+    for (int i = 0; i < 5; ++i)
+    {
+        const float x = s * (0.1f + 0.18f * float(i));
+        d->AddRectFilled(at + ImVec2(x, s * 0.68f), at + ImVec2(x + line, s * 0.84f), ink);
+    }
+}
+
+void HeatIcon(ImDrawList* d, ImVec2 at, float s, ImU32 ink)
+{
+    const float line = std::max(1.0f, s * 0.08f), x = s * 0.42f;
+    d->AddRect(at + ImVec2(x - s * 0.12f, 0), at + ImVec2(x + s * 0.12f, s * 0.72f), ink, s * 0.12f,
+               line);
+    d->AddCircleFilled(at + ImVec2(x, s * 0.78f), s * 0.21f, ink);
+    d->AddRectFilled(at + ImVec2(x - line / 2, s * 0.3f), at + ImVec2(x + line / 2, s * 0.7f), ink);
+    for (int i = 0; i < 3; ++i)
+    {
+        const float y = s * (0.14f + 0.16f * float(i));
+        d->AddRectFilled(at + ImVec2(s * 0.66f, y), at + ImVec2(s * 0.84f, y + line), ink);
+    }
+}
+void PowerIcon(ImDrawList* d, ImVec2 at, float s, ImU32 ink)
+{
+    const auto p = [&](float x, float y) { return at + ImVec2(s * x, s * y); };
+    d->AddTriangleFilled(p(0.62f, 0), p(0.18f, 0.58f), p(0.54f, 0.58f), ink);
+    d->AddTriangleFilled(p(0.38f, 1), p(0.82f, 0.42f), p(0.46f, 0.42f), ink);
+}
+void PanelIcon(ImDrawList* d, ImVec2 at, float s, ImU32 ink)
+{
+    const float line = std::max(1.0f, s * 0.08f);
+    const auto p = [&](float x, float y) { return at + ImVec2(s * x, s * y); };
+    d->AddRect(p(0, 0.12f), p(1, 0.88f), ink, s * 0.08f, line);
+    d->AddRectFilled(p(0, 0.12f), p(1, 0.28f), ink, s * 0.08f);
+    const ImVec2 graph[] = { p(0.16f, 0.7f), p(0.38f, 0.48f), p(0.58f, 0.64f), p(0.84f, 0.42f) };
+    d->AddPolyline(graph, 4, ink, line);
+}
+
+struct Reading
+{
+    const char* name;
+    void (*icon)(ImDrawList*, ImVec2, float, ImU32);
+    std::string value;
+    ImU32 ink = kText;
+};
+void Box(ImDrawList* d, ImVec2 at, ImVec2 size, const Reading& r)
+{
     const float em = ImGui::GetFontSize(), s = em * 1.6f;
-    ImDrawList* d = ImGui::GetWindowDrawList();
-    ImGui::Dummy(size);
-    const ImU32 ink = percent >= 90 ? kUneven : kText;
     d->AddRectFilled(at, at + size, kTrack, em * 0.25f);
     d->AddRect(at, at + size, kGrid, em * 0.25f);
-    icon(d, at + ImVec2(em * 0.4f, (size.y - s) / 2), s, ink);
+    r.icon(d, at + ImVec2(em * 0.4f, (size.y - s) / 2), s, r.ink);
     const ImVec2 text = at + ImVec2(em * 0.4f + s + em * 0.75f, (size.y - em * 2.1f) / 2);
-    d->AddText(text, kQuiet, name);
-    d->AddText(text + ImVec2(0, em * 1.05f), ink,
-               percent < 0 ? "-" : Format("%.0f%%", percent).c_str());
+    d->AddText(text, kQuiet, r.name);
+    d->AddText(text + ImVec2(0, em * 1.05f), r.ink, r.value.c_str());
 }
 
 // The bars are shares of the frame, and overlap in time. The longest is coloured, red when that
@@ -274,42 +321,46 @@ void DrawBars(const PerfStats::Snapshot& s, float width, float pitch)
     }
 }
 
-// The machine as a whole. Only Apple systems tell their heat and low power mode.
-void DrawMachine(const PerfStats::Snapshot& s, float width)
+// The machine as a whole, two boxes a row.
+std::vector<Reading> Machine(const PerfStats::Snapshot& s)
 {
-    const float left = ImGui::GetCursorPosX(), em = ImGui::GetFontSize(), gap = em * 0.4f;
-    const ImVec2 box((width - gap) / 2, em * 2.6f);
-    const double gpu = s.ms[PerfStats::Gpu];
-    Box("CPU", CpuIcon, s.ready ? s.cpuPercent : -1, box);
-    ImGui::SameLine(0, gap);
-    Box("GPU", GpuIcon, s.ready && gpu >= 0 ? std::min(100.0, 100 * gpu / s.frameMs) : -1, box);
-    const auto line = [&](const char* name, const std::string& value, ImU32 ink) {
-        Quiet(name);
-        RightOf(left, width, value, ink);
+    const auto percent = [&](const char* name, auto icon, double v) {
+        return s.ready && v >= 0 ? Reading{ name, icon, Format("%.0f%%", v), v >= 90 ? kUneven : kText }
+                                 : Reading{ name, icon, "-" };
     };
-    line("Memory", s.ready && s.memoryMb >= 0 ? Format("%.1f GB", s.memoryMb / 1024) : "-", kText);
-    if (s.heat)
-    {
-        const bool hot = !strcmp(s.heat, "serious") || !strcmp(s.heat, "critical");
-        line("Heat", s.heat, hot ? kUneven : kText);
-        line("Low power", s.lowPower ? "on" : "off", s.lowPower ? kMost : kText);
-    }
+    const double gpu = s.ms[PerfStats::Gpu];
+    std::vector<Reading> all = {
+        percent("CPU", CpuIcon, s.cpuPercent),
+        percent("GPU", GpuIcon, gpu < 0 ? -1 : std::min(100.0, 100 * gpu / s.frameMs)),
+        { "RAM", RamIcon, s.ready && s.memoryMb >= 0 ? Format("%.1f GB", s.memoryMb / 1024) : "-" }
+    };
+#if defined(__APPLE__)       // only Apple systems tell these two
+    const bool hot = s.heat && (!strcmp(s.heat, "serious") || !strcmp(s.heat, "critical"));
+    all.push_back({ "Heat", HeatIcon, s.heat ? s.heat : "-", hot ? kUneven : kText });
+    all.push_back({ "Power", PowerIcon, !s.ready ? "-" : s.lowPower ? "low" : "normal",
+                    s.lowPower ? kMost : kText });
+#endif
     // Drawn by the renderer's own thread, so its cost is inside Renderer.
-    line("This panel", s.ready ? Format("%.2f ms", s.panelMs) : "-", kText);
+    all.push_back({ "Panel", PanelIcon, s.ready ? Format("%.2f ms", s.panelMs) : "-" });
+    return all;
 }
 
 void DrawParts(float width)
 {
     const PerfStats::Snapshot s = PerfStats::Read();
-    const float em = ImGui::GetFontSize(), machine = em * 11.4f, gap = em;
-    // The bars are spread over the height of the other column.
-    const float lines = s.heat ? 4 : 2;
-    const float height = em * 2.6f + lines * ImGui::GetTextLineHeightWithSpacing();
-    DrawBars(s, width - machine - gap, height / float(PerfStats::kParts));
-    ImGui::SameLine(0, gap);
-    ImGui::BeginGroup();
-    DrawMachine(s, machine);
-    ImGui::EndGroup();
+    const std::vector<Reading> machine = Machine(s);
+    const float em = ImGui::GetFontSize(), gap = em * 0.4f;
+    const ImVec2 box(em * 7.4f, em * 2.6f);
+    const int rows = int(machine.size() + 1) / 2;
+    const float boxes = 2 * box.x + gap, height = float(rows) * (box.y + gap) - gap;
+    // The bars are spread over the height of the boxes, unless that would crowd them.
+    DrawBars(s, width - boxes - em, std::max(height / float(PerfStats::kParts), em * 1.2f));
+    ImGui::SameLine(0, em);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::Dummy({ boxes, height });
+    for (size_t i = 0; i < machine.size(); ++i)
+        Box(ImGui::GetWindowDrawList(),
+            at + ImVec2(float(i % 2) * (box.x + gap), float(i / 2) * (box.y + gap)), box, machine[i]);
 }
 
 float g_topRightEnd = 0;
@@ -337,12 +388,12 @@ void Build(float scale)
                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
                          ImGuiWindowFlags_NoBringToFrontOnFocus))
     {
-        const float em = ImGui::GetFontSize(), width = em * 28;
+        const float em = ImGui::GetFontSize(), width = em * 32;
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(em * 0.5f, em * 0.15f));
         if (Settings_PerfPanelWide())
         {
             ImGui::BeginGroup();
-            DrawPacing(em * 21, em * 3.6f);
+            DrawPacing(em * 21, em * 5);
             ImGui::EndGroup();
             ImGui::SameLine(0, em * 1.2f);
             ImGui::BeginGroup();
