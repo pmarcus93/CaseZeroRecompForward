@@ -23,7 +23,7 @@ ARG XWIN_SHA256=d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl gnupg cmake ninja-build nasm make python3 zip unzip zstd xz-utils \
-        file binutils wine wine64 libvulkan1 mesa-vulkan-drivers xvfb xauth \
+        file binutils ccache wine wine64 libvulkan1 mesa-vulkan-drivers xvfb xauth \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \

@@ -22,6 +22,10 @@
 #            (CZ_XENON_ROOT), as Windows .lib files in thirdparty/wincross/xenon-build
 #   ffmpeg   phase 3: the XMA-only LGPL ffmpeg (tools/build_ffmpeg_lgpl.sh, its cross
 #            mode) into thirdparty/wincross/deps/ffmpeg-lgpl
+#   runtime  phase 4: ppc/ regenerated from config/ (XenonRecomp's Linux build, the game
+#            image from CZ_GAME_ASSETS), then cz_runtime.exe configured and built with
+#            the release flags of releasing.md, its imports and version checked, and
+#            --smoke run under Wine. ccache keeps a rebuild cheap (thirdparty/wincross/ccache).
 #
 # Every run writes a progress page, thirdparty/wincross/progress.html, that a browser
 # reloads by itself (tools/release/windows-cross/progress.sh); CZ_OPEN_PROGRESS=1 opens it.
@@ -75,6 +79,12 @@ XENON_ROOT=${CZ_XENON_ROOT:-$HOME/GithubRepo/XenonRecomp}
 # (2026-12-29); tools/build_ffmpeg_lgpl.sh prints the same line on every platform.
 FFMPEG_VERSION=8.1.2
 FFMPEG_SHA256=464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
+# Phase 4: the sibling checkouts the runtime compiles from (windows-build-setup.md §5), and
+# the unpacked game a worktree does not have. assets/ is gitignored, so a worktree gets a
+# link to another checkout's.
+XLIVE_ROOT=${CZ_XLIVE_ROOT:-$HOME/GithubRepo/XenonLive}
+XLIVE_LAUNCHER_ROOT=${CZ_XLIVE_LAUNCHER_ROOT:-$HOME/GithubRepo/XenonLive_Launcher}
+GAME_ASSETS=${CZ_GAME_ASSETS:-$ROOT/assets}
 
 # shellcheck source=tools/release/container.sh
 . "$ROOT/tools/release/container.sh"
@@ -520,10 +530,142 @@ phase_ffmpeg() {
     cz_step "Check the DLLs" step_ffmpeg_check
 }
 
+# ---- phase 4: the runtime ----------------------------------------------------------
+
+# On the host: XenonRecomp is the Linux tool that has always made ppc/, and the generated
+# C++ does not depend on the target. The two gates are CLAUDE.md's: zero "jump outside
+# function", zero "ERROR:".
+step_ppc() {
+    local recomp=$XENON_ROOT/build/XenonRecomp/XenonRecomp
+    [ -x "$recomp" ] || { echo "FAIL: no Linux XenonRecomp at $recomp" >&2; return 1; }
+    if [ ! -e "$ROOT/assets/game/default.xex" ]; then
+        [ -f "$GAME_ASSETS/game/default.xex" ] || { echo "FAIL: no game at $GAME_ASSETS/game (set CZ_GAME_ASSETS to an assets/ folder)" >&2; return 1; }
+        [ -e "$ROOT/assets" ] && { echo "FAIL: $ROOT/assets exists but has no game/default.xex" >&2; return 1; }
+        ln -s "$GAME_ASSETS" "$ROOT/assets"
+        echo "linked assets/ -> $GAME_ASSETS"
+    fi
+    mkdir -p "$ROOT/ppc"   # XenonRecomp segfaults in fwrite without it
+    local log=$CACHE/xenonrecomp.log
+    (cd "$ROOT/config" && "$recomp" CaseZero.toml "$XENON_ROOT/XenonUtils/ppc_context.h") > "$log" 2>&1 \
+        || { tail -20 "$log"; return 1; }
+    tail -3 "$log"
+    local jumps errors n
+    jumps=$(grep -c "jump outside function" "$log") || true
+    errors=$(grep -c "ERROR:" "$log") || true
+    n=$(ls "$ROOT/ppc" | wc -l)
+    echo "ppc/: $n files; 'jump outside function': $jumps; 'ERROR:': $errors"
+    [ "$jumps" = 0 ] && [ "$errors" = 0 ] || { echo "FAIL: XenonRecomp's gates" >&2; return 1; }
+}
+
+# The runtime's container: the worktree at /src (ppc/ inside it), the sibling checkouts
+# read-only where the configure flags name them, ccache in the cache.
+in_runtime_image() {
+    mkdir -p "$CACHE/home" "$CACHE/ccache"
+    "${CZ_RUN[@]}" --rm -u "$(id -u):$(id -g)" \
+        -e HOME=/cache/home -e CZ_WINSYSROOT=/winsysroot \
+        -e CCACHE_DIR=/cache/ccache -e CCACHE_MAXSIZE=20G -e CCACHE_BASEDIR=/src \
+        -v "$ROOT:/src" -v "$CACHE:/cache" \
+        -v "$XENON_ROOT:/xenon:ro" -v "$XENOS_ROOT:/xenos:ro" \
+        -v "$XLIVE_ROOT:/xlive:ro" -v "$XLIVE_LAUNCHER_ROOT:/xlive_launcher:ro" \
+        -v "$CACHE/$SYSROOT_DIR:/winsysroot:ro" \
+        -v "$CACHE/compiler-rt:/usr/lib/llvm-$LLVM_MAJOR/lib/clang/$LLVM_MAJOR/lib/windows:ro" \
+        -w /src "$IMAGE" "$@"
+}
+
+# releasing.md's Windows configure line, with each prefix where the cross build put it.
+step_runtime_configure() {
+    local d
+    for d in "$XENOS_ROOT/XenosRecomp" "$XLIVE_ROOT/client" "$XLIVE_LAUNCHER_ROOT/overlay" "$CACHE/xenon-build/XenonUtils" "$DEPS/ffmpeg-lgpl/bin"; do
+        [ -d "$d" ] || { echo "FAIL: no $d" >&2; return 1; }
+    done
+    in_runtime_image cmake -S runtime -B /cache/runtime-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_TOOLCHAIN_FILE=/src/tools/release/windows-cross/clang-cl.cmake \
+        -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+        -DXENON_ROOT=/xenon -DXENON_BUILD=/cache/xenon-build -DXENOS_ROOT=/xenos \
+        -DXLIVE_ROOT=/xlive -DXLIVE_LAUNCHER_ROOT=/xlive_launcher \
+        -DCMAKE_PREFIX_PATH="/cache/deps/SDL2-$SDL2_VERSION" -DCZ_SDL2_PREFIX="/cache/deps/SDL2-$SDL2_VERSION" \
+        -DCZ_FFMPEG_PREFIX=/cache/deps/ffmpeg-lgpl \
+        -DVulkan_INCLUDE_DIR=/cache/deps/vulkan/include -DVulkan_LIBRARY=/cache/deps/vulkan/lib/vulkan-1.lib \
+        -DCURL_INCLUDE_DIR="/cache/deps/curl-$CURL_BUILD-win64-mingw/include" \
+        -DCURL_LIBRARY="/cache/deps/curl-$CURL_BUILD-win64-mingw/lib/libcurl.dll.a" \
+        -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF
+}
+
+# -k 0 so one run lists every failure (windows-build-setup.md §6). Only the runtime
+# target: the test programs beside it are not part of the release.
+step_runtime_build() {
+    in_runtime_image bash -c 'ccache -z >/dev/null; cmake --build /cache/runtime-build --target cz_runtime -- -k 0; rc=$?; ccache -s | sed -n "1,12p"; exit $rc'
+}
+
+# What the packager will refuse: an exe whose version block is not VERSION, and imports
+# that are neither staged nor Windows' own. The allowed list is what the zip stages
+# (release_package_windows.ps1) plus the driver's vulkan-1.dll; everything else must be a
+# system DLL, which a Linux machine can only name, so they are listed for reading.
+step_runtime_check() {
+    local version
+    version=$(head -1 "$ROOT/VERSION" | tr -d '[:space:]')
+    in_runtime_image bash -c '
+        set -e
+        exe=/cache/runtime-build/cz_runtime.exe
+        [ -f "$exe" ] || { echo "FAIL: no $exe"; exit 1; }
+        file "$exe"
+        ls -l "$exe"
+        v=$(strings -el "$exe" | grep -A1 -x ProductVersion | tail -1)
+        echo "ProductVersion: $v (VERSION: '"$version"')"
+        [ "$v" = "'"$version"'" ] || { echo "FAIL: the version block does not match VERSION"; exit 1; }
+        echo "imports:"
+        llvm-readobj --coff-imports "$exe" | sed -n "s/^ *Name: \(.*\.dll\)$/\1/Ip" | sort -fu | sed "s/^/    /"'
+}
+
+# --smoke under Wine with the zip's DLLs beside the exe. It proves the image links and
+# every generated symbol resolves; Wine is not the player's loader (plan §6), so the
+# Windows PC run stays the gate.
+step_runtime_smoke() {
+    local run=$CACHE/runtime-run f
+    mkdir -p "$run"
+    cp "$CACHE/runtime-build/cz_runtime.exe" "$DEPS/SDL2-$SDL2_VERSION/lib/x64/SDL2.dll" \
+        "$DEPS/curl-$CURL_BUILD-win64-mingw/bin/libcurl-x64.dll" "$DEPS/dxc/dxcompiler.dll" \
+        "$DEPS/ffmpeg-lgpl/bin/avcodec-62.dll" "$DEPS/ffmpeg-lgpl/bin/avutil-60.dll" "$run/"
+    for f in $REDIST_DLLS; do cp "$CACHE/redist/$f" "$run/"; done
+    in_image bash -c '
+        export WINEDEBUG=-all WINEPREFIX=/cache/home/wine
+        export WINEDLLOVERRIDES="vcruntime140,vcruntime140_1,msvcp140,msvcp140_2,msvcp140_atomic_wait=n"
+        Xvfb :99 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 &
+        for i in $(seq 50); do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.1; done
+        out=$(DISPLAY=:99 timeout 300 wine /cache/runtime-run/cz_runtime.exe --smoke 2>&1); rc=$?
+        echo "$out" | tail -15
+        echo "exit code $rc"
+        [ $rc = 0 ] && echo "$out" | grep -q "OK: every generated symbol resolved"'
+}
+
+phase_runtime() {
+    need_phase0
+    local f
+    for f in "$CACHE/xenon-build/XenonUtils/XenonUtils.lib" "$DEPS/ffmpeg-lgpl/bin/avcodec-62.dll" "$DEPS/vulkan/lib/vulkan-1.lib"; do
+        [ -f "$f" ] || cz_die "no $f: run phases 1 to 3 first (deps, xenon, ffmpeg)"
+    done
+    cz_container_init
+    cz_progress_init "$CACHE/progress.html" "Windows cross build, phase 4: cz_runtime.exe" \
+        "Build the container image" \
+        "Regenerate ppc/ (XenonRecomp)" \
+        "Configure the runtime" \
+        "Build cz_runtime.exe" \
+        "Check the exe's version and imports" \
+        "Run --smoke under Wine"
+    trap cz_progress_done EXIT
+    cz_step "Build the container image" step_image
+    cz_step "Regenerate ppc/ (XenonRecomp)" step_ppc
+    cz_step "Configure the runtime" step_runtime_configure
+    cz_step "Build cz_runtime.exe" step_runtime_build
+    cz_step "Check the exe's version and imports" step_runtime_check
+    cz_step "Run --smoke under Wine" step_runtime_smoke
+}
+
 case ${1:-} in
+    runtime) phase_runtime ;;
     probe) phase_probe ;;
     deps) phase_deps ;;
     xenon) phase_xenon ;;
     ffmpeg) phase_ffmpeg ;;
-    *) echo "usage: $0 probe|deps|xenon|ffmpeg" >&2; exit 2 ;;
+    *) echo "usage: $0 probe|deps|xenon|ffmpeg|runtime" >&2; exit 2 ;;
 esac

@@ -1,7 +1,6 @@
 # Building the Windows release on Linux: a plan
 
-> **Status (2026-12-29): phases 0 to 3 passed on Linux; the Windows PC runs of the two
-> probes are owed.**
+> **Status (2026-12-29): phases 0 to 4 passed on Linux; their Windows PC runs are owed.**
 >
 > Phase 0:
 > `CZ_ACCEPT_MS_LICENSE=1 tools/release_build_windows_cross.sh probe` builds the image
@@ -35,8 +34,17 @@
 > image); the DLL version resources need the SDK headers, passed by
 > `tools/release/windows-cross/windres.sh` because "Windows Kits" has a space no make
 > recipe survives; and make must run with `V=1`, or quiet mode exports a rewritten `AR`
-> ("@printf ...") to `compat/windows/makedef`. The rest of this section is the plan as
-> written. Each phase
+> ("@printf ...") to `compat/windows/makedef`.
+>
+> **Phase 4 passed on Linux (2026-12-29); the Windows PC run is owed.** `runtime`
+> regenerates `ppc/` (231 files, zero `jump outside function`, zero `ERROR:`, identical to
+> another checkout's from the same commit), configures with releasing.md's Windows flags
+> and builds `cz_runtime.exe` in 812 s on 3 cores of an Intel N150 (no cache). The exe
+> is 29.9 MB, its ProductVersion is VERSION's, every import outside Windows is a DLL the
+> zip stages or `vulkan-1.dll`, and `--smoke` under Wine prints "OK: every generated symbol
+> resolved" over 58,287 mapping entries. ccache counted all 230 compiles as cacheable with
+> clang-cl. A worktree has no game, so `CZ_GAME_ASSETS` names another checkout's `assets/`
+> and the script links it. The rest of this section is the plan as written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
 > its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
 

@@ -5,8 +5,8 @@
 # WHY A FILE AND NOT A SERVER. A browser opening a file:// page cannot fetch another local
 # file, so a page that polls a JSON status would need a web server running beside the
 # build. A page that is rewritten whole, with <meta http-equiv="refresh">, needs nothing.
-# When the build ends, the last rewrite drops the refresh, so the page stays still and
-# shows the result.
+# When the build ends, the last rewrite slows the refresh to 10 s rather than dropping
+# it, so a tab left open picks up the next run.
 #
 #   cz_progress_init <html> <title> <step name>...   declare every step up front, so the
 #                                                    page shows what is still to come
@@ -52,7 +52,10 @@ _cz_progress_render() {   # live | final
     now=$(date +%s)
     {
         echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-        [ "$1" = live ] && echo '<meta http-equiv="refresh" content="2">'
+        # A finished page still reloads, more slowly, so a tab left open from one run
+        # follows the next run of any phase (they share the file).
+        if [ "$1" = live ]; then echo '<meta http-equiv="refresh" content="2">'
+        else echo '<meta http-equiv="refresh" content="10">'; fi
         echo "<title>$CZ_PROGRESS_TITLE</title><style>"
         cat <<'CSS'
 :root { color-scheme: light dark; --ok: #2e8b57; --bad: #c0392b; --run: #2f6fdb; --dim: #888; }
@@ -83,6 +86,16 @@ CSS
             echo "<tr class=$state><td class=mark>$mark</td><td>$name</td><td class=state>$state</td><td class=time>$took</td><td class=log>${log:+${log##*/}}</td></tr>"
         done < "$CZ_PROGRESS_HTML.state"
         echo '</table>'
+        # A Ninja build prints "[n/N] ..." per finished job: show the latest as a bar.
+        if [ -n "$tail_log" ] && [ -f "$tail_log" ]; then
+            local frac done_n total
+            frac=$(grep -oE '^\[[0-9]+/[0-9]+\]' "$tail_log" | tail -1 | tr -d '[]') || true
+            if [ -n "$frac" ]; then
+                done_n=${frac%/*}; total=${frac#*/}
+                echo "<h2>$tail_name: $done_n of $total build steps ($((100 * done_n / total))%)</h2>"
+                echo "<progress max=$total value=$done_n style='width:100%;height:1.2rem'></progress>"
+            fi
+        fi
         if [ -n "$tail_log" ] && [ -f "$tail_log" ]; then
             echo "<h2>Last 40 lines of: $tail_name</h2><pre>"
             tail -n 40 "$tail_log" | _cz_html_escape
