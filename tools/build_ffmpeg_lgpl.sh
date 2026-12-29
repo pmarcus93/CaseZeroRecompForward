@@ -51,7 +51,7 @@
 # builds the same DLLs with clang-cl and lld-link, inside the cross-build container
 # (tools/release_build_windows_cross.sh, its ffmpeg step). configure recognises clang-cl as an
 # MSVC-style compiler, so the result has the same names and layout as the MSYS2 build:
-# bin/avcodec-62.dll, lib/avcodec.lib. CZ_WINSYSROOT names the xwin layout.
+# bin/avcodec-62.dll, bin/avcodec.lib. CZ_WINSYSROOT names the xwin layout.
 #
 # Usage:  tools/build_ffmpeg_lgpl.sh [prefix]     (default: thirdparty/ffmpeg-lgpl)
 set -euo pipefail
