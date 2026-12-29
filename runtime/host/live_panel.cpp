@@ -858,6 +858,17 @@ void DrawFrameGraph(float height)
         ImGui::Text("Frame time: median %.1f ms (%.0f fps), worst %.1f ms, %d long (red). %s",
                     median, 1000 / median, *std::max_element(all.begin(), all.end()), slow,
                     g.source == PacingGraph::Source::Display ? "As displayed." : "As presented.");
+#if defined(__APPLE__)
+    int late[4] = {};
+    for (const PacingGraph::Sample& s : g.frames)
+        ++late[int(s.late)];
+    if (g.source == PacingGraph::Source::Display)
+        ImGui::Text("Late because of: the game %d, the GPU %d, the screen (ready in time) %d",
+                    late[int(LateFrame::Game)], late[int(LateFrame::Gpu)],
+                    late[int(LateFrame::Screen)]);
+    else
+        ImGui::TextDisabled("macOS gives no display times now, so a drop on the screen can be missing");
+#endif
     const Plot p = MakePlot("frames", height, top);
     ImGui::PushClipRect(p.at, p.at + p.size, true);
     const int by = std::max(1, int(std::ceil(ImGui::GetFontSize() * 1.6f /
@@ -905,6 +916,8 @@ void DrawFrameGraph(float height)
             if (xOf(s.atNs) >= hx)
             {
                 text = Ms(s.ms) + " ms, " + Ms(double(g.now - s.atNs) / 1e9) + " s ago";
+                if (s.late != LateFrame::No)
+                    text += std::string("\n") + LateFrame_Text(s.late);
                 break;
             }
         for (const Mark& m : g.marks)

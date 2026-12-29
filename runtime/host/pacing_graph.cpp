@@ -23,10 +23,11 @@ struct Ring
     int next = 0;
     int count = 0;
     std::chrono::steady_clock::time_point last{};
-    void Add(double v)
+    void Add(double v, int64_t atNs, LateFrame late)
     {
         last = std::chrono::steady_clock::now();
-        at[next] = { std::chrono::nanoseconds(last.time_since_epoch()).count(), float(v) };
+        at[next] = { atNs ? atNs : std::chrono::nanoseconds(last.time_since_epoch()).count(),
+                     float(v), late };
         next = (next + 1) % kKeep;
         count = std::min(count + 1, kKeep);
     }
@@ -45,12 +46,12 @@ std::atomic<int> g_forced{ getenv("CZ_PACING_GRAPH") ? 1 : -1 };
 
 }   // namespace
 
-void AddSample(double ms, Source src)
+void AddSample(double ms, Source src, int64_t atNs, LateFrame late)
 {
     if (!(ms > 0.0) || ms > 1000.0)
         return;
     std::lock_guard<std::mutex> lock(g_mutex);
-    (src == Source::Display ? g_display : g_cpu).Add(ms);
+    (src == Source::Display ? g_display : g_cpu).Add(ms, atNs, late);
 }
 
 Source Recent(double seconds, std::vector<Sample>& out)
@@ -71,14 +72,19 @@ Source Recent(double seconds, std::vector<Sample>& out)
     return src;
 }
 
-Source Last(size_t most, std::vector<float>& out)
+Source Last(size_t most, std::vector<float>& out, int (&late)[4])
 {
     out.clear();
+    std::fill(std::begin(late), std::end(late), 0);
     std::lock_guard<std::mutex> lock(g_mutex);
     const Source src = g_display.Flowing() ? Source::Display : Source::Cpu;
     const Ring& r = src == Source::Display ? g_display : g_cpu;
     for (int i = std::min(r.count, int(most)); i > 0; --i)
-        out.push_back(r.at[(r.next - i + Ring::kKeep) % Ring::kKeep].ms);
+    {
+        const Sample& s = r.at[(r.next - i + Ring::kKeep) % Ring::kKeep];
+        out.push_back(s.ms);
+        ++late[int(s.late)];
+    }
     return src;
 }
 

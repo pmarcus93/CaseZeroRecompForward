@@ -2,6 +2,12 @@
 
 Releases of **Case Zero Recomp Forward**, newest first.
 
+## [Unreleased]
+
+- On Mac, the performance panel (F6) now shows when each frame really reached the screen. Before, it
+  could miss a dropped frame. A new line says whether late frames were the game, the graphics chip or
+  the screen.
+
 ## [1.6.0] - 2026-12-28
 
 For Windows, macOS, Linux and the Steam Deck.

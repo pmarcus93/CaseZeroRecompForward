@@ -9,12 +9,15 @@
 // exactly the defect it exists to show. So the samples come from VK_KHR_present_wait (the
 // moment a present completed on the display, gpu/vk_renderer.cpp's waiter thread). Where
 // the device has no present_wait the graph falls back to present-call intervals and says
-// so, so it is never mistaken for the display's.
+// so, so it is never mistaken for the display's. On macOS and iPadOS present_wait ends when the
+// GPU does, so there the samples are Metal's own display times (host/shown_frames.h).
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include "shown_frames.h"
 
 namespace PacingGraph
 {
@@ -22,11 +25,12 @@ namespace PacingGraph
 enum class Source
 {
     Cpu,       // interval between present calls
-    Display,   // interval between present_wait completions
+    Display,   // interval between the times the display showed them
 };
 
-// Record one frame interval in milliseconds. Any thread.
-void AddSample(double ms, Source src);
+// Record one frame interval in milliseconds. Any thread. `atNs` is when the frame ended
+// (steady_clock), 0 = now; `late` is whose fault a late one is, where that is known.
+void AddSample(double ms, Source src, int64_t atNs = 0, LateFrame late = LateFrame::No);
 
 // The samples of the last seconds, oldest first, and which source they came from: the display's
 // whenever they are flowing.
@@ -34,10 +38,12 @@ struct Sample
 {
     int64_t atNs;     // steady_clock, when the frame ended
     float ms;
+    LateFrame late = LateFrame::No;
 };
 Source Recent(double seconds, std::vector<Sample>& out);
 // The same by count, for the performance panel: the last `most` intervals in ms, oldest first.
-Source Last(size_t most, std::vector<float>& out);
+// `late` counts them by cause, indexed by LateFrame.
+Source Last(size_t most, std::vector<float>& out, int (&late)[4]);
 
 // CZ_PACING_LOG=<file>: the same samples the graph is fed, one line each, so a run can be
 // judged offline with the graph's own rules (tools/title_bench.py reads it). Free when
@@ -46,8 +52,8 @@ Source Last(size_t most, std::vector<float>& out);
 //       a present call (render thread). cpu_ms is the interval since the previous
 //       present call, -1 on the first; present_id is 0 when present_wait is off.
 //   D t_ms present_id ms
-//       that present reaching the display (present_wait waiter): ms is the interval the
-//       graph plots.
+//       that present reaching the display (present_wait waiter; on Apple systems Metal's time,
+//       reported some frames later): ms is the interval the graph plots.
 //   X t_ms present_id
 //       the wait for that present timed out or failed: the interval chain restarts, and
 //       the next D line's interval is measured from a later present.

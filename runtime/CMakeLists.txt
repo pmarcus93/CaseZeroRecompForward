@@ -479,6 +479,7 @@ add_executable(cz_runtime
     gpu/imgui_layer.cpp              # ...drawn over the finished frame
     host/perf_panel.cpp              # the F6 performance panel, drawn with it too...
     host/pacing_graph.cpp            # ...its frame times...
+    host/shown_frames.cpp            # ...which of them are real on a Mac, and why one is late...
     host/perf_stats.cpp              # ...and its CPU, GPU, memory and heat readings
     host/settings.cpp                # part 60: the PC options screen's persistent store
     host/ui_font.cpp                 # the 5x7 glyphs every host-drawn screen shares
@@ -951,6 +952,13 @@ add_executable(present_pacing_test
     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/present_pacing_test.cpp
     gpu/present_pacing.cpp)
 target_include_directories(present_pacing_test PRIVATE gpu)
+
+# THE DISPLAY TIMES' CHECK (tools/shown_frames_test.cpp): real ones told from made-up ones, and the
+# cause of a late frame. Exit 1 = a prediction failed.
+add_executable(shown_frames_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/shown_frames_test.cpp
+    host/shown_frames.cpp)
+target_include_directories(shown_frames_test PRIVATE host)
 
 # THE REFRESH-AWARE CAPS' CHECK (tools/refresh_caps_test.cpp): the rung lists, the snap
 # and the menu stepping. Exit 1 = a prediction failed.

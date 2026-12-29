@@ -1294,8 +1294,8 @@ CZ_HITCH_LOG=path        WHY a frame was late (runtime/cpu/hitch_recorder.h). Fo
                          folder gets one timestamped file per run. Read it with
                          `tools/hitch_report.py <log>`, which has a --selftest. Names that
                          start with `cz:` are places we time and the title does not.
-                         On macOS the display times are when a present was handed over, not
-                         when it was shown: use CZ_VK_PACE_TRACE for that
+                         On macOS the display times were the GPU's end until 2026-12-29;
+                         since then they are real, and missing while macOS gives none
                          A renderer, audio or file wait of 3 ms or more also logs which guest
                          functions asked for it (not on Windows: no symbol lookup there yet).
                          Cost, one run each way at the crowd: +0.2 ms of Main Thread CPU a
@@ -5791,7 +5791,8 @@ frames held the most common number of refreshes, red ones any other. (Blue was g
 2026-12-28, and "green" in the measurements below and in `title_bench.py` means the same.) The
 texts are renewed four times a second.
 
-The intervals are DISPLAY times from `VK_KHR_present_wait`, not present-call times: a
+The intervals are DISPLAY times from `VK_KHR_present_wait` (on macOS Metal's own, with a line that
+counts the late frames by cause: `present-pacing.md` §10), not present-call times: a
 capped game calls present on a perfectly even beat while the display shows those frames
 unevenly, so a present-call graph would draw a flat line over exactly the defect it is
 for. Without present_wait (a driver that does not offer it, or the control below) the
@@ -5827,8 +5828,9 @@ positive control, on the M4 Pro into a 75 Hz LG ultrawide, did NOT fail: a 60 fp
 (the graph shows CAP 63, the vblank period rounded) scored 99.84% green at a steady
 16.0 ms display interval. A fixed 75 Hz scanout cannot show a frame for 16 ms, so either
 that display was running variable refresh or MoltenVK's present_wait completion is not
-the scanout time. Not resolved. Until it is, a green line on macOS is not evidence of
-even pacing on the glass; on a new Windows or Linux machine, run the same control
+the scanout time. **Resolved 2026-12-29: it was the second.** It ends when the GPU does, so on macOS
+the graph now uses Metal's own times instead (`present-pacing.md` §10), and every F6 graph and
+`title_bench.py` score from macOS before that date is about the GPU, not the glass. On a new Windows or Linux machine, run the same control
 (`--env CZ_FPS_CAP=60` on a refresh 60 does not divide) and see red before trusting green.
 
 **Windows positive control, passed (2026-12-21).** The i5-13420H / RTX 4050 laptop, the
