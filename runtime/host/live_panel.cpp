@@ -1593,6 +1593,7 @@ void TakeInput(ImGuiIO& io)
         switch (i.kind)
         {
             case Input::Move:
+                io.MouseDrawCursor = i.drawn;
                 io.AddMousePosEvent(i.x * io.DisplaySize.x, i.y * io.DisplaySize.y);
                 break;
             case Input::Button: io.AddMouseButtonEvent(i.code, i.down); break;
@@ -1625,15 +1626,19 @@ void Build(float scale)
         Unsettle();
         return;
     }
+    ImGui::GetStyle().MouseCursorScale = scale;
+    const bool touchpad = ImGui::GetIO().MouseDrawCursor;
+    bool keep = true;
     const auto place = [&](float x, float y, float w, float h) {
         ImGui::SetNextWindowPos(ImVec2(x * scale, y * scale), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(w * scale, h * scale), ImGuiCond_FirstUseEver);
     };
     place(16, 16, 440, 700);
-    if (ImGui::Begin("Live panel", nullptr, ImGuiWindowFlags_NoCollapse))
+    if (ImGui::Begin("Live panel", &keep, ImGuiWindowFlags_NoCollapse))
     {
         if (g_note.empty())
-            ImGui::TextDisabled("F5 closes. The controller still plays the game.");
+            ImGui::TextDisabled(touchpad ? "A press with two fingers closes. Two fingers scroll."
+                                         : "F5 closes. The controller still plays the game.");
         else
             ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.7f, 1), "%s", g_note.c_str());
         ImGui::PushItemWidth(ImGui::GetFontSize() * 13);
@@ -1695,6 +1700,11 @@ void Build(float scale)
         if (ImGui::Begin("Graphs", &g_graphs, ImGuiWindowFlags_NoCollapse))
             DrawGraphs();
         ImGui::End();
+    }
+    if (!keep)           // the title bar's X
+    {
+        g_open = false;
+        Unsettle();
     }
     g_wantsText = ImGui::GetIO().WantTextInput;
     g_busy = ImGui::IsAnyItemActive() ||

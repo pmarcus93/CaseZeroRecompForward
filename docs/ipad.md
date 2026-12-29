@@ -27,6 +27,12 @@ for d in game shader_spv; do
 done
 ```
 
+The app carries `prewarm.keys`, the list of pipelines the other packages ship, and builds them in the
+background from launch. Until 2026-12-29 it did not: in one session from that day 333 pipelines were
+compiled during play, and all 471 the session used are on the list. How long the first launch
+takes to build them is not measured yet. On Apple systems these threads run at normal priority
+(`ThreadBudget_SetLowPriority` does nothing there), so they compete with the game until they are done.
+
 The app carries the button icons (`kbm_chips`, `pad_chips`). It needs both to show a PlayStation
 or Nintendo pad's own buttons: `game_kbm` holds the table the icons are swapped by, and is only
 generated when `kbm_chips` is there. Checked on the iPad on 2026-12-24: How to Play and the settings
@@ -35,6 +41,23 @@ panel in all three layouts, with synthetic input and no controller connected.
 `tools/run_ios.sh <device id> <out dir> [seconds] [KEY=VALUE ...]` runs it with the log on the
 Mac and takes a screenshot. The app also writes `cz_runtime.log` in its Documents folder. An
 app signed with a free Apple ID stops opening after 7 days; install it again to renew it.
+
+### The debug panels, without a keyboard
+
+`CZ_DEV=1` in front of the build command makes an app that opens with the live panel
+(`live-panel.md`) and the game's own debug menus on. A normal build has them off. A DualSense's or
+DualShock 4's touchpad does the work of F5 and the mouse:
+
+| on the touchpad | does |
+|---|---|
+| press | opens the panel; while it is open, clicks |
+| slide one finger | moves the pointer |
+| slide two fingers | scrolls |
+| press with two fingers | closes the panel |
+
+The panel's Settings tab, under Tools, has buttons for the level jump (F2, at the title screen) and
+the debug menu (F4). In the F4 menu the d-pad selects, Cross uses and Circle goes back, and closes it from
+its first page. A press on the touchpad closes it from anywhere.
 
 ## Measuring it
 

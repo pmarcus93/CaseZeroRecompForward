@@ -1962,6 +1962,14 @@ void DebugTunables_PumpDebugMenu(PPCContext& ctx, uint8_t* base)
         index >= g_debugMenuVisibleNodes.size())
         return;
 
+    if (action == -3)   // the controller's B: back, and out of the menu from its first page
+    {
+        if (g_currentMenu != -1)
+            ShowDebugMenuRoot(base);
+        else
+            DebugTunables_ToggleFullDebugMenu(ctx, base);
+        return;
+    }
     const uint32_t node = g_debugMenuVisibleNodes[index];
     const char* label = g_debugMenuBaseLabels[index].c_str();
     if (action == -1 && g_currentMenu != -1)
