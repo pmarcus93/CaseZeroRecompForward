@@ -10,7 +10,9 @@ change only when `ppc/` is regenerated, yet every new build directory used to co
   copied from the cache. `-DCZ_COMPILER_CACHE=OFF` turns this off, and `CCACHE_DISABLE=1` skips
   the cache for one command.
 - **Without it**, the image uses a precompiled header (`-DCZ_PPC_PCH=OFF` turns it off).
-- **On Windows neither is used.** They have not been tested with `clang-cl`.
+- **On Windows neither is used.** They have not been tested with a native `clang-cl` build.
+  The cross build on Linux (`windows-cross-build-plan.md`) sets ccache as its own launcher
+  with `clang-cl`: a cleaned rebuild took 41 s instead of 812 s, 338 of 339 compiles hit.
 
 The Linux release container has its own `ccache` settings (`releasing.md`) and keeps them.
 

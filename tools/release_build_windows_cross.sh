@@ -592,9 +592,16 @@ step_runtime_configure() {
 }
 
 # -k 0 so one run lists every failure (windows-build-setup.md §6). Only the runtime
-# target: the test programs beside it are not part of the release.
+# target: the test programs beside it are not part of the release. CZ_RUNTIME_CLEAN=1
+# cleans the build directory first, so every object is asked of ccache (a release builds
+# from the tag, and this is how to see what the cache saves).
 step_runtime_build() {
-    in_runtime_image bash -c 'ccache -z >/dev/null; cmake --build /cache/runtime-build --target cz_runtime -- -k 0; rc=$?; ccache -s | sed -n "1,12p"; exit $rc'
+    in_runtime_image bash -c '
+        ccache -z >/dev/null
+        [ "'"${CZ_RUNTIME_CLEAN:-}"'" = 1 ] && cmake --build /cache/runtime-build --target clean
+        cmake --build /cache/runtime-build --target cz_runtime -- -k 0; rc=$?
+        ccache -s | sed -n "1,12p"
+        exit $rc'
 }
 
 # What the packager will refuse: an exe whose version block is not VERSION, and imports

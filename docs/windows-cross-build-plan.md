@@ -44,7 +44,11 @@
 > zip stages or `vulkan-1.dll`, and `--smoke` under Wine prints "OK: every generated symbol
 > resolved" over 58,287 mapping entries. ccache counted all 230 compiles as cacheable with
 > clang-cl. A worktree has no game, so `CZ_GAME_ASSETS` names another checkout's `assets/`
-> and the script links it. The rest of this section is the plan as written. Each phase
+> and the script links it. After rebasing onto master (#93, which leaves Windows compile
+> commands unchanged), `CZ_RUNTIME_CLEAN=1` rebuilt the runtime from a cleaned directory in
+> 41 s instead of 812 s: ccache hit 338 of 339 cacheable compiles (the miss is most likely
+> `host/project_version.cpp`, whose build string names the commit); its 20 uncacheable
+> calls had no input file. The exe passed the same checks and `--smoke`. The rest of this section is the plan as written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
 > its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
 
