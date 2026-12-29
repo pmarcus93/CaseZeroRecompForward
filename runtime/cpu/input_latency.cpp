@@ -9,6 +9,7 @@
 //                  It counts how long the button is held, and the gap between two taps, IN SAMPLES.
 //   sub_82804AF8   once a frame: those sources become the ones the game reads, 48 bytes each from
 //                  +8 (+8 how many samples the last press or pause was, +25 pressed, +26 let go).
+//                  Until then they are filled at +4568.
 #include "input_latency.h"
 
 #include <atomic>
@@ -26,6 +27,7 @@ namespace
 {
 constexpr uint32_t kUserIndex = 9236, kPendingCount = 9132, kPendingSamples = 9876;
 constexpr uint32_t kSampleBytes = 16, kSourceBytes = 48, kSourceX = 77;
+constexpr uint32_t kRawSources = 4568, kSourceCount = 95;
 constexpr uint32_t kQuickSamples = 20;   // the title's limit for a quick release
 constexpr uint32_t kTimeStep = 80, kYaw = 112, kPitch = 116, kStaysBehind = 0x82A570B0;
 
@@ -58,7 +60,9 @@ static uint32_t Buttons(uint8_t* base, uint32_t sample)
 // THE NUMBER OF SAMPLES IS THE TITLE'S CLOCK. A press counts as quick when it was let go within
 // 20 of them, and only X has a command that asks. An extra sample every frame made that clock run
 // faster, by more the higher the frame rate, so an ordinary tap of X came out too long. So the new
-// sample takes the place of the one before it, and is one more only when a button changed.
+// sample takes the place of the one before it, and is one more only when a button changed. A frame
+// with nothing queued (shorter than the title's poll) still gets it, for the sticks, but uncounted.
+static bool g_uncounted = false;         // under the title's input lock, like all of this
 void InputLatency_BeforeTake(PPCContext& ctx, uint8_t* base, uint32_t pad)
 {
     static const int mode = [] {
@@ -84,18 +88,50 @@ void InputLatency_BeforeTake(PPCContext& ctx, uint8_t* base, uint32_t pad)
         return;
 
     // The title holds its input lock around this and around its own poll, so nothing else is here.
+    g_uncounted = false;
     static uint32_t taken = 0;           // the buttons of the last sample the title took
     const uint32_t fresh = pad + kPendingSamples + queued * kSampleBytes;
     const uint32_t before = queued ? Buttons(base, fresh - kSampleBytes) : taken;
     if (Buttons(base, fresh) == before)
     {
-        // With nothing queued (a frame shorter than the title's poll) the frame gets no sample,
-        // which is what it got before this port read it afresh.
+        g_uncounted = queued == 0;
         for (uint32_t i = 0; queued && i < kSampleBytes; i += 4)
             PPC_STORE_U32(fresh - kSampleBytes + i, PPC_LOAD_U32(fresh + i));
-        PPC_STORE_U32(pad + kPendingCount, queued);
+        if (queued)
+            PPC_STORE_U32(pad + kPendingCount, queued);
     }
     taken = Buttons(base, fresh);
+}
+
+// The title turns one sample into its sources. For an uncounted one its counters are put back: how
+// long the source is held (+4), its two repeats (+27, +28), its taps and their gap (+32, +36). A
+// source that changed with this sample (a stick crossing half way) keeps what the title wrote.
+void InputLatency_Convert(PPCContext& ctx, uint8_t* base, void (*convert)(PPCContext&, uint8_t*))
+{
+    const uint32_t pad = ctx.r3.u32;
+    if (!g_uncounted || PPC_LOAD_U32(pad + kUserIndex) != 0)
+        return convert(ctx, base);
+    g_uncounted = false;
+    struct Counters { uint32_t held, taps, gap; uint8_t down, repeat, fast; } was[kSourceCount];
+    const auto source = [&](uint32_t i) { return pad + kRawSources + i * kSourceBytes; };
+    for (uint32_t i = 0; i < kSourceCount; ++i)
+    {
+        const uint32_t s = source(i);
+        was[i] = { PPC_LOAD_U32(s + 4), PPC_LOAD_U32(s + 32), PPC_LOAD_U32(s + 36),
+                   PPC_LOAD_U8(s + 24), PPC_LOAD_U8(s + 27), PPC_LOAD_U8(s + 28) };
+    }
+    convert(ctx, base);
+    for (uint32_t i = 0; i < kSourceCount; ++i)
+    {
+        const uint32_t s = source(i);
+        if (PPC_LOAD_U8(s + 24) != was[i].down)
+            continue;
+        PPC_STORE_U32(s + 4, was[i].held);
+        PPC_STORE_U32(s + 32, was[i].taps);
+        PPC_STORE_U32(s + 36, was[i].gap);
+        PPC_STORE_U8(s + 27, was[i].repeat);
+        PPC_STORE_U8(s + 28, was[i].fast);
+    }
 }
 
 // How long the title thought each press of X was, next to how long it was: the check for the above.

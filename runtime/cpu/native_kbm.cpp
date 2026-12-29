@@ -1079,7 +1079,7 @@ PPC_FUNC(sub_828070E0)
 {
     const uint32_t self = ctx.r3.u32;
     const uint32_t ringIdx = ctx.r4.u32;
-    __imp__sub_828070E0(ctx, base);
+    InputLatency_Convert(ctx, base, __imp__sub_828070E0);
     if (!NativeKbm_Active())
         return;
     if (self && self == LoadU32(base, kPortMap))

@@ -34,8 +34,10 @@ nothing now and then while A always jumped, which is how it was reported (2026-1
 had no part in it. The menus' held directions (`ACCELREPEAT`) also repeated too soon.
 
 Now the new sample takes the place of the one before it, and is one more only when a button changed.
-In a frame with nothing queued (above about 100 fps) and no change it is dropped, so there the stick
-can be as old as the title's own last poll. Predicted: the same counts as the title alone, at every
+In a frame with nothing queued (above about 100 fps) and no change it is converted for the sticks and
+the title's counters are put back after (`InputLatency_Convert`), so it is not counted. Until that was
+added it was dropped: at a 240 fps cap a push of the right stick waited 4.0 ms (median of 24, worst
+8.1) to be taken, against 0.0 (worst 3.2) now, with 24 of 24 quick taps in both. Predicted: the same counts as the title alone, at every
 frame rate, and a newest reading as fresh as before. Taps of X of 100, 130 and 150 ms, 24 a run,
 headless, how many counted as quick:
 
