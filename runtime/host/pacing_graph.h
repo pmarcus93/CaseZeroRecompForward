@@ -12,6 +12,7 @@
 // so, so it is never mistaken for the display's.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
