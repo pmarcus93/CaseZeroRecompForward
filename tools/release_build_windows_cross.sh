@@ -14,6 +14,10 @@
 #   probe    phase 0: the image, the CRT and SDK, compiler-rt, and a small program that
 #            uses what cz_runtime.exe uses (tools/release/windows-cross/probe), built,
 #            inspected and run under Wine
+#   deps     phase 1: SDL2, libcurl, the Vulkan headers and import library, and DXC, each
+#            pinned by SHA-256, then a program that links and loads all four the way the
+#            runtime does (tools/release/windows-cross/deps_probe), run under Wine.
+#            Needs phase 0's cache.
 #
 # Every run writes a progress page, thirdparty/wincross/progress.html, that a browser
 # reloads by itself (tools/release/windows-cross/progress.sh); CZ_OPEN_PROGRESS=1 opens it.
@@ -39,6 +43,27 @@ SDK_VERSION=${CZ_WIN_SDK_VERSION:-10.0.22621}
 # The cache folder of the layout. A change to the splat options gets a new name rather than
 # a removal of the old one.
 SYSROOT_DIR=winsysroot-msarch
+
+# Phase 1's downloads, the versions the Windows build laptop uses (windows-build-setup.md,
+# releasing.md). The hashes were recorded from the first download (2026-12-29).
+SDL2_VERSION=2.32.10
+SDL2_ZIP=SDL2-devel-$SDL2_VERSION-VC.zip
+SDL2_URL=https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/$SDL2_ZIP
+SDL2_SHA256=af347939395a58b365846aaea27391e69f9ec9d4dd650d6ac40802159b418a6e
+CURL_BUILD=8.24.0_4
+CURL_ZIP=curl-$CURL_BUILD-win64-mingw.zip
+CURL_URL=https://curl.se/windows/dl-$CURL_BUILD/$CURL_ZIP
+CURL_SHA256=0dde57adcdb805c3eb0a1200d944527c19c16bddc84c5465ce3efdad7b4e4064
+VULKAN_VERSION=1.4.350
+VULKAN_HEADERS_TGZ=Vulkan-Headers-$VULKAN_VERSION.tar.gz
+VULKAN_HEADERS_URL=https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$VULKAN_VERSION.tar.gz
+VULKAN_HEADERS_SHA256=6dd105e5cc7ddab6e7b611ae2c1872740d1727557cc8bf9daf13d6de1e4b3999
+VULKAN_DEF=vulkan-1-$VULKAN_VERSION.def
+VULKAN_DEF_URL=https://raw.githubusercontent.com/KhronosGroup/Vulkan-Loader/v$VULKAN_VERSION/loader/vulkan-1.def
+VULKAN_DEF_SHA256=9ba339b7f5ee2df28487698a6840ecf095fac58b415c2c89ad9f161e9d316378
+# DXC is not downloaded: it is the copy in the patched XenosRecomp checkout, the same file
+# the Windows build ships (windows-build-setup.md §5).
+XENOS_ROOT=${CZ_XENOS_ROOT:-$HOME/GithubRepo/XenosRecomp}
 
 # shellcheck source=tools/release/container.sh
 . "$ROOT/tools/release/container.sh"
@@ -227,7 +252,146 @@ phase_probe() {
     echo "==> phase 0 done. Next: run dist-wincross/cz_cross_probe.exe on a Windows PC; it must end with 'OK: 0 failure(s)'."
 }
 
+# Download $1 to downloads/$2 once and check it against $3.
+fetch_pinned() {
+    local f=$CACHE/downloads/$2
+    mkdir -p "$CACHE/downloads"
+    [ -f "$f" ] || { curl -fL --retry 3 -o "$f.part" "$1" && mv "$f.part" "$f"; }
+    local got
+    got=$(cz_sha256 "$f")
+    if [ "$got" != "$3" ]; then echo "FAIL: $2 is $got, expected $3" >&2; return 1; fi
+    echo "sha256 $got  $2 (pinned)"
+}
+
+DEPS=$CACHE/deps
+
+step_sdl2() {
+    fetch_pinned "$SDL2_URL" "$SDL2_ZIP" "$SDL2_SHA256"
+    mkdir -p "$DEPS"
+    unzip -q -o "$CACHE/downloads/$SDL2_ZIP" -d "$DEPS"
+    local d=$DEPS/SDL2-$SDL2_VERSION
+    # The runtime finds SDL2 through sdl2-config.cmake; the packager looks in lib\x64.
+    for f in cmake/sdl2-config.cmake include/SDL.h lib/x64/SDL2.lib lib/x64/SDL2.dll; do
+        [ -f "$d/$f" ] || { echo "FAIL: no $f in $SDL2_ZIP" >&2; return 1; }
+    done
+    file "$d/lib/x64/SDL2.dll" | grep -q "PE32+.*x86-64" || { echo "FAIL: SDL2.dll is not x86-64" >&2; return 1; }
+    file "$d/lib/x64/SDL2.dll"
+}
+
+step_curl() {
+    fetch_pinned "$CURL_URL" "$CURL_ZIP" "$CURL_SHA256"
+    mkdir -p "$DEPS"
+    unzip -q -o "$CACHE/downloads/$CURL_ZIP" -d "$DEPS"
+    local d=$DEPS/curl-$CURL_BUILD-win64-mingw
+    for f in include/curl/curl.h lib/libcurl.dll.a bin/libcurl-x64.dll COPYING.txt; do
+        [ -f "$d/$f" ] || { echo "FAIL: no $f in $CURL_ZIP" >&2; return 1; }
+    done
+    # The packager ships one licence per library linked into the DLL (dep/*, less trurl).
+    local dir n=0
+    for dir in "$d"/dep/*/; do
+        [ "$(basename "$dir")" = trurl ] && continue
+        ls "$dir" | grep -qE "^(COPYING|LICENSE)" || { echo "FAIL: no licence in $dir" >&2; return 1; }
+        n=$((n + 1))
+    done
+    echo "$n libraries in dep/, each with its licence"
+    file "$d/bin/libcurl-x64.dll"
+}
+
+# Vulkan-Headers for the headers; the import library comes from the loader's own export
+# list, so no Vulkan SDK installer is needed. vulkan-1.dll itself is the GPU driver's.
+step_vulkan() {
+    fetch_pinned "$VULKAN_HEADERS_URL" "$VULKAN_HEADERS_TGZ" "$VULKAN_HEADERS_SHA256"
+    fetch_pinned "$VULKAN_DEF_URL" "$VULKAN_DEF" "$VULKAN_DEF_SHA256"
+    local d=$DEPS/vulkan
+    mkdir -p "$d/lib"
+    tar -xzf "$CACHE/downloads/$VULKAN_HEADERS_TGZ" -C "$d"
+    rm -rf "$d/include" && mv "$d/Vulkan-Headers-$VULKAN_VERSION/include" "$d/include"
+    rm -rf "$d/Vulkan-Headers-$VULKAN_VERSION"
+    in_image llvm-dlltool -m i386:x86-64 -d "/cache/downloads/$VULKAN_DEF" -l /cache/deps/vulkan/lib/vulkan-1.lib
+    local n
+    n=$(in_image llvm-nm /cache/deps/vulkan/lib/vulkan-1.lib | grep -c " T vk") || true
+    echo "vulkan-1.lib: $n vk entry points"
+    [ "$n" -ge 200 ] || { echo "FAIL: expected the loader's 265 exports, found $n" >&2; return 1; }
+}
+
+step_dxc() {
+    local src=$XENOS_ROOT/thirdparty/dxc-bin
+    [ -f "$src/bin/x64/dxcompiler.dll" ] || { echo "FAIL: no $src/bin/x64/dxcompiler.dll (set CZ_XENOS_ROOT)" >&2; return 1; }
+    mkdir -p "$DEPS/dxc"
+    cp "$src/bin/x64/dxcompiler.dll" "$DEPS/dxc/"
+    file "$DEPS/dxc/dxcompiler.dll" | grep -q "PE32+.*x86-64" || { echo "FAIL: dxcompiler.dll is not x86-64" >&2; return 1; }
+    echo "sha256 $(cz_sha256 "$DEPS/dxc/dxcompiler.dll")  dxcompiler.dll (from $src)"
+}
+
+step_deps_probe_build() {
+    in_image bash -c '
+        set -e
+        rm -rf /cache/deps-probe-build
+        cmake -S tools/release/windows-cross/deps_probe -B /cache/deps-probe-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=/src/tools/release/windows-cross/clang-cl.cmake \
+            -DCZ_SDL2_PREFIX=/cache/deps/SDL2-'"$SDL2_VERSION"' \
+            -DVulkan_INCLUDE_DIR=/cache/deps/vulkan/include \
+            -DVulkan_LIBRARY=/cache/deps/vulkan/lib/vulkan-1.lib \
+            -DCURL_INCLUDE_DIR=/cache/deps/curl-'"$CURL_BUILD"'-win64-mingw/include \
+            -DCURL_LIBRARY=/cache/deps/curl-'"$CURL_BUILD"'-win64-mingw/lib/libcurl.dll.a
+        cmake --build /cache/deps-probe-build
+        llvm-readobj --coff-imports /cache/deps-probe-build/cz_cross_deps_probe.exe |
+            sed -n "s/^ *Name: \(.*\.dll\)$/    \1/Ip" | sort -u'
+}
+
+# The DLLs beside the exe as in the zip: SDL2, libcurl, DXC and the MSVC runtime.
+# vulkan-1.dll is Wine's, as on Windows it is the driver's.
+step_deps_probe_wine() {
+    local run=$CACHE/deps-probe-run f
+    mkdir -p "$run"
+    cp "$CACHE/deps-probe-build/cz_cross_deps_probe.exe" "$DEPS/SDL2-$SDL2_VERSION/lib/x64/SDL2.dll" \
+        "$DEPS/curl-$CURL_BUILD-win64-mingw/bin/libcurl-x64.dll" "$DEPS/dxc/dxcompiler.dll" "$run/"
+    for f in $REDIST_DLLS; do cp "$CACHE/redist/$f" "$run/"; done
+    in_image bash -c '
+        export WINEDEBUG=-all WINEPREFIX=/cache/home/wine
+        export WINEDLLOVERRIDES="vcruntime140,vcruntime140_1,msvcp140,msvcp140_2,msvcp140_atomic_wait=n"
+        [ -d "$WINEPREFIX" ] || wineboot --init 2>/dev/null
+        # Under Xvfb: Wine loads Vulkan through its X11 driver, which needs a display.
+        # Xvfb is started by hand, not through xvfb-run: as the container'"'"'s first process
+        # xvfb-run never sees Xvfb'"'"'s ready signal and waits forever (seen 2026-12-29).
+        Xvfb :99 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 &
+        for i in $(seq 50); do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.1; done
+        [ -e /tmp/.X11-unix/X99 ] || { echo "FAIL: Xvfb did not start"; exit 1; }
+        DISPLAY=:99 wine /cache/deps-probe-run/cz_cross_deps_probe.exe'
+    mkdir -p "$ROOT/dist-wincross/deps"
+    cp "$run"/* "$ROOT/dist-wincross/deps/"
+    echo "copied to dist-wincross/deps/, for the run on a Windows PC"
+}
+
+phase_deps() {
+    [ "${CZ_ACCEPT_MS_LICENSE:-}" = 1 ] || cz_die "this builds against Microsoft's CRT and Windows SDK (phase 0).
+  Set CZ_ACCEPT_MS_LICENSE=1 to accept Microsoft's licence and run this again."
+    for f in "$CACHE/$SYSROOT_DIR/.cz-done" "$CACHE/redist/.cz-done" "$CACHE/compiler-rt/clang_rt.builtins-x86_64.lib"; do
+        [ -f "$f" ] || cz_die "no $f: run phase 0 first ($0 probe)"
+    done
+    cz_container_init
+    cz_progress_init "$CACHE/progress.html" "Windows cross build, phase 1: the dependencies" \
+        "Build the container image" \
+        "Fetch SDL2 (libsdl.org Windows build)" \
+        "Fetch libcurl (curl-for-win)" \
+        "Make the Vulkan headers and import library" \
+        "Take DXC from XenosRecomp" \
+        "Build the dependency probe" \
+        "Run the dependency probe under Wine"
+    trap cz_progress_done EXIT
+    cz_step "Build the container image" step_image
+    cz_step "Fetch SDL2 (libsdl.org Windows build)" step_sdl2
+    cz_step "Fetch libcurl (curl-for-win)" step_curl
+    cz_step "Make the Vulkan headers and import library" step_vulkan
+    cz_step "Take DXC from XenosRecomp" step_dxc
+    cz_step "Build the dependency probe" step_deps_probe_build
+    cz_step "Run the dependency probe under Wine" step_deps_probe_wine
+    echo "==> phase 1 done. Next: run dist-wincross/deps/cz_cross_deps_probe.exe on a Windows PC."
+}
+
 case ${1:-} in
     probe) phase_probe ;;
-    *) echo "usage: $0 probe" >&2; exit 2 ;;
+    deps) phase_deps ;;
+    *) echo "usage: $0 probe|deps" >&2; exit 2 ;;
 esac

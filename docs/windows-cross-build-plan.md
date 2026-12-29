@@ -1,6 +1,8 @@
 # Building the Windows release on Linux: a plan
 
-> **Status (2026-12-29): phase 0 passed on Linux; its Windows PC run is owed.**
+> **Status (2026-12-29): phases 0 and 1 passed on Linux; their Windows PC runs are owed.**
+>
+> Phase 0:
 > `CZ_ACCEPT_MS_LICENSE=1 tools/release_build_windows_cross.sh probe` builds the image
 > (clang 23.1.8, xwin 0.10.0), lays out CRT 14.44.17.14 and SDK 10.0.22621, and builds
 > `tools/release/windows-cross/probe`, whose 10 checks all pass under Wine 9.0 with
@@ -8,8 +10,18 @@
 > script: xwin needs `--preserve-ms-arch-notation` for `/winsysroot` (its default `x86_64`
 > folders leave lld-link with no `kernel32.lib`); LLVM's `.tar.zst` needs `zstd --long=31`;
 > Wine 9.0's builtin `msvcp140_2.dll` lacks `__std_smf_hypot3`, so the Wine run uses the
-> real redist DLLs (`WINEDLLOVERRIDES=...=n`). The rest of this section is the plan as
-> written. Each phase
+> real redist DLLs (`WINEDLLOVERRIDES=...=n`).
+>
+> **Phase 1 passed on Linux too (2026-12-29); its Windows PC run is owed.**
+> `tools/release_build_windows_cross.sh deps` pins SDL2 2.32.10 (VC zip), curl-for-win
+> 8.24.0_4, Vulkan-Headers 1.4.350 and the loader's `vulkan-1.def` by SHA-256, makes
+> `vulkan-1.lib` (265 entry points) with `llvm-dlltool`, and takes `dxcompiler.dll` from
+> XenosRecomp. `tools/release/windows-cross/deps_probe` links and loads all four under
+> Wine: 5 of 5 PASS. Learned: SDL2's headers need the runtime's `win_compat.h`
+> (`_m_prefetch`), and curl's must NOT have it (it undefines `far`, which winsock2.h
+> uses), the same split the runtime and XenonLive already have; Wine reaches Vulkan only
+> through its X11 driver, so the Wine steps run under Xvfb, started by hand because
+> `xvfb-run` as PID 1 hangs. The rest of this section is the plan as written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
 > its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
 

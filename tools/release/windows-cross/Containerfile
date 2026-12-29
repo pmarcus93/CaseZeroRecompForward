@@ -6,7 +6,12 @@
 #
 # LLVM comes from apt.llvm.org, which keeps only the newest point release of a major, so
 # the major is the pin. clang-cl, lld-link, llvm-rc, llvm-lib, llvm-mt, llvm-readobj and
-# llvm-dlltool all come from it; /usr/lib/llvm-23/bin goes first on PATH so CMake finds
+# llvm-dlltool all come from it;
+# libvulkan1 and Mesa's lavapipe let Wine's vulkan-1.dll answer without a GPU (the
+# dependency probe, and later the runtime's --smoke). Wine reaches Vulkan only through
+# its X11 driver, so the Wine steps run under Xvfb: without a display Wine logs "Failed
+# to load Wine graphics driver supporting Vulkan" and reports Vulkan 1.0.0.
+# /usr/lib/llvm-23/bin goes first on PATH so CMake finds
 # clang-cl there, and the runtime's compiler-rt glob (../lib/clang/*/lib/windows) then
 # resolves inside the same tree.
 FROM ubuntu:24.04
@@ -18,7 +23,7 @@ ARG XWIN_SHA256=d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl gnupg cmake ninja-build nasm make python3 zip unzip zstd xz-utils \
-        file binutils wine wine64 \
+        file binutils wine wine64 libvulkan1 mesa-vulkan-drivers xvfb xauth \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
