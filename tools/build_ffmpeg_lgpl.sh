@@ -47,6 +47,12 @@
 #   set MSYS2_PATH_TYPE=inherit
 #   vc.bat <msys64>\usr\bin\bash.exe -lc "cd /c/<repo> && tools/build_ffmpeg_lgpl.sh /c/<prefix>"
 #
+# ON LINUX, FOR WINDOWS (docs/windows-cross-build-plan.md, phase 3): CZ_FFMPEG_CROSS=win64
+# builds the same DLLs with clang-cl and lld-link, inside the cross-build container
+# (tools/release_build_windows_cross.sh ffmpeg). configure recognises clang-cl as an
+# MSVC-style compiler, so the result has the same names and layout as the MSYS2 build:
+# bin/avcodec-62.dll, lib/avcodec.lib. CZ_WINSYSROOT names the xwin layout.
+#
 # Usage:  tools/build_ffmpeg_lgpl.sh [prefix]     (default: thirdparty/ffmpeg-lgpl)
 set -euo pipefail
 
@@ -56,7 +62,25 @@ WORK=${CZ_FFMPEG_WORK:-/var/tmp/cz-ffmpeg-build}
 
 # MSVC's DLLs, not a MinGW build: the runtime links the import library with lld-link.
 WINDOWS=""
+CROSS=""
 TOOLCHAIN=""
+if [ "${CZ_FFMPEG_CROSS:-}" = win64 ]; then
+    # --ar=llvm-ar, not llvm-lib: compat/windows/makedef, which writes each DLL's export
+    # list, runs "$AR rcs" and "$NM --defined-only -g" from the environment (the win64
+    # SLIB_CREATE_DEF_CMD does not pass them), so both must be GNU-style and exported.
+    # lld-link reads the GNU-format archive of COFF objects that llvm-ar writes. windres.sh
+    # is llvm-windres with the SDK's headers on its include path (the file says why).
+    WINDOWS=1
+    CROSS=1
+    SYSROOT=${CZ_WINSYSROOT:-/winsysroot}
+    # --host-cc: ffmpeg builds a few tools that run on the BUILD machine during make;
+    # the image has clang for Linux but no gcc, which configure would look for.
+    TOOLCHAIN="--enable-cross-compile --target-os=win64 --arch=x86_64 --host-cc=clang
+        --cc=clang-cl --cxx=clang-cl --ld=lld-link --ar=llvm-ar --nm=llvm-nm --windres=$(cd "$(dirname "$0")" && pwd)/release/windows-cross/windres.sh
+        --extra-cflags=--target=x86_64-pc-windows-msvc --extra-cflags=/winsysroot$SYSROOT
+        --extra-ldflags=/winsysroot:$SYSROOT"
+    export AR=llvm-ar NM=llvm-nm
+fi
 case "$(uname -s)" in
     MSYS*|MINGW*)
         WINDOWS=1
@@ -151,9 +175,12 @@ else
 fi
 
 echo "==> building"
-make -j"$(nproc)" >"$BUILD/make.log" 2>&1 || { tail -40 "$BUILD/make.log"; exit 1; }
+# V=1 in the cross build: the quiet mode rewrites AR as "@printf ...; llvm-ar", and
+# because AR came from the environment make exports that rewritten value to makedef,
+# which then fails with "@printf: not found" (seen 2026-12-29).
+make -j"$(nproc)" ${CROSS:+V=1} >"$BUILD/make.log" 2>&1 || { tail -40 "$BUILD/make.log"; exit 1; }
 rm -rf "$PREFIX"
-make install >>"$BUILD/make.log" 2>&1
+make install ${CROSS:+V=1} >>"$BUILD/make.log" 2>&1
 
 # THE SIZE CHECK, stated as a threshold rather than printed for someone to eyeball.
 # The system build's closure is 120 objects. If ours is anywhere near that, the
@@ -167,8 +194,13 @@ if [ -n "$WINDOWS" ]; then
         [ -f "$dll" ] || { echo "FAIL: no $dll" >&2; exit 1; }
         printf '    %-28s %8s KB\n' "$(basename "$dll")" "$(( $(stat -c%s "$dll") / 1024 ))"
     done
-    deps=$(dumpbin -nologo -dependents "$(cygpath -w "$PREFIX"/bin/avcodec-*.dll)" \
-        | tr -d '\r' | sed -n 's/^ \{4\}\([^ ]*\.[dD][lL][lL]\)$/\1/p')
+    if [ -n "$CROSS" ]; then
+        deps=$(llvm-readobj --coff-imports "$PREFIX"/bin/avcodec-*.dll |
+            sed -n 's/^ *Name: \([^ ]*\.[dD][lL][lL]\)$/\1/p' | sort -u)
+    else
+        deps=$(dumpbin -nologo -dependents "$(cygpath -w "$PREFIX"/bin/avcodec-*.dll)" \
+            | tr -d '\r' | sed -n 's/^ \{4\}\([^ ]*\.[dD][lL][lL]\)$/\1/p')
+    fi
     [ -n "$deps" ] || { echo "FAIL: dumpbin listed no imports; the check did not run" >&2; exit 1; }
     echo "$deps" | sed 's/^/      /'
     if echo "$deps" | grep -viE '^(avutil-[0-9]+|kernel32|user32|bcrypt|ole32|psapi|advapi32|shell32|vcruntime140(_1)?|ucrtbase|api-ms-win-.*)\.dll$'; then

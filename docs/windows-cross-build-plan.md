@@ -1,6 +1,7 @@
 # Building the Windows release on Linux: a plan
 
-> **Status (2026-12-29): phases 0 and 1 passed on Linux; their Windows PC runs are owed.**
+> **Status (2026-12-29): phases 0 to 3 passed on Linux; the Windows PC runs of the two
+> probes are owed.**
 >
 > Phase 0:
 > `CZ_ACCEPT_MS_LICENSE=1 tools/release_build_windows_cross.sh probe` builds the image
@@ -21,7 +22,21 @@
 > (`_m_prefetch`), and curl's must NOT have it (it undefines `far`, which winsock2.h
 > uses), the same split the runtime and XenonLive already have; Wine reaches Vulkan only
 > through its X11 driver, so the Wine steps run under Xvfb, started by hand because
-> `xvfb-run` as PID 1 hangs. The rest of this section is the plan as written. Each phase
+> `xvfb-run` as PID 1 hangs.
+>
+> **Phases 2 and 3 passed (2026-12-29).** `xenon` builds XenonUtils, fmt and xxhash from
+> the patched XenonRecomp (mounted read-only) into `thirdparty/wincross/xenon-build`: x64
+> COFF archives, the C++ two marked `RuntimeLibrary=MD_DynamicRelease`. `ffmpeg` runs
+> `tools/build_ffmpeg_lgpl.sh` in its new cross mode (`CZ_FFMPEG_CROSS=win64`, 90 s):
+> `avcodec-62.dll` imports only KERNEL32 and avutil, its embedded configure line passes
+> the packager's licence check, and the 14 functions the runtime calls are exported. The
+> import libraries land in `bin/`, ffmpeg's own layout for MSVC builds, which the
+> runtime's CMake searches. Learned: configure needs `--host-cc=clang` (no gcc in the
+> image); the DLL version resources need the SDK headers, passed by
+> `tools/release/windows-cross/windres.sh` because "Windows Kits" has a space no make
+> recipe survives; and make must run with `V=1`, or quiet mode exports a rewritten `AR`
+> ("@printf ...") to `compat/windows/makedef`. The rest of this section is the plan as
+> written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
 > its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
 

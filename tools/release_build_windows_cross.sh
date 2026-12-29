@@ -18,6 +18,10 @@
 #            pinned by SHA-256, then a program that links and loads all four the way the
 #            runtime does (tools/release/windows-cross/deps_probe), run under Wine.
 #            Needs phase 0's cache.
+#   xenon    phase 2: XenonUtils, fmt and xxhash from the patched XenonRecomp checkout
+#            (CZ_XENON_ROOT), as Windows .lib files in thirdparty/wincross/xenon-build
+#   ffmpeg   phase 3: the XMA-only LGPL ffmpeg (tools/build_ffmpeg_lgpl.sh, its cross
+#            mode) into thirdparty/wincross/deps/ffmpeg-lgpl
 #
 # Every run writes a progress page, thirdparty/wincross/progress.html, that a browser
 # reloads by itself (tools/release/windows-cross/progress.sh); CZ_OPEN_PROGRESS=1 opens it.
@@ -64,6 +68,13 @@ VULKAN_DEF_SHA256=9ba339b7f5ee2df28487698a6840ecf095fac58b415c2c89ad9f161e9d3163
 # DXC is not downloaded: it is the copy in the patched XenosRecomp checkout, the same file
 # the Windows build ships (windows-build-setup.md §5).
 XENOS_ROOT=${CZ_XENOS_ROOT:-$HOME/GithubRepo/XenosRecomp}
+# Phase 2: the patched XenonRecomp. Its Linux build/ keeps producing ppc/; the Windows
+# libraries go to a build tree of their own in the cache.
+XENON_ROOT=${CZ_XENON_ROOT:-$HOME/GithubRepo/XenonRecomp}
+# Phase 3: ffmpeg's source, pinned. The hash was recorded from the first download
+# (2026-12-29); tools/build_ffmpeg_lgpl.sh prints the same line on every platform.
+FFMPEG_VERSION=8.1.2
+FFMPEG_SHA256=464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
 
 # shellcheck source=tools/release/container.sh
 . "$ROOT/tools/release/container.sh"
@@ -365,11 +376,7 @@ step_deps_probe_wine() {
 }
 
 phase_deps() {
-    [ "${CZ_ACCEPT_MS_LICENSE:-}" = 1 ] || cz_die "this builds against Microsoft's CRT and Windows SDK (phase 0).
-  Set CZ_ACCEPT_MS_LICENSE=1 to accept Microsoft's licence and run this again."
-    for f in "$CACHE/$SYSROOT_DIR/.cz-done" "$CACHE/redist/.cz-done" "$CACHE/compiler-rt/clang_rt.builtins-x86_64.lib"; do
-        [ -f "$f" ] || cz_die "no $f: run phase 0 first ($0 probe)"
-    done
+    need_phase0
     cz_container_init
     cz_progress_init "$CACHE/progress.html" "Windows cross build, phase 1: the dependencies" \
         "Build the container image" \
@@ -390,8 +397,133 @@ phase_deps() {
     echo "==> phase 1 done. Next: run dist-wincross/deps/cz_cross_deps_probe.exe on a Windows PC."
 }
 
+# Phases 1 to 3 build against phase 0's layout.
+need_phase0() {
+    [ "${CZ_ACCEPT_MS_LICENSE:-}" = 1 ] || cz_die "this builds against Microsoft's CRT and Windows SDK (phase 0).
+  Set CZ_ACCEPT_MS_LICENSE=1 to accept Microsoft's licence and run this again."
+    local f
+    for f in "$CACHE/$SYSROOT_DIR/.cz-done" "$CACHE/redist/.cz-done" "$CACHE/compiler-rt/clang_rt.builtins-x86_64.lib"; do
+        [ -f "$f" ] || cz_die "no $f: run phase 0 first ($0 probe)"
+    done
+}
+
+# ---- phase 2: XenonUtils -------------------------------------------------------------
+
+# The checkout is mounted read-only: the Windows build must not touch the tree the Linux
+# XenonRecomp is built from. CMAKE_MSVC_RUNTIME_LIBRARY comes from the toolchain file
+# (MultiThreadedDLL), which XenonRecomp's CMakeLists respects when it is set (patch 0013).
+step_xenon_build() {
+    [ -f "$XENON_ROOT/XenonUtils/CMakeLists.txt" ] || { echo "FAIL: no XenonRecomp at $XENON_ROOT (set CZ_XENON_ROOT)" >&2; return 1; }
+    echo "XenonRecomp: $XENON_ROOT at $(git -C "$XENON_ROOT" log --oneline -1)"
+    "${CZ_RUN[@]}" --rm -u "$(id -u):$(id -g)" \
+        -e HOME=/cache/home -e CZ_WINSYSROOT=/winsysroot \
+        -v "$ROOT:/src:ro" -v "$CACHE:/cache" -v "$XENON_ROOT:/xenon:ro" \
+        -v "$CACHE/$SYSROOT_DIR:/winsysroot:ro" \
+        -v "$CACHE/compiler-rt:/usr/lib/llvm-$LLVM_MAJOR/lib/clang/$LLVM_MAJOR/lib/windows:ro" \
+        -w /cache "$IMAGE" bash -c '
+        set -e
+        rm -rf /cache/xenon-build
+        cmake -S /xenon -B /cache/xenon-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=/src/tools/release/windows-cross/clang-cl.cmake
+        cmake --build /cache/xenon-build --target XenonUtils fmt xxhash'
+}
+
+# The three files runtime/CMakeLists.txt links on Windows, where it looks for them, each a
+# COFF archive. The C++ two must carry the /MD mark lld-link compares across the link
+# (/failifmismatch RuntimeLibrary), or the runtime's final link fails.
+step_xenon_check() {
+    in_image bash -c '
+        set -e
+        b=/cache/xenon-build
+        for lib in XenonUtils/XenonUtils.lib thirdparty/fmt/fmt.lib thirdparty/xxHash/cmake_unofficial/xxhash.lib; do
+            [ -f "$b/$lib" ] || { echo "FAIL: no $lib"; exit 1; }
+            n=$(llvm-ar t "$b/$lib" | wc -l)
+            machine=$(llvm-readobj --file-headers "$b/$lib" | sed -n "s/^ *Machine: //p" | sort -u | tr "
+" " ")
+            printf "    %-48s %3d objects  %s
+" "$lib" "$n" "$machine"
+            echo "$machine" | grep -q "IMAGE_FILE_MACHINE_AMD64" || { echo "FAIL: $lib is not x64"; exit 1; }
+        done
+        for lib in XenonUtils/XenonUtils.lib thirdparty/fmt/fmt.lib; do
+            strings "$b/$lib" | grep -q "RuntimeLibrary=MD_DynamicRelease" ||
+                { echo "FAIL: $lib is not built for the DLL runtime (/MD)"; exit 1; }
+        done
+        echo "OK: all three are x64, and the C++ two are /MD"'
+}
+
+phase_xenon() {
+    need_phase0
+    cz_container_init
+    cz_progress_init "$CACHE/progress.html" "Windows cross build, phase 2: XenonUtils" \
+        "Build the container image" \
+        "Build XenonUtils, fmt and xxhash" \
+        "Check the three libraries"
+    trap cz_progress_done EXIT
+    cz_step "Build the container image" step_image
+    cz_step "Build XenonUtils, fmt and xxhash" step_xenon_build
+    cz_step "Check the three libraries" step_xenon_check
+}
+
+# ---- phase 3: ffmpeg -----------------------------------------------------------------
+
+step_ffmpeg_source() {
+    mkdir -p "$CACHE/ffmpeg-work"
+    local t=$CACHE/ffmpeg-work/ffmpeg-$FFMPEG_VERSION.tar.xz
+    [ -f "$t" ] || { curl -fL --retry 3 -o "$t.part" "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" && mv "$t.part" "$t"; }
+    [ "$(cz_sha256 "$t")" = "$FFMPEG_SHA256" ] || { echo "FAIL: $t does not match $FFMPEG_SHA256" >&2; return 1; }
+    echo "sha256 $FFMPEG_SHA256  ffmpeg-$FFMPEG_VERSION.tar.xz (pinned)"
+}
+
+# The script itself makes the licence check (config.h), the size of each DLL and the
+# import check; it prints configure's and make's logs' tails when either fails.
+step_ffmpeg_build() {
+    in_image env CZ_FFMPEG_CROSS=win64 CZ_FFMPEG_WORK=/cache/ffmpeg-work \
+        bash tools/build_ffmpeg_lgpl.sh /cache/deps/ffmpeg-lgpl
+}
+
+# What the packager checks on the DLL (release_package_windows.ps1), and what the
+# runtime's CMake looks for: the configure line embedded in avcodec, no GPL or non-free
+# part, the two import libraries, and the fourteen functions the runtime calls.
+step_ffmpeg_check() {
+    in_image bash -c '
+        set -e
+        p=/cache/deps/ffmpeg-lgpl
+        # The import libraries sit in bin/ beside the DLLs, where ffmpeg installs them for
+        # MSVC-style builds; runtime/CMakeLists.txt searches lib/ and bin/.
+        for f in bin/avcodec-62.dll bin/avutil-60.dll bin/avcodec.lib bin/avutil.lib include/libavcodec/avcodec.h; do
+            [ -f "$p/$f" ] || { echo "FAIL: no $f"; ls -R "$p" | head -40; exit 1; }
+        done
+        strings "$p/bin/avcodec-62.dll" | grep -q -- "--disable-everything" || { echo "FAIL: no --disable-everything in avcodec-62.dll"; exit 1; }
+        if strings "$p/bin/avcodec-62.dll" | grep -qE -- "--enable-(gpl|nonfree)"; then echo "FAIL: GPL or non-free"; exit 1; fi
+        echo "configure line embedded in avcodec-62.dll: XMA only, LGPL"
+        exports=$(llvm-readobj --coff-exports "$p/bin/avcodec-62.dll" "$p/bin/avutil-60.dll" | sed -n "s/^ *Name: //p")
+        missing=0
+        for fn in avcodec_alloc_context3 avcodec_find_decoder avcodec_free_context avcodec_open2                   avcodec_send_packet avcodec_receive_frame av_frame_alloc av_frame_free                   av_packet_alloc av_packet_free av_mallocz av_channel_layout_default                   av_get_sample_fmt_name av_sample_fmt_is_planar; do
+            echo "$exports" | grep -qx "$fn" || { echo "FAIL: $fn is not exported"; missing=1; }
+        done
+        [ $missing = 0 ] && echo "OK: the 14 functions the runtime calls are exported"
+        exit $missing'
+}
+
+phase_ffmpeg() {
+    need_phase0
+    cz_container_init
+    cz_progress_init "$CACHE/progress.html" "Windows cross build, phase 3: ffmpeg (XMA only, LGPL)" \
+        "Build the container image" \
+        "Fetch ffmpeg's source" \
+        "Build ffmpeg with clang-cl" \
+        "Check the DLLs"
+    trap cz_progress_done EXIT
+    cz_step "Build the container image" step_image
+    cz_step "Fetch ffmpeg's source" step_ffmpeg_source
+    cz_step "Build ffmpeg with clang-cl" step_ffmpeg_build
+    cz_step "Check the DLLs" step_ffmpeg_check
+}
+
 case ${1:-} in
     probe) phase_probe ;;
     deps) phase_deps ;;
-    *) echo "usage: $0 probe|deps" >&2; exit 2 ;;
+    xenon) phase_xenon ;;
+    ffmpeg) phase_ffmpeg ;;
+    *) echo "usage: $0 probe|deps|xenon|ffmpeg" >&2; exit 2 ;;
 esac
