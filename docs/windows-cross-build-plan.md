@@ -1,6 +1,7 @@
 # Building the Windows release on Linux: a plan
 
-> **Status (2026-12-29): phases 0 to 4 passed on Linux; their Windows PC runs are owed.**
+> **Status (2026-12-29): phases 0 to 5 passed on Linux; the Windows PC runs (phase 6) are
+> owed.**
 >
 > Phase 0:
 > `CZ_ACCEPT_MS_LICENSE=1 tools/release_build_windows_cross.sh probe` builds the image
@@ -48,7 +49,19 @@
 > commands unchanged), `CZ_RUNTIME_CLEAN=1` rebuilt the runtime from a cleaned directory in
 > 41 s instead of 812 s: ccache hit 338 of 339 cacheable compiles (the miss is most likely
 > `host/project_version.cpp`, whose build string names the commit); its 20 uncacheable
-> calls had no input file. The exe passed the same checks and `--smoke`. The rest of this section is the plan as written. Each phase
+> calls had no input file. The exe passed the same checks and `--smoke`.
+>
+> **Phase 5 passed on Linux (2026-12-29).** `package` runs
+> `tools/release_package_windows_cross.sh`, the PowerShell packager's twin, which writes
+> `dist-wincross/CaseZeroRecompForward-windows-x86_64.zip` (23 MB): 127 imports checked,
+> the blobs' header checks, the 26 + 2 x 18 icons, and `--smoke` on the staged exe under
+> Wine. Against the published v1.5.1 zip (built natively): the same files, plus
+> `msvcp140_2.dll` and `LICENSE.imgui`, which the PowerShell packager gained after v1.5.1;
+> the exe's imports differ only by `MSVCP140_2.dll`, for the same reason; ffmpeg's DLLs are
+> smaller (clang-cl, not cl) with the same imports. Two differences are kept on purpose:
+> text files copied from the tree have LF line ends where the Windows checkout's git
+> gives CRLF, and paths use `/` where Compress-Archive writes `\`. Learned: `ls | grep -q`
+> under pipefail reports a present file as missing (SIGPIPE). The rest of this section is the plan as written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
 > its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
 

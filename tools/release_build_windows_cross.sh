@@ -26,6 +26,8 @@
 #            image from CZ_GAME_ASSETS), then cz_runtime.exe configured and built with
 #            the release flags of releasing.md, its imports and version checked, and
 #            --smoke run under Wine. ccache keeps a rebuild cheap (thirdparty/wincross/ccache).
+#   package  phase 5: tools/release_package_windows_cross.sh, the twin of the PowerShell
+#            packager, writes dist-wincross/CaseZeroRecompForward-windows-x86_64.zip
 #
 # Every run writes a progress page, thirdparty/wincross/progress.html, that a browser
 # reloads by itself (tools/release/windows-cross/progress.sh); CZ_OPEN_PROGRESS=1 opens it.
@@ -311,7 +313,9 @@ step_curl() {
     local dir n=0
     for dir in "$d"/dep/*/; do
         [ "$(basename "$dir")" = trurl ] && continue
-        ls "$dir" | grep -qE "^(COPYING|LICENSE)" || { echo "FAIL: no licence in $dir" >&2; return 1; }
+        # find, not ls | grep -q: under pipefail that fails when grep stops early.
+        [ -n "$(find "$dir" -maxdepth 1 -type f \( -name 'COPYING*' -o -name 'LICENSE*' \))" ] ||
+            { echo "FAIL: no licence in $dir" >&2; return 1; }
         n=$((n + 1))
     done
     echo "$n libraries in dep/, each with its licence"
@@ -668,11 +672,43 @@ phase_runtime() {
     cz_step "Run --smoke under Wine" step_runtime_smoke
 }
 
+# ---- phase 5: the zip -----------------------------------------------------------------
+
+step_package() {
+    in_image bash tools/release_package_windows_cross.sh
+}
+
+# What the zip holds, listed for reading, and the native layout's top folder.
+step_package_list() {
+    local zip=$ROOT/dist-wincross/CaseZeroRecompForward-windows-x86_64.zip
+    unzip -l "$zip" | awk 'NR > 3 && $4 != "" { print $1, $4 }' | grep -v -- "----" |
+        sed 's|CaseZeroRecompForward/||' | grep -vE '^[0-9]+ (kbm_chips|pad_chips/[a-z]+)/.+\.dxt$' | sed 's/^/    /'
+    echo "    (plus $(unzip -l "$zip" | grep -c '\.dxt$') .dxt icons)"
+    unzip -l "$zip" | awk 'NR > 3 { print $4 }' | grep -v '^CaseZeroRecompForward/' | grep -qv '^$' &&
+        { echo "FAIL: an entry outside the top folder CaseZeroRecompForward/" >&2; return 1; }
+    cat "$zip.sha256"
+}
+
+phase_package() {
+    need_phase0
+    [ -f "$CACHE/runtime-build/cz_runtime.exe" ] || cz_die "no cz_runtime.exe: run phase 4 first ($0 runtime)"
+    cz_container_init
+    cz_progress_init "$CACHE/progress.html" "Windows cross build, phase 5: the zip" \
+        "Build the container image" \
+        "Stage, check and zip" \
+        "List the zip"
+    trap cz_progress_done EXIT
+    cz_step "Build the container image" step_image
+    cz_step "Stage, check and zip" step_package
+    cz_step "List the zip" step_package_list
+}
+
 case ${1:-} in
+    package) phase_package ;;
     runtime) phase_runtime ;;
     probe) phase_probe ;;
     deps) phase_deps ;;
     xenon) phase_xenon ;;
     ffmpeg) phase_ffmpeg ;;
-    *) echo "usage: $0 probe|deps|xenon|ffmpeg|runtime" >&2; exit 2 ;;
+    *) echo "usage: $0 probe|deps|xenon|ffmpeg|runtime|package" >&2; exit 2 ;;
 esac
