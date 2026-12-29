@@ -25,7 +25,7 @@ them are the original bring-up and the v1.1.3 release.
 
 Apple clang 17 from the Command Line Tools; Homebrew at `/opt/homebrew`:
 `cmake ninja pkg-config python@3 sdl2 ffmpeg vulkan-headers vulkan-loader molten-vk
-vulkan-tools glslang spirv-tools zstd`. Every ssh command starts with
+vulkan-tools glslang spirv-tools zstd`, and `ccache` for fast rebuilds (`build-speed.md`). Every ssh command starts with
 `eval "$(/opt/homebrew/bin/brew shellenv)"` (`~/.zprofile` carries it for login shells).
 
 ## Layout and how source moves

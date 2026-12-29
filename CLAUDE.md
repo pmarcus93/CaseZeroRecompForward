@@ -70,6 +70,7 @@ Then, by subject (all under `docs/`):
 | iPad (experimental) | `ipad.md` |
 | formats | `big-archive-format.md`, `xtr-decoder.md` |
 | captures | `xenia-capture-requests.md`, `../Xenia logs/Xenia_Run_Content.md` |
+| build times: the compiler cache and the precompiled header | `build-speed.md` |
 | what transfers to another port | `reusability.md` |
 | the session-by-session history | `port-history.md` |
 
