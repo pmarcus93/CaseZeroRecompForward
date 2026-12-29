@@ -30,6 +30,9 @@ What is here:
   `xenia-capture-requests-round2.md`.
 - `release-notes-next.md` — the draft collected after v1.1.2; it was folded into
   `docs/release-notes-v1.1.3.md`.
+- `open-items-history.md` — the full 2026-12-19 `open-items.md` text, kept so closed and
+  settled item ids still resolve. The live backlog is `docs/open-items.md` and the
+  one-line index of closed items is `docs/fixed-issues.md`.
 
 **Citations.** Full paths (`docs/<name>.md`) in the code and the docs were
 rewritten to `docs/archive/...` when the files moved. Older docs also cite these files

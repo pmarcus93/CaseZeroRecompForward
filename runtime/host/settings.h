@@ -101,7 +101,7 @@ int           Settings_Fov();           // FIELD OF VIEW (part 61): degrees of
 int           Settings_ExposureX10();       // 10..50, step 5; 25 = the 2.5 default
 void          Settings_SetExposureX10(int); // clamped and snapped to the step
 
-// ZOMBIE DETAIL (2026-10-08, operator's spec: up to 5.0; default 1.0 since v1.6.0). The crowd
+// ZOMBIE DETAIL (2026-10-08, operator's spec: up to 5.0; default 1.0 from v1.6.1). The crowd
 // renderer's LOD quality scale, which the 360 left at 1.0: Q multiplies how many zombies
 // get each model and divides the on-screen size each model needs, so 2.0 is twice the
 // close-model count at twice the distance (cpu/crowd_lod.cpp has the derivation).
@@ -128,7 +128,7 @@ int           Settings_ShadowBiasX100();       // 25..100, step 25; default 25
 // the bilinear blit whenever the window is larger than the internal resolution. The
 // panel offers the row only where MetalFX can run (VkRenderer_MetalFxAvailable);
 // applies LIVE; CZ_VK_METALFX=0/1 wins over it. Default on for the Mac
-// since v1.6.0, off on an iPad.
+// from v1.6.1, off on an iPad.
 //   0 OFF, 1 ON (renders at the Resolution row's choice). While it is ON a windowed
 //   window keeps its size when a resolution is applied, so there is something to upscale
 //   into (gpu/vk_renderer.cpp, the live apply). QUALITY / BALANCED / PERFORMANCE presets
