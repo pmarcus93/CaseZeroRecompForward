@@ -69,7 +69,7 @@ struct State
                                 // phase5-notes §6fe §8 for why this is a player choice
                                 // and not a constant.
     // ZOMBIE DETAIL, in tenths: 5..50 step 5 (operator's spec, 2026-10-08). The crowd
-    // LOD scale; the title's own is 1.0 (cpu/crowd_lod.cpp), and since v1.6.0 that is the
+    // LOD scale; the title's own is 1.0 (cpu/crowd_lod.cpp), and from v1.6.1 that is the
     // default on every platform. It was 2.0 on the desktop, which is twice the
     // close-model zombies and twice their draws. A saved setting wins over the default.
     int crowdLodX10 = 10;
@@ -81,7 +81,7 @@ struct State
     // included: it changes one multiply per constant copy and costs nothing.
     int shadowBiasX100 = 25;
 #if defined(__APPLE__) && !defined(CZ_IOS_DEFAULTS)
-    int metalfx = 1;            // macOS: 0 off, 1 on. On since v1.6.0; it does nothing
+    int metalfx = 1;            // macOS: 0 off, 1 on. On from v1.6.1; it does nothing
                                 // while the window is no larger than the resolution
 #else
     int metalfx = 0;            // no row off a Mac, and off on an iPad

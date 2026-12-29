@@ -5738,7 +5738,7 @@ CZ_CROWD_LOD=<x>             overrides the ZOMBIE DETAIL setting (the crowd LOD 
                              the title's own, is the default). CZ_CROWD_LOD=0 is the control:
                              the title's own lookup. Prints `[crowdlod]` once.
 CZ_WORLD_LOD=<x>             overrides the WORLD DETAIL setting (the static-geometry LOD
-                             switch-distance scale; 2.0 default, 1.0 the title's own).
+                             switch-distance scale; both the default and the title's own are 1.0).
                              CZ_WORLD_LOD=0 is the control: the title's own accessors.
                              Prints `[worldlod]` once per distinct value.
 CZ_SHADOW_BIAS=<x>           overrides the SHADOW BIAS setting (the scale on the title's

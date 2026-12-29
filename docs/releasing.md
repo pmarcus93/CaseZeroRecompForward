@@ -43,7 +43,10 @@ XenosRecomp with `patches/` applied, XenonLive, XenonLive_Launcher) and a **fres
      the changelog, which the page links to.
 3. Check `recomplauncher.json` against RecompLauncher's current schema (`recomplauncher.md`,
    Checking). `release_check.sh` checks it only against our own code.
-4. Merge to `master`, then:
+4. Check the player-facing docs for claims this release makes stale: `README.md`, the bundled
+   `tools/release/README.md`, `docs/final-state.md`, `docs/recomplauncher.md` and
+   `docs/lod-and-quality-options.md` (defaults, known issues, and links to the previous tag).
+5. Merge to `master`, then:
 
 ```
 tools/release_check.sh --untagged
