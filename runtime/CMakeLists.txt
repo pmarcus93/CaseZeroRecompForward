@@ -896,7 +896,10 @@ endif()
 option(CZ_DECK "Steam Deck variant: native-resolution settings defaults" OFF)
 if(CZ_DECK)
     message(STATUS "CZ_DECK: settings defaults are 1280x800 fullscreen-desktop")
-    target_compile_definitions(cz_runtime PRIVATE CZ_DECK_DEFAULTS)
+    # On the one file that reads it, so that the Deck build takes every other object from the
+    # desktop build's cache.
+    set_source_files_properties(host/settings.cpp PROPERTIES
+        COMPILE_DEFINITIONS CZ_DECK_DEFAULTS)
 endif()
 
 # miniz (thirdparty/miniz, public domain): only the deflate + PNG-writing half is wanted.
