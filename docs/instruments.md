@@ -1966,6 +1966,9 @@ CZ_VK_NO_PIPELINE_CACHE=1  **the control arm for the `VkPipelineCache`, which th
                    restores `VK_NULL_HANDLE` exactly. **Both halves print** — bytes seeded
                    at startup and bytes written at exit — because a cache that loads and
                    is never written back is a silent failure that looks like success
+                   Since 2026-12-29 the file ends in a stamp. One without it (every earlier
+                   build's) or with a wrong checksum is not used, and the log says `pipeline
+                   cache: NOT USED` and why (`guard-pool-claims.md`)
 CZ_VK_PIPELINE_CACHE_FILE=path  pin the cache file. What a cold/warm A/B needs: without
                    it, "cold" means whatever an earlier run happened to leave at the
                    default path. `tools/part71_pipeline_session.sh` uses it

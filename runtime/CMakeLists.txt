@@ -981,3 +981,9 @@ target_include_directories(settings_menu_test PRIVATE host)
 add_executable(package_install_test
     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/package_install_test.cpp host/package_install.cpp)
 target_include_directories(package_install_test PRIVATE host)
+
+# THE PIPELINE CACHE STAMP'S CHECK (tools/pipeline_cache_file_test.cpp): every kind of damaged or
+# old file is dropped, a good one is kept. Exit 1 = a prediction failed.
+add_executable(pipeline_cache_file_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pipeline_cache_file_test.cpp)
+target_include_directories(pipeline_cache_file_test PRIVATE gpu)
