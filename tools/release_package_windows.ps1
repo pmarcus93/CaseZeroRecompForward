@@ -131,7 +131,8 @@ if (-not $env:VCToolsRedistDir) { Fail "VCToolsRedistDir not set - run through C
 $crt = Join-Path $env:VCToolsRedistDir "x64\Microsoft.VC143.CRT"
 if (-not (Test-Path $crt)) { Fail "no CRT redist at $crt" }
 # msvcp140_atomic_wait.dll is std::atomic's wait and notify, a file of its own.
-foreach ($f in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_atomic_wait.dll") {
+# msvcp140_2.dll holds the special maths functions: std::hypot with three arguments needs it.
+foreach ($f in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll") {
     Copy-Item (Join-Path $crt $f) $Stage
     Write-Host ("    {0,-20}          MSVC runtime redist" -f $f)
 }
