@@ -124,13 +124,17 @@ endif()
 # stripped, the .debug sits beside it in the build tree, and cpu/crash_report.cpp's
 # host pc — the one field that is never stale (gotcha 57) — still addr2lines.
 #
-# AND IT MAKES A.3's GATE FREE AND DECISIVE. -g does not affect code generation, and
-# objcopy --strip-debug does not touch .text. So the release executable's .text is
-# BYTE-IDENTICAL to the dev build's, and that is checkable with sha256 in a second —
+# AND IT MAKES A.3's GATE FREE AND DECISIVE. Both build types compile with the same flags,
+# -g included, and objcopy --strip-debug does not touch .text. So the release executable's
+# .text is BYTE-IDENTICAL to the dev build's, and that is checkable with sha256 in a second —
 # a far stronger statement than any frame-time A/B, which on this workload has a
 # 10-13% noise floor at one run a side (gotcha 229). tools/release_text_identity.sh
 # is that check. The route run stays in the checklist as confirmation; it is no
 # longer the evidence.
+#
+# Retracted: this comment used to say that -g does not affect code generation. Removing it
+# changes the code of 15 of the 228 recompiled files on Apple clang 21 (gotcha 654), so
+# keep the two flag sets the same.
 set(CMAKE_CXX_FLAGS_RELEASE "-O2 -g -DNDEBUG"
     CACHE STRING "Flags used by the CXX compiler during RELEASE builds." FORCE)
 set(CMAKE_C_FLAGS_RELEASE   "-O2 -g -DNDEBUG"
