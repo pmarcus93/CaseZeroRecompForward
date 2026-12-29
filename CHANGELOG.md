@@ -4,6 +4,8 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-29
+
 For Windows, macOS, Linux and the Steam Deck.
 
 - On Mac, the performance panel (F6) now shows when each frame really reached the screen. Before, it
