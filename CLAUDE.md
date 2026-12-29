@@ -25,8 +25,9 @@ are in `docs/archive/` (its README says what is there).
 ## Read first
 
 1. **`docs/final-state.md`** — the hand-off, and §0 the fork's state.
-2. **`docs/open-items.md`** — opens with the audited status table: every open item, its
-   state and its record.
+2. **`docs/open-items.md`** — the open backlog and its records. **`docs/fixed-issues.md`**
+   is the one-line index of fixed and settled items; their full histories are in
+   `docs/archive/open-items-history.md`.
 3. **`docs/gotchas.md`** — the numbered transferable ledger (640+ entries). Every
    "gotcha N" in the code and the docs resolves here. Read it before making a
    measurement claim, adding an instrument, believing a zero, or trusting a number an
