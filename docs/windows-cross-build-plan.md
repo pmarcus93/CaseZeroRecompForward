@@ -1,0 +1,186 @@
+# Building the Windows release on Linux: a plan
+
+> **Status (2026-12-29): phase 0 passed on Linux; its Windows PC run is owed.**
+> `CZ_ACCEPT_MS_LICENSE=1 tools/release_build_windows_cross.sh probe` builds the image
+> (clang 23.1.8, xwin 0.10.0), lays out CRT 14.44.17.14 and SDK 10.0.22621, and builds
+> `tools/release/windows-cross/probe`, whose 10 checks all pass under Wine 9.0 with
+> Microsoft's redist DLLs beside it. Three things were learned on the way, now in the
+> script: xwin needs `--preserve-ms-arch-notation` for `/winsysroot` (its default `x86_64`
+> folders leave lld-link with no `kernel32.lib`); LLVM's `.tar.zst` needs `zstd --long=31`;
+> Wine 9.0's builtin `msvcp140_2.dll` lacks `__std_smf_hypot3`, so the Wine run uses the
+> real redist DLLs (`WINEDLLOVERRIDES=...=n`). The rest of this section is the plan as
+> written. Each phase
+> ends with an exit check; a phase is done when its check has been seen to pass, not when
+> its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
+
+## 1. The answer: yes, and the toolchain already allows it
+
+The Windows build is not an MSVC build. The runtime and XenonUtils compile with
+`clang-cl` and link with `lld-link` (`windows-build-setup.md` §4), and both are ordinary
+LLVM tools that cross-compile by design: this machine already has `clang-cl`, `lld-link`,
+`llvm-rc` and `llvm-lib` (LLVM 23.1.7). `ppc/` generation is already portable (it runs on
+Linux today). What a Linux machine lacks is only the Microsoft-owned inputs:
+
+1. the MSVC C/C++ runtime headers and import libraries (STL, vcruntime),
+2. the Windows SDK headers and import libraries (`onecore.lib`, `dbghelp.lib`,
+   `synchronization.lib`, `ole32.lib`, ...),
+3. the redistributable MSVC runtime DLLs the zip ships,
+4. clang's Windows compiler-rt (`clang_rt.builtins-x86_64.lib`), which Linux LLVM
+   packages do not include,
+5. three tools the packager calls: `dumpbin`, PowerShell's PE version reader and the
+   ability to run the staged exe for the `--smoke` gate.
+
+[xwin](https://github.com/Jake-Shadle/xwin) downloads items 1 and 2 from Microsoft's own
+Visual Studio package manifest (the same packages the Build Tools installer fetches) and
+lays them out for a case-sensitive file system, with the symlinks that make
+`<Windows.h>` and `windows.h` both resolve (the runtime uses both spellings). Items 3 to 5
+have answers in §3. Nothing here needs a Windows licence or a Windows machine to build;
+a Windows machine is still needed to **accept** the build (§6), because Wine is not the
+player's loader (gotcha 485: the first bundle passed every static check and died on its
+first instruction).
+
+## 2. Where it runs
+
+A container, through `tools/release/container.sh` (Docker here; podman if installed), so
+the toolchain is pinned and the host stays clean, like the Linux release legs. Proposed
+files:
+
+| file | what it is |
+|---|---|
+| `tools/release/windows-cross/Containerfile` | Ubuntu 24.04 + LLVM (pinned major, from apt.llvm.org), CMake, Ninja, nasm, Python 3, zip, xwin (pinned release binary, SHA-256 checked), Wine (gate only) |
+| `tools/release/windows-cross/clang-cl.cmake` | the CMake toolchain file (§4) |
+| `tools/release_build_windows_cross.sh` | the driver: check, fetch deps, build, package, gate, print SHA-256 |
+| `tools/release_package_windows_cross.sh` | the packager's Linux twin (§5) |
+| `thirdparty/wincross/` | gitignored cache: the xwin splat, compiler-rt, SDL2, curl, ffmpeg build, Vulkan import lib |
+
+The repository path on this machine has a space and a non-ASCII character
+(`Área de trabalho`); mounting it at `/src` in the container removes that variable from
+every command line (the `-include`/`/FI` flags take absolute paths).
+
+**Licensing.** The CRT and SDK are downloaded at build time under the licence xwin shows
+(`--accept-license` is the user accepting it, the same terms as installing Build Tools).
+They are never committed, never baked into an image that is pushed anywhere, and only the
+redistributable DLLs leave the container, as they do today.
+
+## 3. Every input, and where the cross build gets it
+
+| input | Windows box today | cross build |
+|---|---|---|
+| MSVC STL/CRT, Windows SDK | Build Tools + SDK 22621 | `xwin splat --use-winsysroot-style`, pinned CRT and SDK versions matching the Windows box (read them there once with `cl` and the SDK folder name) |
+| MSVC redist DLLs (`vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`, `msvcp140_2.dll`, `msvcp140_atomic_wait.dll`) | `VCToolsRedistDir\x64\Microsoft.VC143.CRT` | **solved in phase 0.** xwin does not splat the redist, but the manifest it cached lists `Microsoft.VC.<crt>.CRT.Redist.X64.base` (a `.vsix`, which is a zip) with its SHA-256; the script downloads it, checks the hash and extracts the five DLLs |
+| `clang_rt.builtins-x86_64.lib` (and `clang_rt.profile-x86_64.lib` for PGO) | from winget's LLVM | from the official `clang+llvm-<ver>-x86_64-pc-windows-msvc.tar.xz` of the SAME version as the container's clang, copied into `$(clang -print-resource-dir)/lib/windows/`. CMake's glob (`runtime/CMakeLists.txt`, "compiler-rt builtins") then finds it with no CMake change |
+| XenonUtils, fmt, xxhash (`.lib`) | XenonRecomp built with `clang-cl`, `MultiThreadedDLL` | the same sibling checkout, a second build dir `build-win` with the toolchain file, those three targets only. The Linux `build/` keeps producing `ppc/` |
+| SDL2 2.32.10 | real SDL2, built with `cl` or libsdl.org's VC zip | `SDL2-devel-2.32.10-VC.zip` from libsdl.org, SHA-256 pinned. The packager already accepts its `lib\x64` layout. Building SDL2 from source under `clang-cl` is the known `strlen` failure (§4 of the runbook), so not attempted first |
+| ffmpeg 8.1.2, XMA only, LGPL | `build_ffmpeg_lgpl.sh` under MSYS2 with `cl` | the same script with a new cross branch: `--toolchain=msvc --cc=clang-cl --ld=lld-link --ar=llvm-lib --nm=llvm-nm --target-os=win64 --arch=x86_64 --enable-cross-compile`, plus nasm. The packager's check for `--disable-everything` in the DLL still applies |
+| libcurl | curl-for-win archive | the same archive, SHA-256 pinned, unpacked whole (its `dep\` licences are packaged) |
+| Vulkan | Vulkan SDK (headers + `vulkan-1.lib`) | Vulkan-Headers at the SDK version, and `vulkan-1.lib` made with `llvm-dlltool` from Vulkan-Loader's `loader/vulkan-1.def`; passed as `-DVulkan_INCLUDE_DIR` / `-DVulkan_LIBRARY` |
+| `dxcompiler.dll` | XenosRecomp's `thirdparty/dxc-bin` | the same file; already present in the local XenosRecomp checkout (`bin/x64/dxcompiler.dll`, `lib/x64/dxcompiler.lib`) |
+| XenonLive, XenonLive_Launcher overlay | sibling checkouts | the same, compiled by the toolchain file |
+| icon and version resource | `rc.exe` | `llvm-rc` (`CMAKE_RC_COMPILER`) |
+| manifest embedding | `mt.exe` | `llvm-mt` (needs libxml2 in the LLVM build), or `lld-link /manifest:embed`. To check in phase 0 |
+
+## 4. The toolchain file
+
+One file, so every target (XenonUtils, ffmpeg's probe excluded, the runtime, xlive,
+the overlay) sees the same flags:
+
+```cmake
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR AMD64)
+set(CMAKE_C_COMPILER clang-cl)
+set(CMAKE_CXX_COMPILER clang-cl)
+set(CMAKE_LINKER lld-link)
+set(CMAKE_AR llvm-lib)
+set(CMAKE_RC_COMPILER llvm-rc)
+set(CMAKE_MT llvm-mt)
+set(CZ_WINSYSROOT "" CACHE PATH "xwin splat in winsysroot style")
+set(CMAKE_C_FLAGS_INIT   "--target=x86_64-pc-windows-msvc /winsysroot ${CZ_WINSYSROOT}")
+set(CMAKE_CXX_FLAGS_INIT "--target=x86_64-pc-windows-msvc /winsysroot ${CZ_WINSYSROOT}")
+set(CMAKE_EXE_LINKER_FLAGS_INIT    "/winsysroot:${CZ_WINSYSROOT}")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "/winsysroot:${CZ_WINSYSROOT}")
+set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+```
+
+`MSVC` is true for `clang-cl` in CMake, so the runtime's existing `if(MSVC)` branches
+(`/FI`, `/EHsc`) apply unchanged. Configure flags are otherwise the ones in
+`windows-build-setup.md` §6 and `releasing.md` (Windows), with paths under `/deps`.
+
+## 5. The packager
+
+`release_package_windows.ps1` cannot run as it is: it needs `VCToolsRedistDir`,
+`dumpbin`, PE version info from `Get-Item`, a `System32` to check imports against, and a
+native exe for `--smoke`. Rather than run PowerShell on Linux and stub each one, write
+`release_package_windows_cross.sh`, the same steps with these substitutions:
+
+| PowerShell step | Linux twin |
+|---|---|
+| `dumpbin -dependents` | `llvm-readobj --coff-imports` |
+| exe ProductVersion vs `VERSION` | `llvm-readobj --coff-resources` on the version block, or a short Python reader |
+| "part of Windows" via `System32` | an explicit allowlist of the system DLLs the exe and its DLLs import today (taken once from a native build's import list, in the script with that origin stated) |
+| MSVC redist from `VCToolsRedistDir` | the redist package from §3 |
+| `--smoke` on the staged exe | `wine cz_runtime.exe --smoke` (see §6 for what it can and cannot prove) |
+| `Compress-Archive` | `zip -r`, same top folder name |
+| `Get-FileHash` | `sha256sum` |
+
+Everything else (licence checks on ffmpeg and curl, `prewarm.keys` and `vs_recipes.bin`
+header checks, the 26 key chips, 2 x 18 pad icons, `cz_defaults.env`, `THIRD_PARTY.md`,
+`PUT_YOUR_GAME_HERE.txt`, log cleanup) is copied step for step. Two packagers can drift,
+so phase 5 adds a parity check: the file list of the cross zip equals the native zip's.
+
+## 6. Phases, each with its exit check
+
+Prediction for the whole effort, stated before any of it runs: **the cross-built exe has
+the same import set as the native one, passes `--smoke` on the Windows laptop, and the
+crowd route's median frame time is within that machine's noise floor of the native build
+from the same tag.**
+
+| # | phase | exit check |
+|---|---|---|
+| 0 | **Probe.** Container image, xwin splat, compiler-rt copied. Build a 20-line probe that calls `VirtualAlloc2`/`MapViewOfFile3` (linked from `onecore.lib`), `WaitOnAddress`, throws one exception under `/EHsc`, does one `__int128` division, and carries an `.rc` version block | runs under Wine and on the Windows laptop, prints its results, and `llvm-readobj` shows the version block. Settles `llvm-mt` vs `/manifest:embed` |
+| 1 | **Dependencies.** SDL2 VC zip, curl-for-win, Vulkan headers + `vulkan-1.lib`, DXC, MSVC redist package; all SHA-256 pinned in the driver | each file's hash matches; the redist DLLs' version equals the CRT version the probe linked |
+| 2 | **XenonUtils.** `build-win` of the patched XenonRecomp, three libraries | the three `.lib` files exist and `llvm-lib /list` shows COFF objects |
+| 3 | **ffmpeg.** Cross branch in `build_ffmpeg_lgpl.sh` | `avcodec-62.dll` contains `--disable-everything` and no `--enable-gpl`; its exports include the 14 functions the script's header lists |
+| 4 | **Runtime.** Configure and build with `-k 0`, so one run lists every failure | `cz_runtime.exe` links; `llvm-readobj --coff-imports` lists only staged DLLs, `vulkan-1.dll` and allowlisted system DLLs |
+| 5 | **Package.** The Linux packager | zip builds; parity with the last native zip's file list; `wine cz_runtime.exe --smoke` prints `OK: every generated symbol resolved` |
+| 6 | **Acceptance on Windows.** Copy the zip to the laptop | `--smoke` passes there; first-run flow on an account without the dev tree; reach the title and gameplay; `tools/windows/crowd_ab.ps1` native vs cross, alternated, several runs a side, null comparison first (`measurement.md`) |
+| 7 | **Docs.** `windows-build-setup.md` gets a cross-build section; `releasing.md`'s "what is built where" table gains the Linux row for Windows | the table says one Linux box can build Windows and Linux |
+
+Phase 6 is the gate. The Wine smoke in phase 5 is a convenience: it proves the image
+links and every symbol resolves, not that Windows' own loader and kernelbase accept the
+exe, and Wine's coverage of the placeholder-mapping API (`MapViewOfFile3`) may not match
+Windows. If Wine fails there and Windows passes, the Wine gate is narrowed to the import
+check, and that is recorded.
+
+## 7. Risks and open questions
+
+- **Compiler drift.** The native build uses whatever LLVM winget installed. Pin the
+  container's LLVM major to the laptop's (`clang-cl --version` there) for the first A/B,
+  or the perf comparison has two variables.
+- **CRT/SDK versions.** Pin xwin's `--crt-version`/`--sdk-version` to the laptop's
+  (VC143, SDK 22621 per the runbook). A newer STL could add a redist import the packager
+  does not stage (the v1.2.0 `msvcp140_atomic_wait.dll` near-miss); the import check
+  catches that, which is why it stays.
+- **SDL2 prebuilt.** The runbook's principle is "the same sources as Linux". The VC zip is
+  the same SDL2 version built by libsdl.org; record that difference in
+  `windows-build-setup.md` §7 rather than hide it.
+- **ffmpeg's configure under clang-cl** is expected to work (it probes clang-cl as an
+  MSVC-style compiler) but is the step most likely to need a flag or two.
+- **Build time.** This machine has 4 cores and 15 GB; compiling 228 recompiled TUs under
+  `clang-cl` will be slow and memory-bound. `ccache` in the container cache (as the
+  oldbase legs do), and `-j` capped by memory.
+- **PGO.** If the Windows release uses `CZ_PPC_PGO`, the profile must come from the same
+  clang version; `clang_rt.profile-x86_64.lib` comes from the same LLVM archive as the
+  builtins.
+
+## 8. Alternatives considered
+
+- **msvc-wine** (real `cl.exe` under Wine in a container): closest to the native tree and
+  the fallback if SDL2 must be built from source, but heavier and slower, and the runtime
+  does not use `cl` anyway.
+- **llvm-mingw / MinGW-w64:** a different C++ runtime and ABI from what has shipped; it
+  would make the cross build a different product. Acceptable only for the C-ABI DLLs
+  (curl-for-win already is one).
+- **Windows containers:** need a Windows host. Not possible here.
+- **A Windows VM on this machine:** works, but it is the native build in a box, needs a
+  Windows licence and more memory than this machine has spare.
