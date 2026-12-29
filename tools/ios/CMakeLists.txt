@@ -16,6 +16,7 @@ endif()
 file(WRITE "${CMAKE_BINARY_DIR}/cz_defaults.env" "${DEFAULTS}")
 set(RES "${CMAKE_BINARY_DIR}/cz_defaults.env"
     "${CMAKE_CURRENT_SOURCE_DIR}/../release/vs_recipes.bin"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../release/prewarm.keys"   # the pipelines to build at launch
     "${CMAKE_BINARY_DIR}/Assets.xcassets")   # the icon, from make_icon.swift
 add_executable(CaseZero MACOSX_BUNDLE "${CMAKE_BINARY_DIR}/stub.c" ${RES})
 set_source_files_properties(${RES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)

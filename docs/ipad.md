@@ -27,6 +27,12 @@ for d in game shader_spv; do
 done
 ```
 
+The app carries `prewarm.keys`, the list of pipelines the other packages ship, and builds them in the
+background from launch. Until 2026-12-29 it did not: in one session from that day 333 pipelines were
+compiled during play, and all 471 the session used are on the list. How long the first launch
+takes to build them is not measured yet. On Apple systems these threads run at normal priority
+(`ThreadBudget_SetLowPriority` does nothing there), so they compete with the game until they are done.
+
 The app carries the button icons (`kbm_chips`, `pad_chips`). It needs both to show a PlayStation
 or Nintendo pad's own buttons: `game_kbm` holds the table the icons are swapped by, and is only
 generated when `kbm_chips` is there. Checked on the iPad on 2026-12-24: How to Play and the settings
