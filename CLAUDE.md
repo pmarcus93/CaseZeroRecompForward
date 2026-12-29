@@ -46,6 +46,7 @@ Then, by subject (all under `docs/`):
 | performance on many cores (Windows, 2026-12-23) | `perf-more-cores.md` |
 | performance (the original project's to-do) | `perf-plan-part122.md` §7 |
 | the frame where a scene first appears (texture bursts) | `first-world-frame.md` |
+| the worker pool's job claims, and the crash as the menu loads | `guard-pool-claims.md` |
 | drawing the predicated-tiled scene once (on by default) | `tile-once.md` |
 | present pacing (all platforms, fractional refresh ratios) | `present-pacing.md` |
 | input delay: the timer, and what it found | `input-delay-timer.md` |

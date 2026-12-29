@@ -35,6 +35,8 @@ For Windows, macOS, Linux and the Steam Deck.
 - On ultrawide screens, the view no longer stretches for a moment when the camera is pushed close
   to Chuck, for example when turning around in the safe house bathroom.
 - On ultrawide screens, the face of Chuck's watch is no longer squeezed.
+- Fixed: the game could crash a few seconds after starting, as the main menu loads. The same fault
+  could also damage the saved shader data, after which the game would not start again.
 
 ## [1.5.1] - 2026-12-27
 
