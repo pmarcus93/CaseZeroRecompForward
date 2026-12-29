@@ -8,7 +8,12 @@ set(CZ_RUNTIME "" CACHE FILEPATH "The compiled cz_runtime")
 set(CZ_BUNDLE_ID "io.github.pmarcus93.casezeropad" CACHE STRING "Bundle identifier")
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../../VERSION" CZ_VERSION LIMIT_COUNT 1)
 file(WRITE "${CMAKE_BINARY_DIR}/stub.c" "int main(void) { return 0; }\n")
-file(WRITE "${CMAKE_BINARY_DIR}/cz_defaults.env" "CZ_VKDRAW=1\nCZ_NO_XLIVE=1\n")
+option(CZ_DEV "Turn on the live panel (F5) and the title's debug menus (F2, F4)" OFF)
+set(DEFAULTS "CZ_VKDRAW=1\nCZ_NO_XLIVE=1\n")
+if(CZ_DEV)   # an app opened from its icon has no other way to get them
+    string(APPEND DEFAULTS "CZ_LIVE_PANEL=1\nCZ_DEBUG_MENU=1\n")
+endif()
+file(WRITE "${CMAKE_BINARY_DIR}/cz_defaults.env" "${DEFAULTS}")
 set(RES "${CMAKE_BINARY_DIR}/cz_defaults.env"
     "${CMAKE_CURRENT_SOURCE_DIR}/../release/vs_recipes.bin"
     "${CMAKE_BINARY_DIR}/Assets.xcassets")   # the icon, from make_icon.swift

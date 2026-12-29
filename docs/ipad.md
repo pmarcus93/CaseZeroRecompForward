@@ -36,6 +36,23 @@ panel in all three layouts, with synthetic input and no controller connected.
 Mac and takes a screenshot. The app also writes `cz_runtime.log` in its Documents folder. An
 app signed with a free Apple ID stops opening after 7 days; install it again to renew it.
 
+### The debug panels, without a keyboard
+
+`CZ_DEV=1` in front of the build command makes an app that opens with the live panel
+(`live-panel.md`) and the game's own debug menus on. A normal build has them off. A DualSense's or
+DualShock 4's touchpad does the work of F5 and the mouse:
+
+| on the touchpad | does |
+|---|---|
+| press | opens the panel; while it is open, clicks |
+| slide one finger | moves the pointer |
+| slide two fingers | scrolls |
+| press with two fingers | closes the panel |
+
+The panel's Settings tab, under Tools, has buttons for the level jump (F2, at the title screen) and
+the debug menu (F4). In the F4 menu the d-pad selects, Cross uses and Circle goes back, and closes it from
+its first page. A press on the touchpad closes it from anywhere.
+
 ## Measuring it
 
 `python3 tools/crowd_bench.py run --ipad <device id>` walks the recorded route into the busiest

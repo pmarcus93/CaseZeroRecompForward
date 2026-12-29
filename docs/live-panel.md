@@ -12,12 +12,17 @@ It is off for players. `CZ_LIVE_PANEL=1` turns it on; without it F5 does nothing
 F5            open and close (Escape closes too)
 Shift+F5      switch between side A and side B, open or closed
 ```
+A PlayStation controller's touchpad does the same: a press opens the panel and then clicks, one
+finger moves the pointer, two scroll, and a press with two closes. iPadOS shows no pointer for
+it, so the panel draws one.
+
 Three windows, "Live panel", "Numbers" and "Graphs", used with the mouse, or with the arrows, Space and Tab.
 Drag a title bar to move one and its corner to resize it; where they were left is kept in
 `live_panel_layout.ini`, next to the settings file.
 
 While it is open the keyboard and the mouse are the panel's and the game gets neither. **The
-controller stays with the game**, so a value can be changed while playing.
+controller stays with the game**, so a value can be changed while playing. The touchpad is the
+exception, because the game does not know it.
 
 | row | takes effect |
 |---|---|
@@ -155,4 +160,6 @@ reaches inside the game goes through `runtime/cpu/live_guest.h`, which names the
 `CZ_LIVE_PANEL_KEYS=START_S:STEP,STEP,...` uses it on its own, two steps a second, with a window or
 without. A step is an SDL key name (`S-F5` is Shift+F5), `@X/Y` (move the pointer there, in window
 points, 1280x720 without a window), `HOLD`, `DROP` or `CLICK` (the left button), `"TEXT` (typed) or
-`WAIT`. For example `12:F5,WAIT,@84/277,HOLD,@150/277,DROP` drags the zombie detail slider.
+`WAIT`. `~X/Y` slides a finger on the touchpad by that many hundredths of it, `PRESS` and `PRESS2` press
+it with one finger or two, and `P-A`, `P-B`, `P-UP`, `P-DOWN`, `P-LEFT` and `P-RIGHT` hold a controller button
+for one step (with a window only). For example `12:F5,WAIT,@84/277,HOLD,@150/277,DROP` drags the zombie detail slider.

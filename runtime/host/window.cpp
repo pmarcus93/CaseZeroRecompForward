@@ -791,6 +791,52 @@ bool LivePanelHasInput()
     return LivePanel::Open() && !OverlayWanted();
 }
 
+// THE F4 MENU'S OWN MOVES, from the keyboard or the controller. The actions are what
+// DebugTunables_PumpDebugMenu reads: 1 use, 2 right, -1 left, -3 back (which closes the first page).
+void DebugMenuMove(int by)
+{
+    std::lock_guard<std::mutex> lock(g_debugOverlayMutex);
+    const size_t n = g_debugOverlayItems.size();
+    if (g_debugOverlayVisible.load(std::memory_order_acquire) && n)
+        g_debugOverlaySelection = (g_debugOverlaySelection + n + by) % n;
+}
+
+void DebugMenuAct(int32_t action)
+{
+    std::lock_guard<std::mutex> lock(g_debugOverlayMutex);
+    if (!g_debugOverlayVisible.load(std::memory_order_acquire) || g_debugOverlayItems.empty())
+        return;
+    g_debugOverlayActionIndex.store(uint32_t(g_debugOverlaySelection), std::memory_order_release);
+    g_debugOverlayAction.store(action, std::memory_order_release);
+}
+
+// The buttons CZ_LIVE_PANEL_KEYS holds down, for a run with no controller.
+uint16_t g_scriptPad = 0;
+
+// The controller in the F4 menu: d-pad, A to use, B to go back (by position, so Cross and
+// Circle). The game keeps the sticks and the other buttons. One that is still down when the menu
+// closes stays hidden from the game until it is let go, or closing with B would also be a B there.
+void DebugMenuPad(HostPadState& pad)
+{
+    constexpr uint16_t kOurs =
+        XI_DPAD_UP | XI_DPAD_DOWN | XI_DPAD_LEFT | XI_DPAD_RIGHT | XI_A | XI_B;
+    static uint16_t was = 0, hidden = 0;
+    const uint16_t now = pad.buttons, pressed = uint16_t(now & ~was);
+    was = now;
+    hidden &= now;
+    if (g_debugOverlayVisible.load(std::memory_order_acquire) && !Settings_OverlayVisible())
+    {
+        hidden = now & kOurs;
+        if (pressed & XI_DPAD_UP) DebugMenuMove(-1);
+        if (pressed & XI_DPAD_DOWN) DebugMenuMove(1);
+        if (pressed & XI_DPAD_LEFT) DebugMenuAct(-1);
+        if (pressed & XI_DPAD_RIGHT) DebugMenuAct(2);
+        if (pressed & XI_A) DebugMenuAct(1);
+        if (pressed & XI_B) DebugMenuAct(-3);
+    }
+    pad.buttons &= uint16_t(~hidden);
+}
+
 template <typename Rect>
 void EmitDebugOverlay(int w, int h, Rect&& rect)   // rect(x,y,w,h,r,g,b,a)
 {
@@ -3295,6 +3341,81 @@ static void PanelPointer(int mx, int my, SettingsMenu::PanelInput::Kind kind, in
 
 bool Host_OtherPanelUp() { return OverlayWanted(); }
 
+// A PLAYSTATION PAD'S TOUCHPAD IS THE LIVE PANEL'S F5 AND ITS MOUSE, for an iPad with no keyboard.
+// Closed, a press opens the panel. Open, one finger moves the pointer, a press is the left button,
+// two fingers scroll, and a press with two fingers closes. A press also closes the F4 menu, which
+// the panel's button can open. SDL gives the finger's place on the pad, 0..1; only its movement is
+// used, as on a laptop, so lifting the finger leaves the pointer where it is.
+static bool LivePanelTouchpad(const SDL_Event& e)
+{
+    using LivePanel::Input;
+    static bool down[2] = {};
+    static float lastX = 0, lastY = 0, x = 0.5f, y = 0.5f;
+    switch (e.type)
+    {
+        case SDL_CONTROLLERTOUCHPADDOWN:
+        case SDL_CONTROLLERTOUCHPADMOTION:
+        case SDL_CONTROLLERTOUCHPADUP:
+        {
+            const auto& t = e.ctouchpad;
+            if (t.touchpad != 0 || t.finger < 0 || t.finger > 1)
+                return true;
+            down[t.finger] = e.type != SDL_CONTROLLERTOUCHPADUP;
+            if (g_inputTrace && e.type != SDL_CONTROLLERTOUCHPADMOTION)
+                fprintf(stderr, "[input] touchpad of pad %d: finger %d %s at %.2f/%.2f\n",
+                        int(t.which), int(t.finger), down[t.finger] ? "down" : "up", t.x, t.y);
+            if (t.finger != 0 || !down[0])
+                return true;
+            const float dx = t.x - lastX, dy = t.y - lastY;
+            lastX = t.x;
+            lastY = t.y;
+            if (e.type == SDL_CONTROLLERTOUCHPADDOWN || !LivePanelHasInput())
+                return true;
+            if (down[1])
+            {
+                LivePanel::Feed({ .kind = Input::Wheel, .y = dy * 15.0f });
+                return true;
+            }
+            x = std::clamp(x + dx, 0.0f, 1.0f);
+            y = std::clamp(y + dy, 0.0f, 1.0f);
+            LivePanel::Feed({ .kind = Input::Move, .x = x, .y = y, .drawn = true });
+            return true;
+        }
+        case SDL_CONTROLLERBUTTONDOWN:
+        case SDL_CONTROLLERBUTTONUP:
+        {
+            if (e.cbutton.button != SDL_CONTROLLER_BUTTON_TOUCHPAD)
+                return false;
+            const bool press = e.type == SDL_CONTROLLERBUTTONDOWN;
+            if (g_inputTrace)
+                fprintf(stderr, "[input] touchpad of pad %d: %s\n", int(e.cbutton.which),
+                        press ? "pressed" : "released");
+            if (LivePanelHasInput() && !(press && down[1]))
+            {
+                LivePanel::Feed({ .kind = Input::Button, .code = 0, .down = press });
+                return true;
+            }
+            if (!press || Settings_OverlayVisible())
+                return true;
+            if (g_debugOverlayVisible.load(std::memory_order_acquire))
+            {
+                Host_RequestDebugMenu();
+                return true;
+            }
+            LivePanel::Toggle();
+            if (LivePanelHasInput())     // the pointer shows before the finger moves
+            {
+                NativeKbm_MoveKeys(0);
+                NativeKbm_MouseButtons(0);
+                LivePanel::Feed({ .kind = Input::Move, .x = x, .y = y, .drawn = true });
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
 // THE LIVE PANEL'S KEYS AND MOUSE. True = the event was its own and goes no further. A key
 // let go is passed on too, so that one held while the panel opened does not stay down in the game.
 static bool LivePanelEvent(const SDL_Event& e)
@@ -3302,6 +3423,8 @@ static bool LivePanelEvent(const SDL_Event& e)
     using LivePanel::Input;
     if (!LivePanel::Enabled())
         return false;
+    if (LivePanelTouchpad(e))
+        return true;
     if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F5)
     {
         if (e.key.repeat)
@@ -3337,7 +3460,12 @@ static bool LivePanelEvent(const SDL_Event& e)
         case SDL_TEXTINPUT:
             LivePanel::Feed({ .kind = Input::Text, .text = e.text.text });
             return true;
-        case SDL_MOUSEMOTION: at(e.motion.x, e.motion.y); return true;
+        case SDL_MOUSEMOTION:
+            if (g_inputTrace)
+                fprintf(stderr, "[input] mouse %u at %d/%d, moved %d/%d\n", e.motion.which,
+                        e.motion.x, e.motion.y, e.motion.xrel, e.motion.yrel);
+            at(e.motion.x, e.motion.y);
+            return true;
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
         {
@@ -3361,7 +3489,9 @@ static bool LivePanelEvent(const SDL_Event& e)
 // CZ_LIVE_PANEL_KEYS=START_S:STEP,STEP,... uses the panel on its own, two steps a second, so a
 // run can check it without a person or the window's focus. A step is one of SDL's key names
 // (S-F5 is Shift+F5), @X/Y (move the pointer there, in window points), HOLD, DROP or CLICK (the
-// left button), "TEXT (typed), or WAIT. `send` gets the events.
+// left button), "TEXT (typed), or WAIT. A PlayStation pad's touchpad: ~X/Y (slide one finger by
+// that many hundredths of the pad), PRESS, PRESS2 (with two fingers). P-A, P-B, P-UP, P-DOWN,
+// P-LEFT, P-RIGHT: that controller button, for one step, with a window only. `send` gets the events.
 template <typename Send> static void LivePanelScript(Send&& send)
 {
     static const char* script = LivePanel::Enabled() ? getenv("CZ_LIVE_PANEL_KEYS") : nullptr;
@@ -3378,6 +3508,49 @@ template <typename Send> static void LivePanelScript(Send&& send)
     key = strchr(key + 1, ',');
     fprintf(stderr, "[live-panel] CZ_LIVE_PANEL_KEYS: %s\n", name.c_str());
     SDL_Event e{};
+    g_scriptPad = 0;
+    if (name.rfind("P-", 0) == 0)
+    {
+        static const std::pair<const char*, uint16_t> kButtons[] = {
+            { "P-A", XI_A }, { "P-B", XI_B }, { "P-UP", XI_DPAD_UP }, { "P-DOWN", XI_DPAD_DOWN },
+            { "P-LEFT", XI_DPAD_LEFT }, { "P-RIGHT", XI_DPAD_RIGHT } };
+        for (const auto& [n, button] : kButtons)
+            if (name == n)
+                g_scriptPad = button;
+        return;
+    }
+    const auto finger = [&](int which, uint32_t type, float x, float y) {
+        e.type = type;
+        e.ctouchpad = {};
+        e.ctouchpad.type = type;
+        e.ctouchpad.finger = which;
+        e.ctouchpad.x = x;
+        e.ctouchpad.y = y;
+        send(e);
+    };
+    if (int dx = 0, dy = 0; sscanf(name.c_str(), "~%d/%d", &dx, &dy) == 2)
+    {
+        finger(0, SDL_CONTROLLERTOUCHPADDOWN, 0.5f, 0.5f);
+        finger(0, SDL_CONTROLLERTOUCHPADMOTION, 0.5f + dx / 100.0f, 0.5f + dy / 100.0f);
+        finger(0, SDL_CONTROLLERTOUCHPADUP, 0, 0);
+        return;
+    }
+    if (name == "PRESS" || name == "PRESS2")
+    {
+        const bool two = name == "PRESS2";
+        if (two)
+            finger(1, SDL_CONTROLLERTOUCHPADDOWN, 0.7f, 0.5f);
+        for (const uint32_t type : { SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLERBUTTONUP })
+        {
+            e = {};
+            e.type = type;
+            e.cbutton.button = SDL_CONTROLLER_BUTTON_TOUCHPAD;
+            send(e);
+        }
+        if (two)
+            finger(1, SDL_CONTROLLERTOUCHPADUP, 0, 0);
+        return;
+    }
     if (name[0] == '@')
     {
         if (sscanf(name.c_str(), "@%d/%d", &mx, &my) != 2)
@@ -3588,39 +3761,17 @@ void Host_WindowRun()
                                 SDL_GetScancodeName(e.key.keysym.scancode));
                     NativeKbmKeyEvent(e.key, true);
                     if (!e.key.repeat)
-                    {
-                        std::lock_guard<std::mutex> lock(g_debugOverlayMutex);
-                        if (g_debugOverlayVisible.load(std::memory_order_acquire) &&
-                            !g_debugOverlayItems.empty())
+                        switch (e.key.keysym.scancode)
                         {
-                            if (e.key.keysym.scancode == SDL_SCANCODE_UP)
-                                g_debugOverlaySelection = g_debugOverlaySelection == 0
-                                    ? g_debugOverlayItems.size() - 1
-                                    : g_debugOverlaySelection - 1;
-                            else if (e.key.keysym.scancode == SDL_SCANCODE_DOWN)
-                                g_debugOverlaySelection =
-                                    (g_debugOverlaySelection + 1) % g_debugOverlayItems.size();
-                            else if (e.key.keysym.scancode == SDL_SCANCODE_RETURN ||
-                                     e.key.keysym.scancode == SDL_SCANCODE_KP_ENTER ||
-                                     e.key.keysym.scancode == SDL_SCANCODE_SPACE)
-                            {
-                                g_debugOverlayActionIndex.store(
-                                    uint32_t(g_debugOverlaySelection),
-                                    std::memory_order_release);
-                                g_debugOverlayAction.store(1, std::memory_order_release);
-                            }
-                            else if (e.key.keysym.scancode == SDL_SCANCODE_LEFT ||
-                                     e.key.keysym.scancode == SDL_SCANCODE_RIGHT)
-                            {
-                                g_debugOverlayActionIndex.store(
-                                    uint32_t(g_debugOverlaySelection),
-                                    std::memory_order_release);
-                                g_debugOverlayAction.store(
-                                    e.key.keysym.scancode == SDL_SCANCODE_LEFT ? -1 : 2,
-                                    std::memory_order_release);
-                            }
+                            case SDL_SCANCODE_UP: DebugMenuMove(-1); break;
+                            case SDL_SCANCODE_DOWN: DebugMenuMove(1); break;
+                            case SDL_SCANCODE_RETURN:
+                            case SDL_SCANCODE_KP_ENTER:
+                            case SDL_SCANCODE_SPACE: DebugMenuAct(1); break;
+                            case SDL_SCANCODE_LEFT: DebugMenuAct(-1); break;
+                            case SDL_SCANCODE_RIGHT: DebugMenuAct(2); break;
+                            default: break;
                         }
-                    }
                     break;
                 default:
                     break;
@@ -3751,6 +3902,8 @@ void Host_WindowRun()
         // neither can pin a stick the other is using); pad 1 reports idle-connected.
         {
             HostPadState merged = ReadController();
+            merged.buttons |= g_scriptPad;
+            DebugMenuPad(merged);
             // Device-follow: deliberate pad input (a button, a trigger, or a
             // stick past the reference deadzone — their pad DRIFTS at 18%, so
             // idle must not count) flips the prompt art to the Xbox glyphs.

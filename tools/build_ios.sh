@@ -9,6 +9,7 @@
 # reads the SDK version out of the executable, so vtool writes 26.0 there after the link.
 #
 # Usage:  CZ_TEAM=<Apple team id> tools/build_ios.sh [--install <device id>]
+#   CZ_DEV=1   the app opens with the live panel and the debug menus on (docs/ipad.md)
 #   XENON_ROOT / XENOS_ROOT / XLIVE_ROOT   default ~/GithubRepo/<name>
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -37,7 +38,8 @@ vtool -set-build-version ios "$MIN" 26.0 -replace -output "$BUILD/cz_runtime.sta
 [ -n "${CZ_TEAM:-}" ] || { echo "compiled; set CZ_TEAM to sign and package"; exit 0; }
 swift "$ROOT/tools/ios/make_icon.swift" "$ROOT" "$SHELL_BUILD/Assets.xcassets"
 cmake -S "$ROOT/tools/ios" -B "$SHELL_BUILD" -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN" -DCZ_RUNTIME="$BUILD/cz_runtime.stamped" > /dev/null
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN" -DCZ_RUNTIME="$BUILD/cz_runtime.stamped" \
+    -DCZ_DEV="${CZ_DEV:-0}" > /dev/null
 rm -rf "$SHELL_BUILD/Release-iphoneos"
 xcodebuild -project "$SHELL_BUILD/CaseZeroPad.xcodeproj" -target CaseZero -configuration Release \
     -sdk iphoneos -allowProvisioningUpdates DEVELOPMENT_TEAM="$CZ_TEAM" > "$SHELL_BUILD/sign.log" 2>&1 \

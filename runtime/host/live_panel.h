@@ -13,7 +13,8 @@
 // (Settings_Unsaved in host/settings.h) until "Save to my settings" is pressed.
 //
 // WHO GETS THE INPUT. The keyboard and the mouse belong to the panel while it is open. The
-// controller stays with the game, so a value can be changed while playing.
+// controller stays with the game, so a value can be changed while playing; only a PlayStation
+// pad's touchpad, which the game does not know, is the panel's (LivePanelTouchpad, window.cpp).
 //
 // No guest address in here either: another port takes the file as it is.
 #include <string>
@@ -38,6 +39,7 @@ struct Input
     int code = 0;                // Button: 0 left, 1 right, 2 middle. Key: a USB (= SDL) scancode
     bool down = false;
     std::string text;            // UTF-8
+    bool drawn = false;          // Move: no system pointer follows it, so the panel draws one
 };
 void Feed(Input in);
 bool WantsText();                // a text box has the keyboard
