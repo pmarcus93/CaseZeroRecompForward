@@ -16,6 +16,9 @@
 #
 # State is one line per step in <html>.state: name|state|start|end|log, where state is
 # pending, running, ok or failed and start/end are epoch seconds.
+#
+# Runs on the host, so it is written for bash 3.2 and BSD date, which is what macOS has:
+# no $BASHPID, no `date -d`.
 
 CZ_PROGRESS_HTML=""
 CZ_PROGRESS_TITLE=""
@@ -28,10 +31,11 @@ cz_progress_init() {
     local s
     for s in "$@"; do echo "$s|pending|||" >> "$CZ_PROGRESS_HTML.state"; done
     CZ_PROGRESS_STARTED=$(date +%s)
-    _cz_progress_render live
+    CZ_PROGRESS_STARTED_TEXT=$(date '+%Y-%m-%d %H:%M:%S')
+    _cz_progress_render live main
     # The rewriter stops by itself when the build's shell is gone, so a killed build
     # does not leave it behind.
-    ( parent=$$; while kill -0 "$parent" 2>/dev/null; do _cz_progress_render live; sleep 2; done ) &
+    ( parent=$$; while kill -0 "$parent" 2>/dev/null; do _cz_progress_render live bg; sleep 2; done ) &
     CZ_PROGRESS_PID=$!
     echo "==> progress page: file://$CZ_PROGRESS_HTML"
 }
@@ -47,7 +51,9 @@ _cz_html_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 
 _cz_fmt_secs() { printf '%dm %02ds' $(($1 / 60)) $(($1 % 60)); }
 
-_cz_progress_render() {   # live | final
+# $1 = live | final; $2 = who writes (main | bg), which keeps the two writers' temporary
+# files apart: bash 3.2 has no $BASHPID, and $$ is the same in the background subshell.
+_cz_progress_render() {
     local now name state start end log row cls mark took tail_log="" tail_name=""
     now=$(date +%s)
     {
@@ -74,7 +80,7 @@ pre { background: #8881; padding: .8rem; overflow-x: auto; font-size: 12.5px; li
 CSS
         echo '</style></head><body>'
         echo "<h1>$CZ_PROGRESS_TITLE</h1>"
-        echo "<div class=sub>Started $(date -d "@$CZ_PROGRESS_STARTED" '+%Y-%m-%d %H:%M:%S'), $( [ "$1" = live ] && echo "running for" || echo "took" ) $(_cz_fmt_secs $((now - CZ_PROGRESS_STARTED))). Updated $(date '+%H:%M:%S').</div>"
+        echo "<div class=sub>Started $CZ_PROGRESS_STARTED_TEXT, $( [ "$1" = live ] && echo "running for" || echo "took" ) $(_cz_fmt_secs $((now - CZ_PROGRESS_STARTED))). Updated $(date '+%H:%M:%S').</div>"
         echo '<table>'
         while IFS='|' read -r name state start end log; do
             case $state in
@@ -102,7 +108,7 @@ CSS
             echo '</pre>'
         fi
         echo '</body></html>'
-    } > "$CZ_PROGRESS_HTML.$BASHPID.tmp" && mv "$CZ_PROGRESS_HTML.$BASHPID.tmp" "$CZ_PROGRESS_HTML"
+    } > "$CZ_PROGRESS_HTML.${2:-main}.tmp" && mv "$CZ_PROGRESS_HTML.${2:-main}.tmp" "$CZ_PROGRESS_HTML"
 }
 
 cz_step() {
@@ -132,5 +138,5 @@ cz_progress_done() {
         kill "$CZ_PROGRESS_PID" 2>/dev/null || true
         wait "$CZ_PROGRESS_PID" 2>/dev/null || true
     fi
-    _cz_progress_render final
+    _cz_progress_render final main
 }

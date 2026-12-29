@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Assemble the Windows release zip on Linux: the twin of tools/release_package_windows.ps1
 # (docs/windows-cross-build-plan.md §5, phase 5), run inside the cross-build container by
-# `tools/release_build_windows_cross.sh package`.
+# `tools/release_build_windows_cross.sh` (its package step, tools/release/windows-cross/steps.sh).
 #
 # WHY A TWIN AND NOT THE SAME SCRIPT. The PowerShell packager needs four things only a
 # Windows PC has: vcvars' VCToolsRedistDir, dumpbin, the PE version reader behind
@@ -24,6 +24,7 @@
 #   CZ_PKG_SDL2    /cache/deps/SDL2-2.32.10      CZ_PKG_FFMPEG  /cache/deps/ffmpeg-lgpl
 #   CZ_PKG_DXC     /cache/deps/dxc               CZ_PKG_CURL    /cache/deps/curl-8.24.0_4-win64-mingw
 #   CZ_PKG_REDIST  /cache/redist                 WINEPREFIX     /cache/home/wine
+#   CZ_PKG_NO_WINE=1   skip the --smoke run under Wine
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -45,7 +46,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 crlf() { sed -e 's/\r$//' -e 's/$/\r/'; }
 
 exe=$BUILD/cz_runtime.exe
-[ -f "$exe" ] || fail "no executable at $exe - build the runtime first (tools/release_build_windows_cross.sh runtime)"
+[ -f "$exe" ] || fail "no executable at $exe - build the runtime first (tools/release_build_windows_cross.sh)"
 
 echo "==> Case Zero Recomp Forward $VERSION, staging $STAGE"
 # The native packager preserves a play copy's assets here, because its stage doubles as
@@ -121,8 +122,10 @@ done
 # Windows' own; vulkan-1.dll comes with the GPU driver. The order of the tests is the
 # native script's: an MSVC runtime name not staged is missing even though Wine has one.
 [ -d "$WINEPREFIX/drive_c/windows/system32" ] || wineboot --init >/dev/null 2>&1 || true
-sys32=$WINEPREFIX/drive_c/windows/system32
-[ -d "$sys32" ] || fail "no Wine prefix at $WINEPREFIX to read Windows' DLL names from"
+# Wine's own copies of Windows' DLLs, as installed: read from the package's folder, not a
+# booted prefix, so the check needs no Wine run (which Rosetta may not manage, CZ_PKG_NO_WINE).
+sys32=${CZ_PKG_WINE_DLLS:-/usr/lib/x86_64-linux-gnu/wine/x86_64-windows}
+[ -f "$sys32/kernel32.dll" ] || fail "no Wine DLL folder at $sys32 to read Windows' DLL names from"
 # Each listing is read once, lower-cased, and searched from a here-string: `ls | grep -q`
 # under pipefail fails whenever grep stops early and ls dies of SIGPIPE, which reported
 # KERNEL32.dll as missing (seen 2026-12-29).
@@ -237,14 +240,20 @@ EOF
 # THE GATE THAT RUNS THE STAGED EXE, under Wine with the staged MSVC runtime preferred.
 # It proves the image links and every symbol resolves from the stage; the Windows PC run
 # proves Windows' loader accepts it.
+# Needs a display (tools/release/windows-cross/steps.sh starts Xvfb). CZ_PKG_NO_WINE=1
+# skips it, loudly: for a host whose emulation cannot run Wine.
 echo "==> gate: --smoke on the STAGED executable (Wine)"
-export WINEDEBUG=-all
-export WINEDLLOVERRIDES="vcruntime140,vcruntime140_1,msvcp140,msvcp140_2,msvcp140_atomic_wait=n"
-Xvfb :98 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 &
-for i in $(seq 50); do [ -e /tmp/.X11-unix/X98 ] && break; sleep 0.1; done
-smoke=$(cd "$STAGE" && DISPLAY=:98 timeout 300 wine ./cz_runtime.exe --smoke 2>&1) || true
-echo "$smoke" | tail -3 | sed 's/^/    /'
-echo "$smoke" | grep -q "OK: every generated symbol resolved" || fail "the staged executable did not pass --smoke"
+if [ "${CZ_PKG_NO_WINE:-}" = 1 ]; then
+    echo "    SKIPPED (CZ_WINE=0): the zip has not been run at all; the Windows PC run must pass"
+else
+    export WINEDEBUG=-all
+    export WINEDLLOVERRIDES="vcruntime140,vcruntime140_1,msvcp140,msvcp140_2,msvcp140_atomic_wait=n"
+    [ -n "${DISPLAY:-}" ] || fail "no DISPLAY: Wine reaches Vulkan only through X11 (run under Xvfb)"
+    smoke=$(cd "$STAGE" && timeout 300 wine ./cz_runtime.exe --smoke 2>&1) || true
+    echo "$smoke" | tail -3 | sed 's/^/    /'
+    echo "$smoke" | grep -q "OK: every generated symbol resolved" ||
+        fail "the staged executable did not pass --smoke (under Rosetta, try CZ_WINE=0)"
+fi
 
 echo "==> archive"
 zip=$OUT/$NAME-windows-x86_64.zip

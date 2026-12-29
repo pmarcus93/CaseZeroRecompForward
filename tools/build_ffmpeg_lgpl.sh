@@ -49,7 +49,7 @@
 #
 # ON LINUX, FOR WINDOWS (docs/windows-cross-build-plan.md, phase 3): CZ_FFMPEG_CROSS=win64
 # builds the same DLLs with clang-cl and lld-link, inside the cross-build container
-# (tools/release_build_windows_cross.sh ffmpeg). configure recognises clang-cl as an
+# (tools/release_build_windows_cross.sh, its ffmpeg step). configure recognises clang-cl as an
 # MSVC-style compiler, so the result has the same names and layout as the MSYS2 build:
 # bin/avcodec-62.dll, lib/avcodec.lib. CZ_WINSYSROOT names the xwin layout.
 #

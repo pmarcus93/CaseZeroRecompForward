@@ -2,7 +2,14 @@
 #
 # Built by tools/release_build_windows_cross.sh, which pins everything it downloads.
 # Holds no Microsoft file: the CRT and the Windows SDK are laid out by xwin into the
-# mounted cache at build time, under the licence the person running the script accepts.
+# cache volume at build time, under the licence the person running the script accepts.
+#
+# The cache is a named volume mounted at /cache, never a host folder: a Mac's disk does
+# not tell upper from lower case, and the layout holds both windows.h and Windows.h
+# (the runtime includes both). Two links point from where the tools look into it:
+#   /winsysroot                                    the CRT and SDK (the toolchain file)
+#   /usr/lib/llvm-N/lib/clang/N/lib/windows        compiler-rt's Windows libraries
+# Both dangle until the first run fills the volume.
 #
 # LLVM comes from apt.llvm.org, which keeps only the newest point release of a major, so
 # the major is the pin. clang-cl, lld-link, llvm-rc, llvm-lib, llvm-mt, llvm-readobj and
@@ -23,7 +30,7 @@ ARG XWIN_SHA256=d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl gnupg cmake ninja-build nasm make python3 zip unzip zstd xz-utils \
-        file binutils ccache wine wine64 libvulkan1 mesa-vulkan-drivers xvfb xauth \
+        file binutils ccache git wine wine64 libvulkan1 mesa-vulkan-drivers xvfb xauth \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
@@ -39,5 +46,9 @@ RUN curl -fsSL -o /tmp/xwin.tar.gz \
     && tar -xzf /tmp/xwin.tar.gz -C /tmp \
     && install -m 755 /tmp/xwin-${XWIN_VERSION}-x86_64-unknown-linux-musl/xwin /usr/local/bin/xwin \
     && rm -rf /tmp/xwin*
+
+RUN ln -s /cache/winsysroot /winsysroot \
+    && mkdir -p /usr/lib/llvm-${LLVM_MAJOR}/lib/clang/${LLVM_MAJOR}/lib \
+    && ln -s /cache/compiler-rt /usr/lib/llvm-${LLVM_MAJOR}/lib/clang/${LLVM_MAJOR}/lib/windows
 
 ENV PATH=/usr/lib/llvm-${LLVM_MAJOR}/bin:${PATH}
