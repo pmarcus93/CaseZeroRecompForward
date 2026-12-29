@@ -80,8 +80,10 @@ copy_dll "$CURL/bin/libcurl-x64.dll" "libcurl (curl-for-win), libxlive's HTTPS"
 
 # THE LICENCE CHECK: ffmpeg embeds its configure line in the DLL.
 ff=$(strings "$STAGE/avcodec-62.dll")
-if echo "$ff" | grep -qE -- "--enable-(gpl|nonfree)"; then fail "$FFMPEG holds a GPL or non-free ffmpeg; it must not ship"; fi
-echo "$ff" | grep -q -- "--disable-everything" ||
+# Here-strings, not echo | grep -q: the strings are far larger than a pipe, and grep
+# leaving at the first match would kill echo with SIGPIPE and fail the pipe (pipefail).
+if grep -qE -- "--enable-(gpl|nonfree)" <<< "$ff"; then fail "$FFMPEG holds a GPL or non-free ffmpeg; it must not ship"; fi
+grep -q -- "--disable-everything" <<< "$ff" ||
     fail "$FFMPEG is not the XMA-only build (no --disable-everything): tools/build_ffmpeg_lgpl.sh"
 
 # LICENSE.CURL: curl's licence and those of the libraries linked into the DLL, one per
@@ -121,7 +123,6 @@ done
 # THE IMPORTS --smoke CANNOT JUDGE. Every staged binary's imports must be staged too, or be
 # Windows' own; vulkan-1.dll comes with the GPU driver. The order of the tests is the
 # native script's: an MSVC runtime name not staged is missing even though Wine has one.
-[ -d "$WINEPREFIX/drive_c/windows/system32" ] || wineboot --init >/dev/null 2>&1 || true
 # Wine's own copies of Windows' DLLs, as installed: read from the package's folder, not a
 # booted prefix, so the check needs no Wine run (which Rosetta may not manage, CZ_PKG_NO_WINE).
 sys32=${CZ_PKG_WINE_DLLS:-/usr/lib/x86_64-linux-gnu/wine/x86_64-windows}
@@ -251,7 +252,7 @@ else
     [ -n "${DISPLAY:-}" ] || fail "no DISPLAY: Wine reaches Vulkan only through X11 (run under Xvfb)"
     smoke=$(cd "$STAGE" && timeout 300 wine ./cz_runtime.exe --smoke 2>&1) || true
     echo "$smoke" | tail -3 | sed 's/^/    /'
-    echo "$smoke" | grep -q "OK: every generated symbol resolved" ||
+    grep -q "OK: every generated symbol resolved" <<< "$smoke" ||
         fail "the staged executable did not pass --smoke (under Rosetta, try CZ_WINE=0)"
 fi
 
