@@ -68,8 +68,9 @@ of hashes served ahead of time did not change (98.9% against 99.0%).
 
 ## Which versions
 
-The claim is the same in every release from v1.0.0 to v1.6.0. Up to v1.1.3 the workers had no
-textures to decode, so the write was possible and probably much rarer. v1.2.0 added them.
+The claim is the same in every release from v1.0.0 to v1.5.1, and in v1.6.0, which was never
+published. Up to v1.1.3 the workers had no textures to decode, so the write was possible and probably
+much rarer. v1.2.0 added them.
 
 ## What was ruled out
 

@@ -21,12 +21,13 @@ age of the newest reading when the title took its input, every frame:
 | `CZ_INPUT_FRESH=0` (554 frames) | 4.90 ms | 9.31 | 9.91 |
 | on, the default (581 frames) | 0.00 ms | 0.00 | 0.26 |
 
-**The number of samples is the title's clock, and v1.6.0 made it run fast.** Each source (a button, a
-trigger, half a stick) counts how long it has been held in samples, not in milliseconds
-(`sub_82803E10`). A `QUICKTIMEDRELEASE` in `padmap.txt` is a release after fewer than 20 of them
-(`sub_82802E20`), a held button repeats after 30, and two taps are one double tap within 15. The
-title takes about 100 samples a second here, so 20 are some 190 ms. The extra read added one a frame:
-at a 75 fps cap a press had to be shorter than about 110 ms.
+**The number of samples is the title's clock, and v1.6.0 made it run fast.** (v1.6.0 here is commit
+`56cb188`, tagged `v1.6.0` but never published; its tag and draft release were retired 2026-12-29.)
+Each source (a button, a trigger, half a stick) counts how long it has been held in samples, not in
+milliseconds (`sub_82803E10`). A `QUICKTIMEDRELEASE` in `padmap.txt` is a release after fewer than
+20 of them (`sub_82802E20`), a held button repeats after 30, and two taps are one double tap within
+15. The title takes about 100 samples a second here, so 20 are some 190 ms. The extra read added
+one a frame: at a 75 fps cap a press had to be shorter than about 110 ms.
 
 Only X (Square, the left mouse button) has such a command, `PLAYER_QUICK_TIMED_RELEASE`, and 42 items
 in `items.txt` attack with it, the baseball bat and the sledgehammer among them. So a tap of X did

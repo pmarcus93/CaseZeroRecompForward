@@ -4,22 +4,16 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+For Windows, macOS, Linux and the Steam Deck.
+
 - On Mac, the performance panel (F6) now shows when each frame really reached the screen. Before, it
   could miss a dropped frame. A new line says whether late frames were the game, the graphics chip or
   the screen.
-- Fixed: a tap of X (Square on a PlayStation controller, the left mouse button) often did nothing with
-  many melee weapons, such as the baseball bat and the sledgehammer. It started in 1.6.0 and got worse
-  at higher frame rates. Holding a direction in a menu also scrolled faster than it should.
-- Fixed: the game could crash a few seconds after starting, as the main menu loads. The same fault
-  could also damage the saved shader data, after which the game would not start again.
-
-## [1.6.0] - 2026-12-28
-
-For Windows, macOS, Linux and the Steam Deck.
-
 - With a frame cap on, the game reacts sooner to the controller, mouse and keyboard. On a Mac with
   an M4 Pro, the time from the game reading a press to finishing the frame that shows it went from
   about 113 to 34 ms at 30 fps, and from 57 to 15 ms at 60 fps.
+- Above about 100 fps, moving a stick takes effect on the frame that reads it, instead of waiting
+  for the game's next controller poll.
 - On Mac, with a frame cap on, the game prepares two frames ahead instead of three. A Mac that
   cannot hold its cap may run slightly slower.
 - New setting: quick camera, off by default. The original camera follows the stick more slowly at
@@ -37,9 +31,12 @@ For Windows, macOS, Linux and the Steam Deck.
   you play, without restarting the game. It needs macOS 13 or later.
 - New icon: a desert road at sunset. The Linux AppImage uses it, and on Windows the game's program
   file now has an icon, a name and a version number, which it did not have before.
+- The Windows download includes `msvcp140_2.dll`, a Visual C++ runtime file the program needs.
 - On ultrawide screens, the view no longer stretches for a moment when the camera is pushed close
   to Chuck, for example when turning around in the safe house bathroom.
 - On ultrawide screens, the face of Chuck's watch is no longer squeezed.
+- Fixed: the game could crash a few seconds after starting, as the main menu loads. The same fault
+  could also damage the saved shader data, after which the game would not start again.
 
 ## [1.5.1] - 2026-12-27
 
