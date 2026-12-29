@@ -116,8 +116,13 @@ wine_skipped() {
 # `x86_64` leaves lld-link with no kernel32.lib); the case links stay on, because the
 # runtime includes both <windows.h> and <Windows.h>.
 step_xwin() {
-    local out=$CACHE/winsysroot
-    if [ -f "$out/.cz-done" ]; then echo "laid out already: $(cat "$out/.cz-done")"; return 0; fi
+    local out=$CACHE/winsysroot stamp
+    # A stamp, not a marker: a new SDK pin or a new xwin in the image lays it out again.
+    stamp="sdk $SDK_VERSION, $(xwin --version)"
+    case $(cat "$out/.cz-done" 2>/dev/null) in
+        "$stamp"*) echo "laid out already: $(cat "$out/.cz-done")"; return 0 ;;
+    esac
+    rm -f "$CACHE/redist/.cz-done"   # its CRT version follows the layout's
     rm -rf "$out"
     xwin --accept-license --cache-dir "$CACHE/xwin-cache" --sdk-version "$SDK_VERSION" \
         splat --use-winsysroot-style --preserve-ms-arch-notation --output "$out"
@@ -125,13 +130,15 @@ step_xwin() {
     [ -e "$out/Windows Kits/10/Include/$SDK_VERSION/um/windows.h" ] &&
         [ -e "$out/Windows Kits/10/Include/$SDK_VERSION/um/Windows.h" ] ||
         fail "the layout lacks windows.h or Windows.h: is /cache on a case-insensitive disk?"
-    echo "sdk $SDK_VERSION, $(xwin --version), $(date -u +%FT%TZ)" > "$out/.cz-done"
+    echo "$stamp, $(date -u +%FT%TZ)" > "$out/.cz-done"
     cat "$out/.cz-done"
 }
 
 step_compiler_rt() {
     local out=$CACHE/compiler-rt
-    if [ -f "$out/clang_rt.builtins-x86_64.lib" ]; then ls "$out"; return 0; fi
+    if [ "$(cat "$out/.cz-done" 2>/dev/null)" = "$LLVM_WIN_VERSION" ] && [ -f "$out/clang_rt.builtins-x86_64.lib" ]; then
+        echo "LLVM $LLVM_WIN_VERSION's, extracted already"; return 0
+    fi
     fetch "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_WIN_VERSION/$LLVM_WIN_ARCHIVE" \
         "$LLVM_WIN_ARCHIVE" "$LLVM_WIN_SHA256"
     # Only the resource directory's Windows libraries: the builtins, and the profile
@@ -143,6 +150,7 @@ step_compiler_rt() {
     find "$tmp" -path "*/lib/windows/*.lib" -exec cp {} "$out/" \;
     rm -rf "$tmp"
     [ -f "$out/clang_rt.builtins-x86_64.lib" ] || fail "no builtins in $LLVM_WIN_ARCHIVE"
+    echo "$LLVM_WIN_VERSION" > "$out/.cz-done"
     ls "$out"
 }
 
@@ -150,11 +158,10 @@ step_compiler_rt() {
 # lists it: the CRT.Redist.X64.base package of the same version as the CRT we link, with
 # its SHA-256.
 step_redist() {
-    local out=$CACHE/redist f
-    if [ -f "$out/.cz-done" ]; then cat "$out/.cz-done"; return 0; fi
-    local crt vsman entry
+    local out=$CACHE/redist f crt vsman entry
     crt=$(ls "$CACHE/winsysroot/VC/Tools/MSVC")
     [ "$(echo "$crt" | wc -l)" = 1 ] || fail "expected one CRT version, found: $crt"
+    if grep -qF "CRT $crt " "$out/.cz-done" 2>/dev/null; then cat "$out/.cz-done"; return 0; fi
     vsman=$(ls "$CACHE"/xwin-cache/dl/*.vsman | head -1)
     entry=$(python3 -I - "$vsman" "Microsoft.VC.$crt.CRT.Redist.X64.base" <<'PY'
 import json, sys
