@@ -134,7 +134,7 @@ On each system, with a build that was not set up before:
   with our message by `--prepare` in a terminal, not tried in its window. Not tried there: playing
   past the title screen, saving and loading, a controller, its save backups, and its Developer tab.
 - **MetalFX** has no row in its settings page, because the file cannot limit a row to one system.
-  It is in the in-game settings menu.
+  It is in the in-game settings menu, and on by default on a Mac since v1.6.0.
 - **Listing:** its catalogue has the original project's v1.1.3. This fork has to be submitted from
   the repository owner's account, after a release that carries the file. Until then the README badge
   links to their home page; once listed, point it at `https://recomplauncher.com/game/<our id>`.
