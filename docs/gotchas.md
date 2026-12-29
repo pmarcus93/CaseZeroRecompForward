@@ -7415,3 +7415,12 @@ From phase C part 18 (the frame rate — and none of it was work):
     shipped sizes. And a content key made of a texture's first 4 KB matched another texture,
     because both open with a blank block. (Case Zero, 2026-12-26, issue #21,
     `CZ_VK_TEX_FORCE_REUSE`.)
+
+652. **A POLL IS ALSO A TICK. BEFORE ADDING ONE, ASK WHAT COUNTS THEM.** One more controller read
+    per frame made the input 5 ms fresher and passed every delay measurement. The title counts a
+    button's hold in samples, so its clock now ran faster the higher the frame rate, and an ordinary
+    tap of X was "not a quick press" any more: many melee weapons ignored it. Nothing was dropped or
+    late, so an instrument that follows a press from the pad to the screen could not see it. If one
+    button misbehaves and the rest do not, look at what the game asks of that button alone (here the
+    padmap's `QUICKTIMEDRELEASE`) before looking at the input path they share. (Case Zero,
+    2026-12-29, `docs/input-latency.md` §1.)

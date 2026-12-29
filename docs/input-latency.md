@@ -21,6 +21,35 @@ age of the newest reading when the title took its input, every frame:
 | `CZ_INPUT_FRESH=0` (554 frames) | 4.90 ms | 9.31 | 9.91 |
 | on, the default (581 frames) | 0.00 ms | 0.00 | 0.26 |
 
+**The number of samples is the title's clock, and v1.6.0 made it run fast.** Each source (a button, a
+trigger, half a stick) counts how long it has been held in samples, not in milliseconds
+(`sub_82803E10`). A `QUICKTIMEDRELEASE` in `padmap.txt` is a release after fewer than 20 of them
+(`sub_82802E20`), a held button repeats after 30, and two taps are one double tap within 15. The
+title takes about 100 samples a second here, so 20 are some 190 ms. The extra read added one a frame:
+at a 75 fps cap a press had to be shorter than about 110 ms.
+
+Only X (Square, the left mouse button) has such a command, `PLAYER_QUICK_TIMED_RELEASE`, and 42 items
+in `items.txt` attack with it, the baseball bat and the sledgehammer among them. So a tap of X did
+nothing now and then while A always jumped, which is how it was reported (2026-12-29). The live panel
+had no part in it. The menus' held directions (`ACCELREPEAT`) also repeated too soon.
+
+Now the new sample takes the place of the one before it, and is one more only when a button changed.
+In a frame with nothing queued (above about 100 fps) and no change it is dropped, so there the stick
+can be as old as the title's own last poll. Predicted: the same counts as the title alone, at every
+frame rate, and a newest reading as fresh as before. Taps of X of 100, 130 and 150 ms, 24 a run,
+headless, how many counted as quick:
+
+| cap | v1.6.0 (`CZ_INPUT_FRESH=2`) | now | the title alone (`=0`) |
+|---|---|---|---|
+| 30 | not run | 24 of 24 | not run |
+| 60 | 8 of 24 | 16 of 16 (stopped early) | not run |
+| 75 | 9 of 24 | 24 of 24 | 24 of 24 |
+| 240 | not run | 24 of 24 | not run |
+
+At 75 a tap of 130 ms is 22 to 24 samples in v1.6.0, 10 to 14 now and 13 to 14 in the title alone. In
+gameplay with the live panel open, 24 of 24. The newest reading is still 0.00 ms old (median and
+p95), against 4.7 and 9.0 without the extra read. Not tried: a person with a controller.
+
 ## 2. With a frame cap, the wait comes before the input and not after
 
 A cap releases one frame per period. The title started its next frame as soon as it could, read

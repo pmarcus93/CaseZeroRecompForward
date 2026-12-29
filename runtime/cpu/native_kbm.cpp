@@ -1003,6 +1003,8 @@ PPC_FUNC(sub_82804AF8)
 {
     const uint32_t self = ctx.r3.u32;
     __imp__sub_82804AF8(ctx, base);
+    if (self)
+        InputLatency_AfterPublish(base, self);
     if (!NativeKbm_Active() || !self || self != LoadU32(base, kPortMap))
         return;
 

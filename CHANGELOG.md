@@ -7,6 +7,9 @@ Releases of **Case Zero Recomp Forward**, newest first.
 - On Mac, the performance panel (F6) now shows when each frame really reached the screen. Before, it
   could miss a dropped frame. A new line says whether late frames were the game, the graphics chip or
   the screen.
+- Fixed: a tap of X (Square on a PlayStation controller, the left mouse button) often did nothing with
+  many melee weapons, such as the baseball bat and the sledgehammer. It started in 1.6.0 and got worse
+  at higher frame rates. Holding a direction in a menu also scrolled faster than it should.
 
 ## [1.6.0] - 2026-12-28
 

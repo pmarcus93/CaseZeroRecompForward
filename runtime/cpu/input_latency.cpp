@@ -5,20 +5,28 @@
 //   sub_8246F9A8   the stick camera's update (its hook is in native_kbm.cpp). Its object holds the
 //                  frame's time step at +80 and the angles on screen at +112 and +116. The share
 //                  of the way they stay behind each frame is left at 82A570B0.
+//   sub_82803E10   one input source (a button, a trigger, half a stick) takes one sample's value.
+//                  It counts how long the button is held, and the gap between two taps, IN SAMPLES.
+//   sub_82804AF8   once a frame: those sources become the ones the game reads, 48 bytes each from
+//                  +8 (+8 how many samples the last press or pause was, +25 pressed, +26 let go).
 #include "input_latency.h"
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
+#include "../host/input_timer.h"
 #include "../host/settings.h"
 #include "live_guest.h"
 #include "ppc_recomp_shared.h"
 
 namespace
 {
-constexpr uint32_t kUserIndex = 9236;
+constexpr uint32_t kUserIndex = 9236, kPendingCount = 9132, kPendingSamples = 9876;
+constexpr uint32_t kSampleBytes = 16, kSourceBytes = 48, kSourceX = 77;
+constexpr uint32_t kQuickSamples = 20;   // the title's limit for a quick release
 constexpr uint32_t kTimeStep = 80, kYaw = 112, kPitch = 116, kStaysBehind = 0x82A570B0;
 
 float LoadFloat(uint8_t* base, uint32_t address)
@@ -33,33 +41,79 @@ void StoreFloat(uint8_t* base, uint32_t address, float value)
     r.f32 = value;
     PPC_STORE_U32(address, r.u32);
 }
-
-bool Off(const char* name)
-{
-    const char* e = getenv(name);
-    return e && !atoi(e);
 }
+
+// What of a sample is a button to the title: the buttons, and the triggers past its own threshold.
+static uint32_t Buttons(uint8_t* base, uint32_t sample)
+{
+    return PPC_LOAD_U16(sample + 4) | (PPC_LOAD_U8(sample + 6) > 30 ? 1u << 16 : 0) |
+           (PPC_LOAD_U8(sample + 7) > 30 ? 1u << 17 : 0);
 }
 
 // READ THE CONTROLLER AS THE GAME USES IT. The title takes a frame's input once, at the start
 // of the frame, and the newest sample there is whatever its polling thread last saw: up to
 // 8 ms old. One more poll of its own, here, makes the newest sample the current one. The
 // samples before it stay, so a short press between two frames is still seen.
+//
+// THE NUMBER OF SAMPLES IS THE TITLE'S CLOCK. A press counts as quick when it was let go within
+// 20 of them, and only X has a command that asks. An extra sample every frame made that clock run
+// faster, by more the higher the frame rate, so an ordinary tap of X came out too long. So the new
+// sample takes the place of the one before it, and is one more only when a button changed.
 void InputLatency_BeforeTake(PPCContext& ctx, uint8_t* base, uint32_t pad)
 {
-    static const bool off = [] {
-        const bool v = Off("CZ_INPUT_FRESH");
-        if (v)
+    static const int mode = [] {
+        const char* e = getenv("CZ_INPUT_FRESH");
+        const int v = e ? atoi(e) : 1;
+        if (v == 0)
             fprintf(stderr, "[input] CZ_INPUT_FRESH=0: the title's own last poll, up to 8 ms "
                             "old, is the newest input of a frame\n");
+        else if (v == 2)
+            fprintf(stderr, "[input] CZ_INPUT_FRESH=2: one sample more in every frame, as in "
+                            "v1.6.0, so the title counts a press as longer than it was\n");
         return v;
     }();
-    if (off || PPC_LOAD_U32(pad + kUserIndex) != 0)
+    if (mode == 0 || PPC_LOAD_U32(pad + kUserIndex) != 0)
         return;
+    const uint32_t queued = PPC_LOAD_U32(pad + kPendingCount);
     const PPCContext saved = ctx;
     ctx.r3.u64 = pad;
     sub_82806600(ctx, base);
     ctx = saved;
+    // No new sample: the queue was full, or the controller is gone.
+    if (mode == 2 || PPC_LOAD_U32(pad + kPendingCount) != queued + 1)
+        return;
+
+    // The title holds its input lock around this and around its own poll, so nothing else is here.
+    static uint32_t taken = 0;           // the buttons of the last sample the title took
+    const uint32_t fresh = pad + kPendingSamples + queued * kSampleBytes;
+    const uint32_t before = queued ? Buttons(base, fresh - kSampleBytes) : taken;
+    if (Buttons(base, fresh) == before)
+    {
+        // With nothing queued (a frame shorter than the title's poll) the frame gets no sample,
+        // which is what it got before this port read it afresh.
+        for (uint32_t i = 0; queued && i < kSampleBytes; i += 4)
+            PPC_STORE_U32(fresh - kSampleBytes + i, PPC_LOAD_U32(fresh + i));
+        PPC_STORE_U32(pad + kPendingCount, queued);
+    }
+    taken = Buttons(base, fresh);
+}
+
+// How long the title thought each press of X was, next to how long it was: the check for the above.
+void InputLatency_AfterPublish(uint8_t* base, uint32_t pad)
+{
+    if (!InputTimer::On() || PPC_LOAD_U32(pad + kUserIndex) != 0)
+        return;
+    using Clock = std::chrono::steady_clock;
+    static Clock::time_point down;
+    const uint32_t x = pad + 8 + kSourceX * kSourceBytes;
+    if (PPC_LOAD_U8(x + 25))
+        down = Clock::now();
+    if (!PPC_LOAD_U8(x + 26))
+        return;
+    const uint32_t samples = PPC_LOAD_U32(x + 8);
+    fprintf(stderr, "[input-timer] X was held for %.0f ms, %u of the title's samples: %s\n",
+            std::chrono::duration<double, std::milli>(Clock::now() - down).count(), samples,
+            samples < kQuickSamples ? "a quick press" : "NOT a quick press (20 or more)");
 }
 
 // THE STICK CAMERA AT ANY FRAME RATE AS QUICK AS AT 60 FPS (the QUICK CAMERA setting, off by
