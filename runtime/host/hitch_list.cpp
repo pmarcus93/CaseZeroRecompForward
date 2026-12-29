@@ -72,6 +72,8 @@ void Explain(Hitch& h)
     const int64_t from = h.fromNs - lead, to = h.toNs;
     const auto say = [&](std::string s) { h.around.push_back(std::move(s)); };
 
+    if (h.late != LateFrame::No)
+        say(LateFrame_Text(h.late));
     for (const auto& [at, what] : g_notes)
         if (at >= from && at <= to)
             say("Changed: " + what);
@@ -149,11 +151,11 @@ void Explain(Hitch& h)
     for (const LiveGuest::Heap& x : LiveGuest::Heaps())
         if (x.name != "Primary heap" && x.size >= 4u << 20 && x.highest - x.lowest > x.size / 100 && x.free < x.size / 20)
             say(F("%s nearly full: %.1f MB free", x.name.c_str(), double(x.free) / 1048576));
-    if (h.around.size() == 1 && onTime)
+    if (h.around.size() == (h.late != LateFrame::No ? 2u : 1u) && onTime)
         say("Nothing else that is measured stood out");
 }
 
-void Long(int64_t fromNs, int64_t toNs, float ms, float usual)
+void Long(int64_t fromNs, int64_t toNs, float ms, float usual, LateFrame late = LateFrame::No)
 {
     if (!g_list.empty() && !g_list.back().closed && fromNs - g_list.back().toNs < kJoin)
     {
@@ -163,6 +165,8 @@ void Long(int64_t fromNs, int64_t toNs, float ms, float usual)
             ++h.frames;
         h.fromNs = std::min(h.fromNs, fromNs);
         h.toNs = std::max(h.toNs, toNs);
+        if (late != LateFrame::No && (h.late == LateFrame::No || ms > h.ms))
+            h.late = late;
         h.ms = std::max(h.ms, ms);
         Explain(h);
         return;
@@ -172,6 +176,7 @@ void Long(int64_t fromNs, int64_t toNs, float ms, float usual)
     h.toNs = toNs;
     h.ms = ms;
     h.usual = usual;
+    h.late = late;
     h.state = SpeedrunBlock_StateName();
     h.playing = !strncmp(h.state, "InGame", 6) || !strcmp(h.state, "GameShow");
     Explain(h);
@@ -231,7 +236,7 @@ void Frame(double ms, const Rendered& d)
             continue;
         g_seen = s.atNs;
         if (isLong(s.ms))
-            Long(s.atNs - int64_t(s.ms * float(kMs)), s.atNs, s.ms, usual);
+            Long(s.atNs - int64_t(s.ms * float(kMs)), s.atNs, s.ms, usual, s.late);
         g_recent.push_back(s.ms);
         if (g_recent.size() > 120)
             g_recent.pop_front();

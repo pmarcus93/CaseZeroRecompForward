@@ -6319,6 +6319,7 @@ struct Renderer
             uint64_t waitId = 0, beforeNs = 0, afterNs = 0, targetNs = 0;
         };
         Sent sent[64];
+        ShownFrames shown;       // Apple: which display times are real, and why one is late
         uint64_t judgedId = 0, judgedNs = 0;   // the last present checked for lateness
         uint64_t catchups = 0;   // presents sent ASAP because the display fell behind
         // The last policy logged, so a change of cap or refresh prints one line.
@@ -6332,6 +6333,7 @@ struct Renderer
     // driver offers it. Each present carries a VkPresentIdKHR; a waiter thread blocks in
     // vkWaitForPresentKHR on each id in turn and the interval between completions is the
     // display's frame interval, which the F6 pacing graph plots (host/pacing_graph.h) and
+    // (not on Apple systems, where it is the GPU's end: host/shown_frames.h)
     // which story 1.4's pacer will measure itself against. CZ_VK_NO_PRESENT_WAIT=1 is the
     // control (the graph then plots present-call intervals and says CPU).
     struct PresentWait
@@ -9171,6 +9173,7 @@ void Pace_SwapchainCreated(VkSwapchainKHR sc)
     P.cadence.Reset();
     P.lead.ResetWindow();
     P.judgedId = P.judgedNs = 0;
+    P.shown.Reset();
     if (P.backend == Renderer::Pace::Backend::DisplayTiming)
     {
         P.swapchainReady = true;
@@ -9428,6 +9431,37 @@ static void Pace_Observe(uint64_t a, uint64_t targetNs)
         P.lastActualNs = a;
 }
 
+#if defined(__APPLE__)
+// One reported display time, for the panels and the pacing log (host/shown_frames.h).
+static void Pace_ShownFrame(uint32_t id, uint64_t shownNs)
+{
+    auto& P = R->pace;
+    const auto& sent = P.sent[id % 64];
+    if (sent.id != id)
+        return;
+    const auto r = P.shown.Next({ id, sent.beforeNs, R->pw.doneNs[sent.waitId % 64].load(), shownNs },
+                                P.refreshNs);
+    static bool was = false;
+    if (r.real != was)
+    {
+        was = r.real;
+        if (!r.real)
+            PacingGraph::LogDisplayReset(sent.waitId);
+        static int said = 0;
+        if (said++ < 20)
+            fprintf(stderr, "[pace] display times from macOS: %s\n",
+                    r.real ? "real, the panels use them"
+                           : "none, or not on the screen's refreshes: the panels use present calls");
+    }
+    if (!r.real)
+        return;
+    const int64_t ago = int64_t(PresentPacing::ClockNowNs(P.clock)) - int64_t(shownNs);
+    PacingGraph::AddSample(r.ms, PacingGraph::Source::Display,
+                           int64_t(SteadyNs(std::chrono::steady_clock::now())) - ago, r.late);
+    PacingGraph::LogDisplay(sent.waitId, r.ms);
+}
+#endif
+
 // After each present: drain the display times reported since the last call.
 void Pace_Collect()
 {
@@ -9458,6 +9492,11 @@ void Pace_Collect()
                     (unsigned long long)R->pw.doneNs[e.waitId % 64].load(),
                     (unsigned long long)g_gpuNsOfFrame, (unsigned long long)P.refreshNs);
         }
+#if defined(__APPLE__)
+        for (uint32_t i = 0; i < n; ++i)
+            Pace_ShownFrame(t[i].presentID,
+                            PresentPacing::ClockToNs(P.clock, t[i].actualPresentTime));
+#endif
         for (uint32_t i = 0; i < n && InputTimer::On(); ++i)
             InputTimer::Displayed(t[i].presentID,
                                   PresentPacing::ClockToNs(P.clock, t[i].actualPresentTime),
@@ -18469,6 +18508,7 @@ void PresentWait_Thread()
             P.latencyCount.fetch_add(1, std::memory_order_relaxed);
             if (waited > P.latencyMaxNs.load(std::memory_order_relaxed))
                 P.latencyMaxNs.store(waited, std::memory_order_relaxed);
+#if !defined(__APPLE__)   // there it is the GPU's end, not a display time (Pace_ShownFrame)
             if (haveLast)
             {
                 const double ms =
@@ -18476,6 +18516,7 @@ void PresentWait_Thread()
                 PacingGraph::AddSample(ms, PacingGraph::Source::Display);
                 PacingGraph::LogDisplay(id, ms);
             }
+#endif
             last = now;
             haveLast = true;
         }
@@ -19475,7 +19516,7 @@ void PresentSwapchain()
     }
     const uint64_t beforeNs = PresentPacing::ClockNowNs(R->pace.clock);
     const VkResult rc = vkQueuePresentKHR(R->queue, &pi);
-    if (R->pace.trace)
+    if (R->pace.swapchainReady)
         R->pace.sent[pt.presentID % 64] = { pt.presentID, presentId, beforeNs,
                                             PresentPacing::ClockNowNs(R->pace.clock),
                                             targetNs };

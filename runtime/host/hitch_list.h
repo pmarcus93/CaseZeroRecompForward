@@ -19,6 +19,8 @@
 #include <string>
 #include <vector>
 
+#include "shown_frames.h"
+
 namespace HitchList
 {
 // From the renderer, once a frame. All but `draws` and `gpuNs` count up from the start of the run.
@@ -37,6 +39,7 @@ struct Hitch
     int64_t fromNs = 0, toNs = 0;       // steady_clock: the first long frame's start, the last's end
     float ms = 0, usual = 0;            // the longest of them, and the median then
     int frames = 1;
+    LateFrame late = LateFrame::No;     // whose fault the longest was, where that is known
     const char* state = "?";            // the engine's own state name
     bool playing = false;               // that state is play, not a menu or a loading screen
     std::vector<std::string> around;

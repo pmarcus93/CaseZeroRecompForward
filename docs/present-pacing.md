@@ -387,7 +387,48 @@ state the real delay and evenness are UNKNOWN. Drop such rows of a trace before 
 
 **On macOS `VK_KHR_present_wait` is not a display time.** It completed 10-13 ms after the present
 call in every arm, including those with a reported delay of 40 ms: it tracks the GPU finishing. So the F6
-graph and the `present to display` stat are wrong there, and so is any figure read from them.
+graph and the `present to display` stat are wrong there, and so is any figure read from them. (The graph was
+fixed on 2026-12-29, §10. The stat still reads present_wait.)
 
 Owed: the delay in a window, by some other instrument, the iPad, and real displays on Windows
 (the relative form) and Linux. The scheduler test passes on macOS and on Linux (Ubuntu 22.04, x86_64).
+
+## 10. Which refresh a frame was really shown on, on macOS (2026-12-29)
+
+**The complaint.** At 75 fps on a 75 Hz screen the game sometimes drops one frame, and the panels
+showed nothing.
+
+**Why they could not.** They used `VK_KHR_present_wait`, which in MoltenVK ends with the GPU (§9). A
+frame ready in time and shown a refresh late was a perfect frame to them.
+
+**What they use now.** Metal's `presentedTime`, through `VK_GOOGLE_display_timing`. MoltenVK
+replaces a missing one with the time its callback ran and does not say so, so real has to be told
+from the times alone (`host/shown_frames.*`): a screen shows frames on its refreshes, so real times
+are whole refreshes apart. On an LG ultrawide at 75 Hz (M4 Pro, full screen) 99% of them were within
+0.0001 ms of that grid, and callback times were 0.02 ms or more off it for about three frames in
+four. 16 frames in a row on the grid are believed and one off it ends that. With no real times the
+panels go back to present calls and say so. A variable refresh rate has no grid, so nothing is
+believed there. The check is `tools/shown_frames_test.cpp`, which also replays a `CZ_VK_PACE_TRACE`.
+
+**Whose fault a late frame is.** Ready with as much time to spare as frames that made it: the system
+showed it late ("screen"). If not, the larger delay names the game (or our renderer thread) or the GPU.
+
+**What it found** (75 cap, 2560x1080, full screen, scripted, one run each):
+
+| run | frames | late: game | GPU | screen |
+|---|---|---|---|---|
+| boot, title, load and a roam of Case 0-2, `CZ_CAP_LATE=0` | 5,359 | 4 | 1 | 3 |
+| the same, `CZ_CAP_LATE=240` (alternating) | 5,692 | 6 | 2 | 1 |
+| crowd route, about 5,000 draws, `CZ_CAP_LATE=240` | 3,688 | 1 | 1 | 0 |
+
+- The three screen drops of the first run had finished 24 to 28 ms before the refresh they missed,
+  with the game on schedule. Their cause is not established.
+- **The cap and the screen drift.** macOS calls this screen 75.000 Hz and it runs at 74.991 (40 s of
+  `CVDisplayLink`). The cap is rounded to whole microseconds, 13.334 ms against 13.3349, so each frame
+  waits some 0.9 us longer than the last: a refresh in 3.3 minutes. The delay grew at that rate
+  in the traces. Whether it causes drops is not established.
+- `CZ_CAP_LATE` made no difference in the steady crowd: 1,565 frames on and 1,308 off, none over 18 ms
+  between present calls and none held twice, in either. In the roam it was 0 of 864 frames on and
+  5 of 960 off, but the off blocks held the loading hitches. That is no result, so the macOS default stays 0.
+
+Owed: a long session played by hand, a window, the iPad, and a ProMotion panel.

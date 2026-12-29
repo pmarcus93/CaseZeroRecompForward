@@ -50,11 +50,12 @@ int HeldOf(float ms, float refreshMs)
 // The texts are renewed four times a second: at every frame nobody could read them.
 struct Texts
 {
-    std::string fps, screen, spread, held;
+    std::string fps, screen, spread, held, late;
     float median = 0;
     int usual = 0;                // the refreshes most frames were held, 0 = not known
 };
-const Texts& Latest(const std::vector<float>& frames, PacingGraph::Source source, float refreshMs)
+const Texts& Latest(const std::vector<float>& frames, PacingGraph::Source source, float refreshMs,
+                    const int (&late)[4])
 {
     static Texts t;
     static std::chrono::steady_clock::time_point made{};
@@ -84,6 +85,16 @@ const Texts& Latest(const std::vector<float>& frames, PacingGraph::Source source
     // How many refreshes the frames stayed up for, the three commonest. Only the display's own times
     // say so: rounding the game's would call a steady 33.3 ms at 75 Hz (2.5 refreshes) uneven.
     t.held.clear();
+    t.late.clear();
+#if defined(__APPLE__)       // only there is it known (shown_frames.h)
+    if (source == PacingGraph::Source::Display)
+        t.late = Format("Late frames: game %d, GPU %d, screen %d", late[int(LateFrame::Game)],
+                        late[int(LateFrame::Gpu)], late[int(LateFrame::Screen)]);
+    else
+        t.late = "No display times";
+#else
+    (void)late;
+#endif
     t.usual = 0;
     if (refreshMs > 0 && source == PacingGraph::Source::Display)
     {
@@ -182,10 +193,11 @@ void DrawLine(const std::vector<float>& frames, const Texts& t, float refreshMs,
 void DrawPacing(float width, float graphHeight)
 {
     static std::vector<float> frames;
-    const PacingGraph::Source source = PacingGraph::Last(kFrames, frames);
+    int late[4];
+    const PacingGraph::Source source = PacingGraph::Last(kFrames, frames, late);
     const uint64_t ns = Host_DisplayRefreshNs();
     const float refreshMs = ns ? float(double(ns) * 1e-6) : 0;
-    const Texts& t = Latest(frames, source, refreshMs);
+    const Texts& t = Latest(frames, source, refreshMs, late);
     const float left = ImGui::GetCursorPosX();
     if (frames.empty())
     {
@@ -200,6 +212,8 @@ void DrawPacing(float width, float graphHeight)
     Quiet(t.spread);
     if (!t.held.empty())
         Quiet(t.held);
+    if (!t.late.empty())
+        Quiet(t.late);
     DrawLine(frames, t, refreshMs, { width, graphHeight });
 }
 

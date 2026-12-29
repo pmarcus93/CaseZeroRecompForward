@@ -99,7 +99,9 @@ and which of its parts grew, new shaders, textures, files, the GPU, an area with
 was changed here. Long is half as long again as the median of the last 120 frames, and 5 ms longer.
 **Around is not because of**: the list names suspects, `CZ_HITCH_LOG` and an A/B settle it. It is
 kept while the panel is closed, which is the way to use it: play, feel one, press F5. Each is also a
-`[longframe]` line in the log.
+`[longframe]` line in the log. On a Mac the first line says whose fault it was: the game or renderer
+handed the frame over late, the GPU finished it late, or it was ready in time and the system showed
+it late (`present-pacing.md` §10).
 
 **Performance panel** has the F6 panel's switch, position, layout and opacity, and on a Mac Apple's
 Metal overlay. They are settings like the others, so they stay unsaved until "Save to my settings".
