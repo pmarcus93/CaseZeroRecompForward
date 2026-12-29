@@ -57,9 +57,11 @@ What changed since v1.1.3:
 - **Present pacing on every platform** (`present-pacing.md`): `VK_EXT_present_timing`
   first, else `VK_GOOGLE_display_timing`; a cap that does not divide the refresh rate
   (60 fps on 75 or 144 Hz) gets a fixed cadence instead of standing down. Since v1.4.0 a frame
-  is held only as long as it needs, which cuts the input delay at low caps (§9 there). The
-  cadence was measured on Windows and the shorter delay on macOS. Owed: the shorter delay on
-  Windows (its relative form is only simulated), Linux and the iPad, and a 75 Hz display.
+  is held only as long as it needs, which cuts the input delay at low caps (§9 there). On macOS
+  the performance panel reads Metal's own display times and names whether a late frame was the
+  game's, the GPU's or the screen's (§10). The cadence was measured on Windows and the shorter
+  delay on macOS. Owed: the shorter delay on Windows (its relative form is only simulated), Linux
+  and the iPad, and a 75 Hz display.
 - **Launcher and settings panel, all platforms** (`settings-menu.md`): one list of rows in
   three tabs for both, the mouse in the panel, an install from a file window or a dropped
   folder, the launcher at the display's scale on Windows, and a message box when the game
@@ -86,13 +88,17 @@ What changed since v1.1.3:
 - **PlayStation controllers vibrate over Bluetooth** (v1.5.1; `SDL_JOYSTICK_HIDAPI_PS4_RUMBLE` in
   `instruments.md`). Tested with a DualSense on Windows. Owed: a DualShock 4, macOS, Linux and
   the Deck.
-- **Shorter input delay under a frame cap, and quick camera** (unreleased on `master`;
-  `input-latency.md`). Measured on macOS only. Owed: Windows, Linux, the Deck, and a machine that
-  cannot hold its cap.
+- **Shorter input delay under a frame cap, quick camera, and fresh sticks above 100 fps**
+  (unreleased on `master`; `input-latency.md`). Measured on macOS only. Owed: Windows, Linux, the
+  Deck, and a machine that cannot hold its cap.
 - **Ultrawide cutscenes, the watch face and the camera in tight spaces** (unreleased on `master`).
   Checked on macOS at 21:9, with two of the cutscenes. Owed: the other cutscenes, Windows and Linux.
 - **The performance panel is drawn with Dear ImGui**, and so is a live tuning panel for development
   (unreleased on `master`, `live-panel.md`).
+- **The crash as the main menu loads** (unreleased on `master`; `guard-pool-claims.md`): a
+  guard-pool worker could write past its result array, sometimes damaging the saved pipeline cache
+  so later starts failed. Job claims now carry the list's number, and a saved cache without the
+  new stamp is replaced once.
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).
@@ -100,7 +106,8 @@ What changed since v1.1.3:
   for macOS 15 with `tools/release_build_macos.sh`; the first one was stamped for the build
   machine's own version (gotcha 647).
 - **Windows build:** XenonRecomp must be configured with the DLL C runtime
-  (`windows-build-setup.md`).
+  (`windows-build-setup.md`). The Windows download bundles `msvcp140_2.dll`, and the program now
+  has an icon, name and version number; the Linux AppImage uses the new icon.
 - **Docs:** 163 superseded hand-offs and executed plans moved to `docs/archive/`;
   `CLAUDE.md` was rewritten as a short guide.
 

@@ -23,7 +23,7 @@ The **whole game**, start to finish, with the Xbox 360's own audio, plus:
 - **Faster crowds and smoother motion**, at 60 fps or any other cap your screen can show evenly.
 - **A performance panel** you can turn on in the settings menu or with **F6**: a live frame
   graph, CPU and GPU load, memory, and the time each part of the game takes.
-- **More detail at a distance.** Zombie Detail, World Detail and Shadow Bias show zombies,
+- **More detail at a distance.** Zombie Detail, World Detail and Shadow Bias can show zombies,
   buildings and shadows from much further away than the Xbox did.
 - **21:9 ultrawide.** Set Field of View to at least **+10**, or Chuck looks stretched.
 - **Level cap raised to 50**, from the original 5, with all fifteen skills.
@@ -34,7 +34,7 @@ The **whole game**, start to finish, with the Xbox 360's own audio, plus:
 The Mac version is tuned for Apple Silicon:
 
 - **Crowds about a third faster** in v1.2.0, measured on an M4 Pro.
-- **MetalFX upscaling** and sharp, full Retina resolution.
+- **MetalFX upscaling**, on by default, and sharp, full Retina resolution.
 - **The freeze when the game is left idle is fixed**, and it uses about 1 GB less memory.
 
 ### Controls
@@ -79,8 +79,8 @@ Get the file for your system from the [Releases](../../releases) page and unpack
 | Linux, x86-64 (Ubuntu 22.04 or newer, or equivalent) | `CaseZeroRecompForward-linux-x86_64.AppImage` or `.tar.zst` |
 | Steam Deck | `CaseZeroRecompForward-steamdeck-x86_64.tar.gz` |
 
-The Linux and Steam Deck builds of v1.3.0 passed automated checks but nobody has played them yet.
-If one doesn't work for you, please open an issue and use the
+The Linux and Steam Deck builds pass automated checks, but no play session on a Steam Deck has
+been recorded yet. If one doesn't work for you, please open an issue and use the
 [original v1.1.3](https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp/releases).
 
 ### 2. Open it
@@ -135,7 +135,7 @@ Known issues, none of which stop you playing ([full list](docs/open-items.md)):
 - Some highlights are dimmer than on the Xbox.
 - Some rooftop props and signs pop in and out at a distance, and the "LAS VEGAS 46" sign can
   show holes while the camera moves.
-- On an ultrawide screen, the watch and the slot machines have black bars at the sides.
+- On an ultrawide screen, the slot machines have black bars at the sides.
 
 ## iPad (experimental)
 
