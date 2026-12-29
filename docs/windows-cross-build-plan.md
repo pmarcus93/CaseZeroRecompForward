@@ -1,7 +1,7 @@
 # Building the Windows release on Linux: a plan
 
-> **Status (2026-12-29): phases 0 to 5 passed on Linux; the Windows PC runs (phase 6) are
-> owed.**
+> **Status (2026-12-29): phases 0 to 5 passed on Linux, and one command builds the zip on
+> Linux or a Mac; the Mac run and the Windows PC runs (phase 6) are owed.**
 >
 > Phase 0:
 > `CZ_ACCEPT_MS_LICENSE=1 tools/release_build_windows_cross.sh probe` builds the image
@@ -61,7 +61,31 @@
 > smaller (clang-cl, not cl) with the same imports. Two differences are kept on purpose:
 > text files copied from the tree have LF line ends where the Windows checkout's git
 > gives CRLF, and paths use `/` where Compress-Archive writes `\`. Learned: `ls | grep -q`
-> under pipefail reports a present file as missing (SIGPIPE). The rest of this section is the plan as written. Each phase
+> under pipefail reports a present file as missing (SIGPIPE).
+>
+> **One command, and a Mac host (2026-12-29).** The phase subcommands were replaced by
+> `tools/release_build_windows_cross.sh [--untagged] [release|probe]`, the twin of
+> `release_build_linux.sh`: it checks what the build needs, runs `release_check.sh`,
+> regenerates `ppc/` on the host, runs every other step in the container
+> (`tools/release/windows-cross/steps.sh`), and checks the build string the game's log will
+> print. `tools/release_build_all.sh` runs it after the Linux and macOS scripts and gathers the
+> five files for `release_publish.sh`. What a Mac host needed, each fixed for both hosts:
+> - **A case-insensitive disk.** The layout holds both `windows.h` and `Windows.h`, so the cache
+>   moved from `thirdparty/wincross/` to a named volume (`cz-wincross`); the xwin step fails if
+>   either file is missing. `thirdparty/wincross/` now keeps only the progress page and logs.
+> - **bash 3.2 and BSD tools.** The host runs only the driver, the progress page (no
+>   `$BASHPID`, no `date -d`) and XenonRecomp; zstd, tar, sha256sum and python run in the image.
+> - **The build string.** The image had no git, so the exe called itself `v1.5.1-nogit`. It now
+>   has git, and a worktree's common git folder is mounted read-only, as the Linux build does.
+> - **Wine under Rosetta** is untried. `CZ_WINE=0` skips the Wine runs, each with a line saying
+>   so; the packager's import check reads Wine's installed DLL folder, so it needs no Wine run.
+>
+> Tested on Linux from an empty volume (downloads seeded): `probe` passes both probes, and the
+> release steps rebuild the zip. A full `release` run through the driver waits for the next
+> version, because `release_check.sh` refuses to build v1.5.1 again (its tag exists), as the
+> Linux script does. Owed: a run on the Mac.
+
+The rest of this section is the plan as written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
 > its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
 
