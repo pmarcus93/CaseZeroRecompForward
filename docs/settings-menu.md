@@ -9,12 +9,13 @@ still untested.
 
 `runtime/host/settings_menu.*` holds every row once: its name, values, default, help line,
 what the running game is using, and which environment variable pins it. `settings_menu_draw.cpp`
-turns a selection into rectangles and clickable places on a fixed canvas (720x632 for the
-launcher, 1280x720 for the panel). Neither includes SDL, Vulkan or guest memory.
+turns a selection into rectangles and clickable places on the launcher's fixed canvas (720x632),
+and `settings_menu_panel.cpp` into the in-game menu's shapes and text (below). None of them
+includes SDL, Vulkan or guest memory.
 
 | | launcher | panel |
 |---|---|---|
-| draws the rectangles | `SDL_Renderer`, `window.cpp` | the overlay the renderer blits, `EmitDebugOverlay` |
+| draws it | `SDL_Renderer`, `window.cpp` | Dear ImGui, `settings_menu_imgui.cpp` |
 | turns input into presses | `Host_RunLauncher`'s event loop | `cpu/pc_options.cpp`, on the guest's pad poll |
 | the mouse | same loop | looked up on the window thread, queued to the guest side |
 | a pad's B | asks, then quits on a second B | closes |
@@ -34,6 +35,36 @@ What keeping two lists had cost, all of it found by reading them side by side:
 - The panel's thirteenth row (macOS) left it two rows from running off the canvas.
 - The footer said RT shadows had no effect whichever row was selected.
 
+## The in-game menu's new look (2026-12-28)
+
+The panel was a box of 5x7 capitals in the middle of the screen. It is now a menu down the left
+side, in Barlow Condensed, with the game in view beside it. Rows, ranges, saving and input did not
+change; only the drawing did. The launcher still has the old look.
+
+- **Orange is where the next press goes**: a bar on a row, or the tab itself while the player is on
+  the tabs. The open section is yellow otherwise.
+- `View::kind` says how a row's value is shown: a list, an on/off switch, or a bar. A bar has one
+  part per value up to ten values, so mouse sensitivity 5 lights five; field of view has 41 values
+  and gets ten parts.
+- The help lines stay in one place, because rows that grew when selected would move the others.
+- **The layout is still plain data.** `DrawMenu` returns marks (a slab, a text, a keycap) and the
+  places to click, on a canvas 720 lines high and as wide as the screen's shape (`CanvasFor`).
+  `settings_menu_imgui.cpp` only paints them. The mouse is looked up on the window's thread, which
+  has no Dear ImGui context, by laying the same menu out again.
+- That needs text widths without Dear ImGui. `menu_font.cpp` measures with its own copy of
+  stb_truetype, the library Dear ImGui draws with. Dear ImGui sizes a font from its highest to its
+  lowest point, a design tool by its em: `LineRatio` (1.2 here) is between them. There is no
+  kerning on either side.
+- The strings are now UTF-8 in normal case with accents. The launcher's font has capitals only, so
+  it folds them (`UiCapitals`), and draws what it always drew.
+- While the menu is open, a performance panel in a left corner moves to the menu's right, so its
+  own rows can be tried in view.
+
+Drawing into the window's images needs a swapchain that allows it, which the first opening asks for
+(as F6 does): one rebuild. **Where the surface refuses, or the frame reaches the window through SDL
+(`CZ_VK_NO_SWAPCHAIN=1`), the old panel is drawn instead** (`DrawPanel`, `PanelDrawnWith`). It goes
+when the launcher's drawing does.
+
 ## The tabs are part of the list
 
 The menu opens on the tabs. Left and right switch section there, down enters the rows, and up
@@ -41,9 +72,9 @@ from the first row comes back. In the first version only Q and E (LB and RB) swi
 as two bare letters beside the tabs, and the first feedback was that people would not
 understand them. The arrows skipped the tabs: up from the first row went to the last.
 
-`Cursor::row` is -1 on the tabs. The arrows beside them and the missing row highlight say so;
-the open section keeps its gold box either way. Q and E still work and are named in the hints
-at the bottom, LB and RB beside the tabs.
+`Cursor::row` is -1 on the tabs. In the launcher the arrows beside them and the missing row
+highlight say so; the open section keeps its gold box either way. Q and E still work and are named
+in the hints at the bottom, LB and RB beside the tabs; the in-game menu has either pair in both.
 
 Left and right at the end of a row's range do not go on to the next section: holding right on
 FIELD OF VIEW would then leave it.
@@ -107,11 +138,14 @@ down together with left or right only moves.
 ## Checking it without a window
 
 `settings_menu_test` drives every row and lays out every tab, in four languages, for keys
-and for a pad, in both frames: 7,040 pictures, each checked for text or boxes past their
-edge and for characters the 5x7 font does not have. `--dump DIR` writes them as PPM files.
+and for a pad, in the launcher, the in-game menu and the panel's plain version: 13,952 pictures,
+each checked for text or boxes past their edge, for characters the font does not have and, in the
+in-game menu, for texts that overlap. `--dump DIR` writes them as PPM files, the menu's as SVG.
 It was run against four deliberate faults (a longer label, a wrong brightness step, a slower
 repeat, a click area moved 37 pixels) and each failed the prediction that covers it; so did
-three in the tabs (up skipping them, a switch that drops to the rows, a held key turning on).
+three in the tabs (up skipping them, a switch that drops to the rows, a held key turning on), and
+four in the in-game menu (a longer label, a character the font lacks, rows running into the help
+lines, a moved click area).
 
 For another port: a menu drawn as rectangles from plain data can be checked in every
 language in seconds, and the faults it finds are the ones nobody sees on their own screen.
@@ -161,7 +195,10 @@ original, and all 256 unpacked files match an earlier unpack.
 
 ## Not tested
 
-On **Linux** nothing here has been
+The **in-game menu's new look** has only run on macOS: with no window (scripted presses, all three
+tabs, `CZ_VK_FRAME_DUMP`), and by a person in a 5120x2160 window, with the performance panel on, so
+without the swapchain rebuild the first opening can need. The mouse is checked only by
+`settings_menu_test`. On **Linux** nothing here has been
 run: the files without SDL compile with a cross compiler, `window.cpp` and `pc_options.cpp`
 have not been compiled. On Windows only 125% scale was measured. The **Steam Deck** build
 has no launcher, so it gets the panel only, also untested. The launcher was tried with one

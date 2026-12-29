@@ -337,7 +337,7 @@ bool List(const char* label, const std::string& shown, const std::vector<Item>& 
     return picked;
 }
 
-// The settings menu's font has capitals only, and so do its values.
+// The switches' own names are capitals (or variables): a label here is written normally.
 std::string Plain(std::string s)
 {
     for (size_t i = 1; i < s.size(); ++i)
@@ -362,8 +362,8 @@ void MenuValue(const char* label, MenuRow row, As as, const SettingsMenu::Machin
     {
         std::vector<Item> items;
         for (int i = s.lo; i <= s.hi; i += s.step)
-            items.push_back({ Plain(SettingsMenu::ValueText(row, i)), i });
-        changed = List(label, Plain(SettingsMenu::ValueText(row, v)), items, v);
+            items.push_back({ SettingsMenu::ValueText(row, i), i });
+        changed = List(label, SettingsMenu::ValueText(row, v), items, v);
     }
     else
     {
@@ -378,7 +378,7 @@ void MenuValue(const char* label, MenuRow row, As as, const SettingsMenu::Machin
     if (s.pinned)
         Why(kPinned);
     if (changed)
-        ByHand(std::string(label, strcspn(label, "(#")), Plain(SettingsMenu::ValueText(row, v)),
+        ByHand(std::string(label, strcspn(label, "(#")), SettingsMenu::ValueText(row, v),
                [&] { SettingsMenu::PutValue(row, v, m); });
 }
 

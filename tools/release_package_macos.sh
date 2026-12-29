@@ -248,7 +248,8 @@ echo "==> THIRD_PARTY.md"
     echo '| SIMDe | MIT | compiled in |'
     echo '| miniz | public domain / unlicense | compiled in |'
     echo '| Xenia (Ben Vanik) | BSD 3-Clause | the packed-mip layout rule in the renderer follows its `GetPackedMipOffset`; licence in `Contents/Resources/licenses/LICENSE.XENIA` in the app |'
-    echo '| Dear ImGui (Omar Cornut) | MIT | compiled in (the live tuning panel, for development); licence in `Contents/Resources/licenses/LICENSE.imgui` |'
+    echo '| Dear ImGui (Omar Cornut) | MIT | compiled in (the settings menu and the F5 and F6 panels); licence in `Contents/Resources/licenses/LICENSE.imgui` |'
+    echo '| Barlow Condensed (The Barlow Project Authors) | SIL OFL 1.1 | compiled in, unmodified (the settings menu'"'"'s font); licence in `Contents/Resources/licenses/LICENSE.Barlow` |'
     echo '| XenonLive client library (libxlive) | see the XenonLive repository | compiled in |'
     echo '| curl (libcurl) | curl licence | the copy macOS ships (`/usr/lib/libcurl.4.dylib`) |'
     echo
@@ -278,6 +279,7 @@ echo "==> THIRD_PARTY.md"
 cp "$ROOT/tools/licenses/LICENSE.XENIA.txt" "$RES/licenses/LICENSE.XENIA"
 cat "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$ROOT/runtime/thirdparty/imgui/LICENSE-PARTS.txt" \
     > "$RES/licenses/LICENSE.imgui"
+cp "$ROOT/runtime/thirdparty/barlow/OFL.txt" "$RES/licenses/LICENSE.Barlow"
 
 echo "==> ad-hoc signing (after every edit to the binaries)"
 for f in "$LIB"/*.dylib; do codesign --force --sign - --timestamp=none "$f"; done

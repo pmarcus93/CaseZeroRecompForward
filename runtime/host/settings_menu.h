@@ -7,15 +7,17 @@
 // so opening the launcher and pressing right on a saved +30 cut it to +20. Here a row's
 // name, range, step, default, help text and "what is it running at" exist once.
 //
-// WHAT IS IN HERE. The rows (settings_menu.cpp), and where they are drawn and clicked
-// (settings_menu_draw.cpp). Both are plain computation over the settings store: no SDL, no
+// WHAT IS IN HERE. The rows (settings_menu.cpp), and where they are drawn and clicked: the
+// in-game panel in settings_menu_panel.cpp, the launcher in settings_menu_draw.cpp, which also
+// has the panel's plain version for a screen Dear ImGui cannot draw on. All plain computation over the settings store: no SDL, no
 // Vulkan, no guest memory, so tools/settings_menu_test.cpp drives the whole menu without a
 // window. The two front ends do the rest:
 //   * the launcher (host/window.cpp, Host_RunLauncher) on the main thread;
 //   * the in-game panel: cpu/pc_options.cpp presses its buttons on the guest thread that
 //     polls the pad, host/window.cpp draws it and turns the mouse into actions.
 //
-// Rows are drawn with the 5x7 font (host/ui_font.h) in the SUBTITLES row's language.
+// Text is in the SUBTITLES row's language: the panel in Barlow Condensed (host/menu_font.h), the
+// launcher in the 5x7 font (host/ui_font.h).
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +26,7 @@
 #include <vector>
 
 #include "settings.h"
+#include "ui_strings.h"
 
 namespace SettingsMenu
 {
@@ -101,6 +104,9 @@ struct View
     std::string value;
     const char* tag = nullptr;        // NOT APPLIED / NEXT LAUNCH / LOCKED
     bool canLeft = false, canRight = false;
+    enum Kind { Choice, Switch, Bar } kind = Choice;
+    bool on = false;                  // Switch
+    int parts = 0, full = 0;          // Bar: one part a value, or ten for a long range
     bool sub = false;                 // belongs to the row above it: indented
     bool idle = false;                // and that row is off: grey, and it cannot be changed
     std::string help, detail;         // the two lines under the list
@@ -196,15 +202,50 @@ struct Target
     int x, y, w, h;
 };
 
+// What the in-game panel is made of. Coordinates are its canvas's, and (x, y) is the top left
+// corner of the w x h box unless it says otherwise.
+struct Ink { uint8_t r, g, b, a; };
+struct Mark
+{
+    enum Kind
+    {
+        Slab,      // a box leaning right, by `slant` from its bottom to its top
+        Shade,     // a box fading from `ink` on the left to `ink2` on the right
+        Text,      // `text` in `face` at `size`, from x, centred on y
+        Cap,       // a key: the outline of a rounded box
+        Ring,      // a pad's button: a circle's outline
+        Arrow,     // < or >: slant below or above 0
+        Cross, Circle, Triangle, Dpad,   // what is printed on a pad's button
+    } kind;
+    float x, y, w, h;
+    Ink ink;
+    float slant = 0, size = 0;
+    int face = 0;                     // MenuFont::Face
+    Ink ink2{};
+    std::string text;
+};
+
 struct Picture
 {
     int x = 0, y = 0, w = 0, h = 0;   // the menu's own rectangle on the canvas
     std::vector<Fill> fills;          // back to front
+    std::vector<Mark> marks;          // the same for DrawMenu, which has no fills
     std::vector<Target> targets;      // a later one lies on top of an earlier one
     std::vector<std::string> overflow;   // text that did not fit, for the test
 };
 
-// The in-game panel, centred on a canvas (1280x720 for the swapchain overlay).
+// The keys that do something right now, for the line at the bottom. `button` 0 = the arrows.
+struct Prompt { uint32_t button; UiStr what; };
+std::vector<Prompt> Prompts(const Machine& m, const Cursor& c);
+
+// THE IN-GAME PANEL (settings_menu_panel.cpp): down the left side of the screen, the game in view
+// beside it. The canvas has 720 lines or more and is as wide as the screen's shape makes it.
+constexpr int kMenuRight = 740;       // nothing of the menu but its shade is right of this
+struct Canvas { float scale; int w, h; };
+Canvas CanvasFor(float screenW, float screenH);
+Picture DrawMenu(const Machine& m, const Cursor& c, int canvasW, int canvasH);
+
+// Its plain version, centred on a canvas (1280x720 for the swapchain overlay).
 Picture DrawPanel(const Machine& m, const Cursor& c, int canvasW, int canvasH);
 
 // The launcher's big box: PLAY, or how to install, or why that failed, or a progress bar.
@@ -226,6 +267,12 @@ Outcome Point(const Action& a, bool click, const Machine& m, Cursor& c);
 Outcome Wheel(const Action& a, int notches, const Machine& m, Cursor& c);
 
 // ---- the in-game panel's shared state ---------------------------------------------
+// Which of the two pictures is on the screen. The renderer says, because it depends on whether the
+// surface lets it draw into its images; the mouse has to be looked up in the same one.
+enum class PanelArt : int { Unknown, Menu, Plain };
+PanelArt PanelDrawnWith();
+void SetPanelDrawnWith(PanelArt art);
+
 // The guest thread moves the cursor, the renderer thread draws it and the window thread
 // hit-tests the mouse against it, so it lives here behind a lock. Mouse input is queued
 // and applied by the guest thread's pump, which stays the only writer.

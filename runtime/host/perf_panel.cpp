@@ -368,7 +368,7 @@ float g_topRightEnd = 0;
 
 float TopRightEnd() { return g_topRightEnd; }
 
-void Build(float scale)
+void Build(float scale, float left)
 {
     g_topRightEnd = 0;
     if (!PacingGraph::Visible())
@@ -378,7 +378,9 @@ void Build(float scale)
                bottom = corner == CzPanelCorner::BottomLeft || corner == CzPanelCorner::BottomRight;
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float gap = 8 * scale;
-    ImGui::SetNextWindowPos({ right ? screen.x - gap : gap, bottom ? screen.y - gap : gap },
+    static float width = 0;           // as it was last drawn: it must not leave the screen
+    left = std::max(gap, std::min(left, screen.x - gap - width));
+    ImGui::SetNextWindowPos({ right ? screen.x - gap : left, bottom ? screen.y - gap : gap },
                             ImGuiCond_Always, { right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f });
     ImGui::SetNextWindowBgAlpha(float(Settings_PerfPanelOpacity()) / 100);
     // Behind the live panel's windows, whichever was opened first.
@@ -388,7 +390,8 @@ void Build(float scale)
                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
                          ImGuiWindowFlags_NoBringToFrontOnFocus))
     {
-        const float em = ImGui::GetFontSize(), width = em * 32;
+        width = ImGui::GetWindowSize().x;
+        const float em = ImGui::GetFontSize(), column = em * 32;
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(em * 0.5f, em * 0.15f));
         if (Settings_PerfPanelWide())
         {
@@ -397,14 +400,14 @@ void Build(float scale)
             ImGui::EndGroup();
             ImGui::SameLine(0, em * 1.2f);
             ImGui::BeginGroup();
-            DrawParts(width);
+            DrawParts(column);
             ImGui::EndGroup();
         }
         else
         {
-            DrawPacing(width, em * 6);
-            ImGui::Dummy({ width, em * 0.2f });
-            DrawParts(width);
+            DrawPacing(column, em * 6);
+            ImGui::Dummy({ column, em * 0.2f });
+            DrawParts(column);
         }
         ImGui::PopStyleVar();
         if (right && !bottom)

@@ -795,6 +795,8 @@ template <typename Rect>
 void EmitDebugOverlay(int w, int h, Rect&& rect)   // rect(x,y,w,h,r,g,b,a)
 {
     // Caller holds g_debugOverlayMutex.
+    // This is the settings menu's plain version, for where Dear ImGui cannot draw the real one
+    // (host/settings_menu_imgui.h).
     if (Settings_OverlayVisible())
     {
         // The settings panel BORROWS this whole path — emit, both backends, the
@@ -3016,6 +3018,10 @@ bool Host_DebugOverlayRender(std::vector<uint8_t>& rgba, uint32_t& width, uint32
     std::lock_guard<std::mutex> lock(g_debugOverlayMutex);
     if (!g_active || !OverlayWanted())
         return false;
+    // The renderer draws the settings menu itself, unless it said it cannot.
+    if (Settings_OverlayVisible() &&
+        SettingsMenu::PanelDrawnWith() != SettingsMenu::PanelArt::Plain)
+        return false;
 
     // The panel's rectangle, computed the same way EmitDebugOverlay does. Taken from its
     // first emitted rect rather than duplicated: the layout is emitted once and this asks
@@ -3279,15 +3285,26 @@ static void PanelPointer(int mx, int my, SettingsMenu::PanelInput::Kind kind, in
     SDL_GetWindowSize(g_window, &ww, &wh);
     if (ww <= 0 || wh <= 0)
         return;
-    // The swapchain overlay's canvas is 1280x720 (Host_DebugOverlayRender); the readback
-    // arm draws the panel straight onto the renderer's output.
+    SettingsMenu::PanelInput in{ kind, {}, notches };
+    if (SettingsMenu::PanelDrawnWith() == SettingsMenu::PanelArt::Menu)
+    {
+        // The menu covers the window. Its canvas depends on the window's shape alone, so the
+        // window's points do as well as the renderer's pixels.
+        const SettingsMenu::Canvas at = SettingsMenu::CanvasFor(float(ww), float(wh));
+        if (SettingsMenu::Hit(SettingsMenu::DrawMenu(Host_PanelMachine(),
+                                                     SettingsMenu::PanelCursor(), at.w, at.h),
+                              int(float(mx) / at.scale), int(float(my) / at.scale), in.action))
+            SettingsMenu::QueuePanelInput(in);
+        return;
+    }
+    // The plain version. The swapchain overlay's canvas is 1280x720 (Host_DebugOverlayRender);
+    // the readback arm draws the panel straight onto the renderer's output.
     int cw = 1280, ch = 720;
     if (!g_wantVulkanSwapchain && g_renderer)
         SDL_GetRendererOutputSize(g_renderer, &cw, &ch);
     const HostOverlayMap at = Host_OverlayMap(ww, wh, cw, ch);
     const SettingsMenu::Picture p =
         SettingsMenu::DrawPanel(Host_PanelMachine(), SettingsMenu::PanelCursor(), cw, ch);
-    SettingsMenu::PanelInput in{ kind, {}, notches };
     if (SettingsMenu::Hit(p, int((mx - at.offX) / at.scale), int((my - at.offY) / at.scale),
                           in.action))
         SettingsMenu::QueuePanelInput(in);

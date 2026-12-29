@@ -223,6 +223,7 @@ Copy-Item (Join-Path $Root "tools\licenses\LICENSE.DXC.txt") (Join-Path $Stage "
 Copy-Item (Join-Path $Root "tools\licenses\LICENSE.XENIA.txt") (Join-Path $Stage "LICENSE.XENIA")
 Get-Content (Join-Path $Root "runtime\thirdparty\imgui\LICENSE.txt"), (Join-Path $Root "runtime\thirdparty\imgui\LICENSE-PARTS.txt") |
     Set-Content (Join-Path $Stage "LICENSE.imgui")
+Copy-Item (Join-Path $Root "runtime\thirdparty\barlow\OFL.txt") (Join-Path $Stage "LICENSE.Barlow")
 
 # Same defaults contract as Linux: applied by main.cpp only for variables the
 # environment leaves unset, printed when applied.
@@ -261,7 +262,8 @@ the executable. Do not edit by hand.
 | SIMDe | MIT | compiled in (the guest VMX unit) |
 | miniz (Rich Geldreich, RAD Game Tools) | public domain / unlicense | compiled in (the PNG writer of the F8/F9 bug-report capture) |
 | Xenia (Ben Vanik) | BSD 3-Clause | the packed-mip layout rule in the renderer follows its ``GetPackedMipOffset``; licence in ``LICENSE.XENIA`` |
-| Dear ImGui (Omar Cornut) | MIT | compiled in (the live tuning panel, for development); licence in ``LICENSE.imgui`` |
+| Dear ImGui (Omar Cornut) | MIT | compiled in (the settings menu and the F5 and F6 panels); licence in ``LICENSE.imgui`` |
+| Barlow Condensed (The Barlow Project Authors) | SIL OFL 1.1 | compiled in, unmodified (the settings menu's font); licence in ``LICENSE.Barlow`` |
 | Vulkan loader | Apache 2.0 | NOT bundled - the GPU driver supplies it |
 | XenonLive client library (libxlive) | see the XenonLive repository | compiled in: the account, achievements, friends and co-op sessions over the XenonLive service |
 | curl (libcurl) | curl licence (MIT-style) | ``libcurl-x64.dll`` beside the executable (curl-for-win); its licence and those of the TLS, HTTP/2, SSH and compression libraries inside it are in ``LICENSE.CURL`` |

@@ -8,8 +8,9 @@
 // docs/instruments.md says how to read it.
 namespace PerfPanel
 {
-// The thread that draws, between NewFrame and Render. `scale` is the windows' own.
-void Build(float scale);
+// The thread that draws, between NewFrame and Render. `scale` is the windows' own. The left corners
+// start `left` pixels in: the settings menu is there while it is open.
+void Build(float scale, float left = 0);
 // How far down it reaches from the top right corner, 0 when it is not there: for whatever else
 // wants that corner.
 float TopRightEnd();

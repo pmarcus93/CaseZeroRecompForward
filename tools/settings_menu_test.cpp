@@ -4,12 +4,14 @@
 // WHY THIS EXISTS. Every fault this menu has had was one nobody saw on their own screen:
 // a French line cut off at the window's edge, a thirteenth row that pushed the panel off
 // the overlay's 720 lines on macOS, a step in one menu that the other one undid. The
-// layout is plain rectangles, so all of it can be laid out here: each tab, in the four
-// languages, for keys and for a pad, with every row selected and every tag showing.
+// layout is plain data, so all of it can be laid out here: each tab, in the four languages,
+// for keys and for a pad, with every row selected and every tag showing.
 //
 // Build: the CMake target settings_menu_test (needs neither SDL nor Vulkan).
-// Exit 1 if any prediction failed. `--dump DIR` also writes the pictures as PPM files.
+// Exit 1 if any prediction failed. `--dump DIR` also writes the pictures: PPM files, and SVG for
+// the in-game menu (its font is named, so install thirdparty/barlow or the text looks wrong).
 
+#include "menu_font.h"
 #include "refresh_caps.h"
 #include "settings.h"
 #include "settings_menu.h"
@@ -138,7 +140,7 @@ static void Resolution()
     {
         const Machine m = Screen(1920, 1080, inGame);
         const View v = Look(Row::Resolution, m, {});
-        Check(v.value == "1920 X 1080" && !v.tag && !v.canRight,
+        Check(v.value == "1920 × 1080" && !v.tag && !v.canRight,
               std::string(inGame ? "panel" : "launcher") + ": the row says what runs, " + v.value);
     }
     Check(Saved("res_w=3840"), "and the file keeps the saved size");
@@ -148,9 +150,9 @@ static void Resolution()
     Cursor c = At(Row::Resolution, m);
     Outcome o = Press(kRight, m, c);
     View v = Look(Row::Resolution, m, c);
-    Check(o.changed == Row::Count && v.value == "2560 X 1080" && v.tag && Saved("res_w=1920"),
+    Check(o.changed == Row::Count && v.value == "2560 × 1080" && v.tag && Saved("res_w=1920"),
           "a step in game only shows the next size");
-    Check(Has(v.help, "ENTER") && Has(v.detail, "NOW RUNNING 1920 X 1080"), v.help + " / " + v.detail);
+    Check(Has(v.help, "Enter") && Has(v.detail, "Now running 1920 × 1080"), v.help + " / " + v.detail);
     o = Press(kA, m, c);
     Check(o.applyW == 2560 && o.applyH == 1080 && !c.pendingW && Saved("res_w=2560"),
           "Enter applies and saves it");
@@ -173,7 +175,7 @@ static void Resolution()
     Load("res_w=1700\nres_h=900\n");
     c = At(Row::Resolution, m);
     Press(kRight, m, c);
-    Check(Value(Row::Resolution, m, c) == "1680 X 1050",
+    Check(Value(Row::Resolution, m, c) == "1680 × 1050",
           "a size not in the list steps to its neighbour, not to the first entry");
 }
 
@@ -227,7 +229,7 @@ static void Values()
     Check(!Look(Row::PerfPanelCorner, m, c).idle, "CZ_PACING_GRAPH counts as on");
     Env("CZ_PACING_GRAPH", nullptr);
     Load("perf_panel=1\n");
-    Check(Value(Row::PerfPanelCorner, m) == "TOP LEFT" && Value(Row::PerfPanelOpacity, m) == "100%",
+    Check(Value(Row::PerfPanelCorner, m) == "Top left" && Value(Row::PerfPanelOpacity, m) == "100%",
           "the performance panel starts where it always was, solid");
     c = At(Row::PerfPanelOpacity, m);
     Press(kLeft, m, c);
@@ -237,11 +239,11 @@ static void Values()
     Check(Saved("perf_panel_opacity=50"), "then 50%, where it stops");
     c = At(Row::PerfPanelCorner, m);
     Press(kLeft, m, c);
-    Check(Saved("perf_panel_corner=3") && Value(Row::PerfPanelCorner, m) == "BOTTOM RIGHT",
+    Check(Saved("perf_panel_corner=3") && Value(Row::PerfPanelCorner, m) == "Bottom right",
           "the corners go round");
     c = At(Row::PerfPanelLayout, m);
-    Check(Value(Row::PerfPanelLayout, m) == "VERTICAL" && (Press(kRight, m, c), true) &&
-              Saved("perf_panel_wide=1") && Value(Row::PerfPanelLayout, m) == "HORIZONTAL",
+    Check(Value(Row::PerfPanelLayout, m) == "Vertical" && (Press(kRight, m, c), true) &&
+              Saved("perf_panel_wide=1") && Value(Row::PerfPanelLayout, m) == "Horizontal",
           "and its parts go side by side");
     Load("perf_panel_opacity=60\n");
     Check(Settings_PerfPanelOpacity() == 100, "an opacity the menu does not have is refused");
@@ -253,7 +255,7 @@ static void Values()
     m.metalHud = true;
     c = At(Row::MetalHud, m);
     Press(kRight, m, c);
-    Check(Saved("metal_hud=1") && Value(Row::MetalHud, m) == "ON", "the metal overlay is saved");
+    Check(Saved("metal_hud=1") && Value(Row::MetalHud, m) == "On", "the metal overlay is saved");
     Env("MTL_HUD_ENABLED", "1");
     Check(Press(kRight, m, c).changed == Row::Count && Saved("metal_hud=1"),
           "MTL_HUD_ENABLED locks the metal overlay row");
@@ -306,6 +308,7 @@ static void Values()
             k.tab = Tab(t);
             k.row = i;
             DrawPanel(Screen(2560, 1080, true), k, 1280, 720);
+            DrawMenu(Screen(2560, 1080, true), k, 1280, 720);
         }
     Settings_Save();
     Check(once == ReadAll(g_file) && Saved("exposure_x10=10") && Saved("fov=-3"),
@@ -322,7 +325,7 @@ static void Pins()
     const Outcome o = Press(kRight, m, c);
     const View v = Look(Row::FrameCap, m, c);
     Check(o.changed == Row::Count && Settings_FpsCap() == 30, "CZ_FPS_CAP: a step is refused");
-    Check(v.value.empty() && v.tag && v.detail == "LOCKED BY CZ_FPS_CAP=60" && !v.canLeft &&
+    Check(v.value.empty() && v.tag && v.detail == "Locked by CZ_FPS_CAP=60" && !v.canLeft &&
           !v.canRight, v.detail);
     Env("CZ_FPS_CAP", nullptr);
     Check(Look(Row::FrameCap, m, c).tag == nullptr, "and it is free again without it");
@@ -350,7 +353,7 @@ static void NextLaunch()
     Load("msaa=2\n");
     Cursor c = At(Row::Msaa, m);
     Press(kRight, m, c);
-    Check(Has(Look(Row::Msaa, m, c).detail, "NOW RUNNING 2X"), Look(Row::Msaa, m, c).detail);
+    Check(Has(Look(Row::Msaa, m, c).detail, "Now running 2x"), Look(Row::Msaa, m, c).detail);
 }
 
 // Hold a button for `ms` with polls 5 ms apart, the way the title polls its pad.
@@ -465,12 +468,18 @@ static void Mouse()
             }
         return Action{};
     };
-    for (const bool inGame : { false, true })
+    enum Which { Launcher, Panel, Plain };
+    for (const Which which : { Launcher, Panel, Plain })
     {
-        const std::string who = inGame ? "panel: " : "launcher: ";
-        m = Screen(1920, 1080, inGame);
+        const std::string who = which == Launcher ? "launcher: " : which == Panel ? "panel: "
+                                                                                  : "plain panel: ";
+        m = Screen(1920, 1080, which != Launcher);
         c = {};
-        auto draw = [&] { return inGame ? DrawPanel(m, c, 1280, 720) : DrawLauncher(m, c, {}); };
+        auto draw = [&] {
+            return which == Launcher ? DrawLauncher(m, c, {})
+                   : which == Panel  ? DrawMenu(m, c, 1280, 720)
+                                     : DrawPanel(m, c, 1280, 720);
+        };
         Action a = find(draw(), [](const Action& x) { return x.tab == 1; });
         Point(a, false, m, c);
         Check(c.tab == Tab::Display, who + "hovering a tab does not switch it");
@@ -503,11 +512,11 @@ static void Mouse()
           "a button is named by what the pad has in that place");
     Settings_SetPadLayout(CzPadLayout::Auto);
     m.padDetected = CzPadLayout::Auto;
-    Check(Value(Row::PadLayout, m) == "AUTO", "controller layout: AUTO alone without a pad");
+    Check(Value(Row::PadLayout, m) == "Auto", "controller layout: AUTO alone without a pad");
     m.padDetected = CzPadLayout::PlayStation;
-    Check(Value(Row::PadLayout, m) == "AUTO (PLAYSTATION)", "and it names the pad it found");
+    Check(Value(Row::PadLayout, m) == "Auto (PlayStation)", "and it names the pad it found");
     Settings_SetPadLayout(CzPadLayout::Nintendo);
-    Check(Value(Row::PadLayout, m) == "NINTENDO", "a chosen layout stands alone");
+    Check(Value(Row::PadLayout, m) == "Nintendo", "a chosen layout stands alone");
     Settings_SetPadLayout(CzPadLayout::Auto);
     m.inGame = true;
     c = {};
@@ -519,8 +528,18 @@ static void Mouse()
     m = Screen(2560, 1440, true);
     c = At(Row::Resolution, m);
     Press(kRight, m, c);
-    a = find(DrawPanel(m, c, 1280, 720), [](const Action& x) { return x.button == kX; });
-    Check(Point(a, true, m, c).applyW, "panel: clicking NOT APPLIED applies");
+    a = find(DrawMenu(m, c, 1280, 720), [](const Action& x) { return x.button == kX; });
+    Check(Point(a, true, m, c).applyW, "panel: clicking Not applied applies");
+    c = At(Row::VSync, m);
+    a = find(DrawMenu(m, c, 1280, 720), [](const Action& x) { return x.button == kRight; });
+    const bool sync = Settings_VSync();
+    Check(Point(a, true, m, c).changed == Row::VSync && Settings_VSync() != sync,
+          "panel: clicking a switch turns it");
+    // The canvas follows the window's shape, and the same place is hit at any size of it.
+    const Canvas wide = CanvasFor(3440, 1440), tall = CanvasFor(1600, 2000), four3 = CanvasFor(1024, 768), half = CanvasFor(1720, 720);
+    Check(wide.h == 720 && wide.w == 1720 && half.w == wide.w && four3.w == 960 &&
+              four3.h == 720 && tall.w == 800 && tall.h == 1000,
+          "the canvas has 720 lines or more, and the window's shape");
 }
 
 static void Stick()
@@ -565,6 +584,64 @@ static void Dump(const Picture& p, int w, int h, const fs::path& file)
     o.write(reinterpret_cast<const char*>(px.data()), std::streamsize(px.size()));
 }
 
+static std::string Hex(const Ink& i)
+{
+    char b[64];
+    std::snprintf(b, sizeof b, "rgb(%d,%d,%d)", i.r, i.g, i.b);
+    return b;
+}
+
+static void DumpMenu(const Picture& p, const fs::path& file)
+{
+    std::ofstream o(file, std::ios::binary);
+    o << "<svg xmlns='http://www.w3.org/2000/svg' width='" << p.w << "' height='" << p.h
+      << "'><rect width='100%' height='100%' fill='#8a7a66'/>";
+    int fades = 0;
+    for (const Mark& m : p.marks)
+    {
+        const std::string ink = Hex(m.ink);
+        const float a = float(m.ink.a) / 255, l = m.slant / 2;
+        const std::string line = "' fill='none' stroke='" + ink + "' stroke-opacity='" +
+                                 std::to_string(a) + "' stroke-width='";
+        switch (m.kind)
+        {
+            case Mark::Slab:
+                o << "<path d='M" << m.x + l << ' ' << m.y << 'H' << m.x + m.w + l << 'L'
+                  << m.x + m.w - l << ' ' << m.y + m.h << 'H' << m.x - l << "Z' fill='" << ink
+                  << "' fill-opacity='" << a << "'/>";
+                break;
+            case Mark::Shade:
+                o << "<linearGradient id='f" << ++fades << "'><stop stop-color='" << ink
+                  << "' stop-opacity='" << a << "'/><stop offset='1' stop-color='" << Hex(m.ink2)
+                  << "' stop-opacity='" << float(m.ink2.a) / 255 << "'/></linearGradient><rect x='"
+                  << m.x << "' y='" << m.y << "' width='" << m.w << "' height='" << m.h
+                  << "' fill='url(#f" << fades << ")'/>";
+                break;
+            case Mark::Text:
+            {
+                std::string t;
+                for (const char c : m.text)
+                    t += c == '<' ? "&lt;" : c == '&' ? "&amp;" : std::string(1, c);
+                o << "<text style='white-space:pre;font-kerning:none' x='" << m.x << "' y='"
+                  << m.y + m.size * 0.4f << "' font-family='Barlow Condensed' font-weight='"
+                  << 600 + 100 * m.face << "' font-size='" << m.size << "' fill='" << ink << "'>" << t
+                  << "</text>";
+                break;
+            }
+            case Mark::Arrow:
+                o << "<path d='M" << (m.slant < 0 ? m.x + m.w : m.x) << ' ' << m.y << 'L'
+                  << (m.slant < 0 ? m.x : m.x + m.w) << ' ' << m.y + m.h / 2 << 'L'
+                  << (m.slant < 0 ? m.x + m.w : m.x) << ' ' << m.y + m.h << line << "3'/>";
+                break;
+            default:
+                o << "<rect x='" << m.x + 1 << "' y='" << m.y + 1 << "' width='" << m.w - 2
+                  << "' height='" << m.h - 2 << "' rx='" << (m.kind == Mark::Cap ? 5.0f : m.w / 2)
+                  << line << "2'/>";
+        }
+    }
+    o << "</svg>";
+}
+
 static void Layout(const char* dump)
 {
     std::printf("Layout\n");
@@ -579,7 +656,24 @@ static void Layout(const char* dump)
                 bad.insert(name + ": something is drawn outside it");
         if (p.x < 0 || p.y < 0 || p.x + p.w > w || p.y + p.h > h)
             bad.insert(name + ": it does not fit its canvas");
-        if (dump && keep)
+        // The menu's own text ends before the game's half of the screen, one piece clear of another.
+        std::vector<const Mark*> texts;
+        for (const Mark& k : p.marks)
+        {
+            if (k.kind != Mark::Shade &&
+                (k.x < 0 || k.x + k.w > kMenuRight || k.y < 0 || k.y + k.h > h))
+                bad.insert(name + ": something is drawn outside the menu");
+            if (k.kind == Mark::Text)
+                texts.push_back(&k);
+        }
+        for (const Mark* a : texts)
+            for (const Mark* b : texts)
+                if (a < b && a->x < b->x + b->w && b->x < a->x + a->w &&
+                    std::abs(a->y - b->y) < (a->size + b->size) * 0.4f)
+                    bad.insert(name + ": \"" + a->text + "\" and \"" + b->text + "\" overlap");
+        if (dump && keep && !p.marks.empty())
+            DumpMenu(p, fs::path(dump) / (name + ".svg"));
+        else if (dump && keep)
             Dump(p, w, h, fs::path(dump) / (name + ".ppm"));
     };
     static const struct { int id; const char* name; } kLanguages[] = {
@@ -630,7 +724,12 @@ static void Layout(const char* dump)
                             (layout > 1 ? "_pad" + std::to_string(layout) : "") +
                             (file.empty() ? "" : "_wide");
                         if (inGame)
-                            look(DrawPanel(m, c, 1280, 720), 1280, 720, name, i <= 0);
+                        {
+                            look(DrawPanel(m, c, 1280, 720), 1280, 720, "plain " + name, i <= 0);
+                            for (const auto& [w, h] : { std::pair(1280, 720), std::pair(800, 1000) })
+                                look(DrawMenu(m, c, w, h), w, h,
+                                     name + (w == 1280 ? "" : "_tall"), i <= 1);
+                        }
                         else
                             look(DrawLauncher(m, c, {}), kLauncherW, kLauncherH, name, i <= 0);
                     }
@@ -701,7 +800,7 @@ static void Unsaved()
     PutValue(Row::ZombieDetail, s.hi + 100, m);
     Check(ScaleOf(Row::ZombieDetail, m).now == s.hi && s.step > 0, "a value stays in its range");
     PutValue(Row::Msaa, 1, m);
-    Check(Settings_Msaa() == 2 && ValueText(Row::Msaa, 1) == "2X", "a list's value and its text");
+    Check(Settings_Msaa() == 2 && ValueText(Row::Msaa, 1) == "2x", "a list's value and its text");
 }
 
 int main(int argc, char** argv)

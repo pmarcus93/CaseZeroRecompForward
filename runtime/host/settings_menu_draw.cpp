@@ -76,21 +76,34 @@ struct Painter
     }
 };
 
-std::string With(UiStr fmt, const char* a)
+// Every string goes through UiCapitals before it is measured: one byte is one character here.
+std::string Caps(UiStr id) { return UiCapitals(UiText(id)); }
+std::string With(UiStr fmt, const std::string& a)
 {
     char buf[128];
-    snprintf(buf, sizeof buf, UiText(fmt), a);
-    return buf;
+    snprintf(buf, sizeof buf, UiText(fmt), a.c_str());
+    return UiCapitals(buf);
 }
-const char* KeyName(uint32_t button, const Machine& m)
+struct CapsView : View
+{
+    std::string name, note;           // `label` and `tag`
+    explicit CapsView(View v) : View(std::move(v)), name(UiCapitals(label)),
+                                note(tag ? UiCapitals(tag) : "")
+    {
+        value = UiCapitals(value);
+        help = UiCapitals(help);
+        detail = UiCapitals(detail);
+    }
+};
+std::string KeyName(uint32_t button, const Machine& m)
 {
     switch (button)
     {
-        case kA:  return m.padPrompts ? PadButtonName(kA, m.padLayout) : UiText(UiStr::KeyEnter);
-        case kB:  return m.padPrompts ? PadButtonName(kB, m.padLayout) : UiText(UiStr::KeyEsc);
+        case kA:  return m.padPrompts ? PadButtonName(kA, m.padLayout) : Caps(UiStr::KeyEnter);
+        case kB:  return m.padPrompts ? PadButtonName(kB, m.padLayout) : Caps(UiStr::KeyEsc);
         case kY:  return m.padPrompts ? PadButtonName(kY, m.padLayout) : "R";
         case kRB: return "Q/E";   // in the hints for keys only: a pad's LB and RB stand by the tabs
-        default:  return UiText(m.padPrompts ? UiStr::KeyDpad : UiStr::KeyArrows);
+        default:  return Caps(m.padPrompts ? UiStr::KeyDpad : UiStr::KeyArrows);
     }
 }
 
@@ -115,7 +128,7 @@ void DrawTabs(Painter& d, int x, int y, int right, const Machine& m, const Curso
     x += kChar + 14;
     for (int i = 0; i < int(Tab::Count); ++i)
     {
-        const std::string name = UiText(kNames[i]);
+        const std::string name = Caps(kNames[i]);
         const int w = int(name.size()) * kChar;
         const bool on = i == int(c.tab);
         if (on)
@@ -136,7 +149,7 @@ void DrawRows(Painter& d, int x, int y, int w, int pitch, const Machine& m, cons
     const auto rows = Rows(c.tab, m);
     for (int i = 0; i < int(rows.size()); ++i)
     {
-        const View v = Look(rows[size_t(i)], m, c);
+        const CapsView v(Look(rows[size_t(i)], m, c));
         const int yy = y + i * pitch;
         const bool on = i == c.row;
         d.Click(x - 8, yy - 7, w + 16, 28, { .row = i });
@@ -163,7 +176,7 @@ void DrawRows(Painter& d, int x, int y, int w, int pitch, const Machine& m, cons
         int labelRight = valueX - 2 * kChar;
         if (v.tag)
         {
-            const std::string tag = v.tag;
+            const std::string& tag = v.note;
             const int tagX = labelRight - (int(tag.size()) + 1) * kChar;
             d.Text(tagX, yy, tag, 2, kNotice, labelRight);
             if (c.pendingW && rows[size_t(i)] == Row::Resolution)
@@ -171,7 +184,7 @@ void DrawRows(Painter& d, int x, int y, int w, int pitch, const Machine& m, cons
                         { .row = i, .button = kX });
             labelRight = tagX;
         }
-        d.Text(x + 4 + (v.sub ? 2 * kChar : 0), yy, v.label, 2,
+        d.Text(x + 4 + (v.sub ? 2 * kChar : 0), yy, v.name, 2,
                v.idle ? kIdle : on ? kSelectedLabel : kLabel, labelRight - 4);
     }
 }
@@ -182,7 +195,7 @@ void DrawFooter(Painter& d, int x, int y, int w, int hintGap, const Machine& m,
 {
     const int right = x + w + 16;
     const Row r = Selected(m, c);
-    const View v = Look(r, m, c);
+    const CapsView v(Look(r, m, c));
     d.Box(x - 8, y, w + 16, 1, kRule);
     const bool waiting = r == Row::Resolution && c.pendingW;
     if (c.quitAsked)
@@ -191,28 +204,11 @@ void DrawFooter(Painter& d, int x, int y, int w, int hintGap, const Machine& m,
         d.Text(x, y + 14, v.help, 2, waiting ? kNotice : kCream, right);
     d.Text(x, y + 34, v.detail, 2, kDim, right);
 
-    struct Prompt { uint32_t button; const char* what; };
-    std::vector<Prompt> prompts;
-    if (!m.inGame)
-        prompts.push_back({ kA, nullptr });   // named by the big box
-    else if (waiting)
-        prompts.push_back({ kA, UiText(UiStr::DoApply) });
-    if (r == Row::Count)
-        prompts.push_back({ 0, UiText(UiStr::DoSection) });
-    if (!waiting && (v.canLeft || v.canRight))
-        prompts.push_back({ 0, UiText(UiStr::DoChange) });
-    if (v.canLeft || v.canRight)
-        prompts.push_back({ kY, UiText(UiStr::DoReset) });
-    if (r != Row::Count && !m.padPrompts)
-        prompts.push_back({ kRB, UiText(UiStr::DoSection) });
-    prompts.push_back({ kB, UiText(m.inGame ? UiStr::DoClose : UiStr::DoQuit) });
     int px = x;
     const int py = y + 34 + 20 + hintGap;
-    for (const Prompt& p : prompts)
+    for (const Prompt& p : Prompts(m, c))
     {
-        if (!p.what)
-            continue;
-        const std::string s = std::string(KeyName(p.button, m)) + " " + p.what;
+        const std::string s = KeyName(p.button, m) + " " + Caps(p.what);
         const int sw = int(s.size()) * kChar;
         d.Text(px, py, s, 2, kDim, right);
         if (p.button)
@@ -221,6 +217,26 @@ void DrawFooter(Painter& d, int x, int y, int w, int hintGap, const Machine& m,
     }
 }
 } // namespace
+
+std::vector<Prompt> Prompts(const Machine& m, const Cursor& c)
+{
+    const Row r = Selected(m, c);
+    const View v = Look(r, m, c);
+    const bool waiting = r == Row::Resolution && c.pendingW, steps = v.canLeft || v.canRight;
+    std::vector<Prompt> all;
+    if (m.inGame && waiting)
+        all.push_back({ kA, UiStr::DoApply });      // the launcher's Enter is named by its big box
+    if (r == Row::Count)
+        all.push_back({ 0, UiStr::DoSection });
+    if (!waiting && steps)
+        all.push_back({ 0, UiStr::DoChange });
+    if (steps)
+        all.push_back({ kY, UiStr::DoReset });
+    if (r != Row::Count && !m.padPrompts)
+        all.push_back({ kRB, UiStr::DoSection });
+    all.push_back({ kB, m.inGame ? UiStr::DoClose : UiStr::DoQuit });
+    return all;
+}
 
 Picture DrawPanel(const Machine& m, const Cursor& c, int canvasW, int canvasH)
 {
@@ -240,7 +256,7 @@ Picture DrawPanel(const Machine& m, const Cursor& c, int canvasW, int canvasH)
     d.Box(p.x, p.y, p.w, p.h, kBack, 235);
     d.Outline(p.x, p.y, p.w, p.h, 2, kGold);
     const int right = p.x + p.w - 20;
-    d.Text(p.x + 20, p.y + 16, UiText(UiStr::PcSettings), 3, kCream, right);
+    d.Text(p.x + 20, p.y + 16, Caps(UiStr::PcSettings), 3, kCream, right);
     DrawTabs(d, p.x + 20, p.y + 56, right, m, c);
     DrawRows(d, p.x + 28, p.y + 96, p.w - 56, 40, m, c);
     DrawFooter(d, p.x + 28, p.y + 96 + int(rows) * 40, p.w - 56, 12, m, c);
@@ -268,29 +284,29 @@ Picture DrawLauncher(const Machine& m, const Cursor& c, const LauncherBox& box)
     {
         case LauncherBox::Play:
             d.Box(bx, by, bw, bh, kGold);
-            d.Centered(ix, iw, by + 20, UiText(UiStr::Play), 4, kBack);
+            d.Centered(ix, iw, by + 20, Caps(UiStr::Play), 4, kBack);
             d.Centered(ix, iw, by + 62, With(UiStr::InstalledPressKey, KeyName(kA, m)), 2,
                        kBack);
             break;
         case LauncherBox::Install:
             d.Box(bx, by, bw, bh, kBox);
             d.Outline(bx, by, bw, bh, 2, kGold);
-            d.Centered(ix, iw, by + 14, UiText(UiStr::InstallTheGame), 2, kCream);
+            d.Centered(ix, iw, by + 14, Caps(UiStr::InstallTheGame), 2, kCream);
             d.Centered(ix, iw, by + 40, With(UiStr::InstallHow, KeyName(kA, m)), 2, kGold);
-            d.Centered(ix, iw, by + 66, UiText(UiStr::InstallSize), 2, kDim);
+            d.Centered(ix, iw, by + 66, Caps(UiStr::InstallSize), 2, kDim);
             break;
         case LauncherBox::Problem:
             d.Box(bx, by, bw, bh, kBox);
             d.Outline(bx, by, bw, bh, 2, kNotice);
-            d.Centered(ix, iw, by + 14, box.title, 2, kCream);
-            d.Centered(ix, iw, by + 40, box.line, 2, kGold);
-            d.Centered(ix, iw, by + 66, box.line2, 2, kDim);
+            d.Centered(ix, iw, by + 14, UiCapitals(box.title), 2, kCream);
+            d.Centered(ix, iw, by + 40, UiCapitals(box.line), 2, kGold);
+            d.Centered(ix, iw, by + 66, UiCapitals(box.line2), 2, kDim);
             break;
         case LauncherBox::Busy:
         {
             d.Box(bx, by, bw, bh, kBox);
-            d.Centered(ix, iw, by + 14, box.title, 2, kCream);
-            d.Centered(ix, iw, by + 36, box.line, 2, kDim);
+            d.Centered(ix, iw, by + 14, UiCapitals(box.title), 2, kCream);
+            d.Centered(ix, iw, by + 36, UiCapitals(box.line), 2, kDim);
             d.Box(ix, by + 60, iw, 18, kRule);
             const float f = std::clamp(box.progress, 0.0f, 1.0f);
             d.Box(ix + 2, by + 62, int(float(iw - 4) * f), 14, kGold);

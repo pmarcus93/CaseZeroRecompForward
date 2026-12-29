@@ -382,6 +382,24 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E copy_if_different
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${XENOS_ROOT}/XenosRecomp/shader_common.h")
 
+# THE IN-GAME MENU'S FONT, as arrays inside the program, so no download can lose the file
+# (host/menu_font.h). Written at configure time; the .ttf files are unmodified.
+set(CZ_MENU_FONT_DATA "${CMAKE_CURRENT_BINARY_DIR}/generated/menu_font_data.cpp")
+set(_cz_font_cpp "// Made by CMake from thirdparty/barlow. Do not edit.\n#include <cstddef>\n")
+foreach(_face SemiBold Bold ExtraBold)
+    set(_ttf "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/barlow/BarlowCondensed-${_face}.ttf")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ttf}")
+    file(READ "${_ttf}" _hex HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
+    string(REGEX REPLACE "((0x..,)(0x..,)(0x..,)(0x..,)(0x..,)(0x..,)(0x..,)(0x..,))" "\\1\n" _bytes "${_bytes}")
+    string(APPEND _cz_font_cpp
+        "extern const unsigned char kBarlow${_face}[];\nextern const size_t kBarlow${_face}Size;\n"
+        "const unsigned char kBarlow${_face}[] = {\n${_bytes}\n};\n"
+        "const size_t kBarlow${_face}Size = sizeof kBarlow${_face};\n")
+endforeach()
+file(WRITE "${CZ_MENU_FONT_DATA}.in" "${_cz_font_cpp}")
+execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CZ_MENU_FONT_DATA}.in" "${CZ_MENU_FONT_DATA}")
+
 add_executable(cz_runtime
     main.cpp
     cpu/timebase.cpp
@@ -481,7 +499,11 @@ add_executable(cz_runtime
     host/settings.cpp                # part 60: the PC options screen's persistent store
     host/ui_font.cpp                 # the 5x7 glyphs every host-drawn screen shares
     host/settings_menu.cpp           # one list of settings rows for the launcher and the in-game panel
-    host/settings_menu_draw.cpp      # its layout, as rectangles and clickable places
+    host/settings_menu_draw.cpp      # the launcher's layout, as rectangles and clickable places
+    host/settings_menu_panel.cpp     # the in-game menu's layout, as shapes, text and clickable places
+    host/settings_menu_imgui.cpp     # ...and its painting, with Dear ImGui
+    host/menu_font.cpp               # its font, measured without a window
+    "${CZ_MENU_FONT_DATA}"           # the font itself, made above
     host/ui_strings.cpp              # the launcher's and settings panel's strings in the subtitle language
     host/window.cpp                  # phase 3; compiles to stubs without CZ_HAVE_SDL
     host/png_icon.cpp                # the window icon from the player's own X_IMAGEID_GAME.PNG
@@ -962,7 +984,8 @@ target_include_directories(refresh_caps_test PRIVATE host)
 # menus. Needs no window. Exit 1 = a prediction failed; `--dump DIR` writes the pictures.
 add_executable(settings_menu_test
     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/settings_menu_test.cpp
-    host/settings_menu.cpp host/settings_menu_draw.cpp host/settings.cpp
+    host/settings_menu.cpp host/settings_menu_draw.cpp host/settings_menu_panel.cpp
+    host/menu_font.cpp "${CZ_MENU_FONT_DATA}" host/settings.cpp
     host/ui_strings.cpp host/ui_font.cpp host/refresh_caps.cpp host/project_version.cpp)
 target_include_directories(settings_menu_test PRIVATE host)
 

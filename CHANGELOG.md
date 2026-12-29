@@ -4,6 +4,9 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+- The in-game settings menu has a new look: larger, sharper text on the left side of the screen,
+  with the game in view beside it, on/off switches, and bars that show how far along a value is.
+  French, Italian and Spanish now have their accents. The settings themselves are the same.
 - With a frame cap on, the game reacts sooner to the controller, mouse and keyboard. On a Mac with
   an M4 Pro, the time from the game reading a press to finishing the frame that shows it went from
   about 113 to 34 ms at 30 fps, and from 57 to 15 ms at 60 fps.

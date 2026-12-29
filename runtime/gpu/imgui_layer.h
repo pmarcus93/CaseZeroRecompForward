@@ -1,6 +1,6 @@
 #pragma once
-// DEAR IMGUI OVER THE FINISHED FRAME, for the performance panel (host/perf_panel.h) and the live
-// tuning panel (host/live_panel.h).
+// DEAR IMGUI OVER THE FINISHED FRAME, for the settings menu (host/settings_menu_imgui.h), the
+// performance panel (host/perf_panel.h) and the live tuning panel (host/live_panel.h).
 //
 // One call, from the thread that records the frame, after everything else is in the picture. The
 // image comes in as TRANSFER_DST and goes back as TRANSFER_DST, so what follows (a dump, the

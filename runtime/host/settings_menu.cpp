@@ -26,7 +26,7 @@ std::string Format(const char* fmt, const std::string& a)
 std::string SizeText(uint32_t w, uint32_t h)
 {
     char buf[32];
-    snprintf(buf, sizeof buf, "%u X %u", w, h);
+    snprintf(buf, sizeof buf, "%u × %u", w, h);
     return buf;
 }
 
@@ -94,10 +94,10 @@ const Pin* PinOf(Row r, const char** value = nullptr)
 
 // The six Xbox language IDs whose banks the disc carries, in the order part 99 measured
 // (CZ_LANGUAGE=N opens exactly its own str_XX.bcs; 3 and 8 fall back to English, so they
-// are not offered). Each language is named in itself, in the letters the font has.
+// are not offered). Each language is named in itself, where the font has the letters.
 constexpr int kLanguageIds[] = { 1, 4, 6, 5, 2, 7 };
-constexpr const char* kLanguageNames[] = { "ENGLISH", "FRANCAIS", "ITALIANO",
-                                           "ESPANOL", "JAPANESE", "KOREAN" };
+constexpr const char* kLanguageNames[] = { "English", "Français", "Italiano",
+                                           "Español", "Japanese", "Korean" };
 int LanguageIndex(int id)
 {
     for (int i = 0; i < 6; ++i)
@@ -245,8 +245,16 @@ int Default(Row r)
     }
 }
 
+bool IsSwitch(Row r)
+{
+    return r == Row::VSync || r == Row::MetalFx || r == Row::PerfPanel || r == Row::MetalHud ||
+           r == Row::QuickCamera || r == Row::SkipIntroLogos;
+}
+
 std::string Text(Row r, int v)
 {
+    if (IsSwitch(r))
+        return UiText(v ? UiStr::On : UiStr::Off);
     static constexpr UiStr kShadow[] = { UiStr::Low, UiStr::Medium, UiStr::High,
                                          UiStr::RtLow, UiStr::RtMedium, UiStr::RtHigh };
     static constexpr UiStr kCorner[] = { UiStr::TopLeft, UiStr::TopRight, UiStr::BottomLeft,
@@ -255,12 +263,6 @@ std::string Text(Row r, int v)
     switch (r)
     {
         case Row::DisplayMode: return Settings_DisplayModeName(CzDisplayMode(v));
-        case Row::VSync:
-        case Row::MetalFx:
-        case Row::PerfPanel:
-        case Row::MetalHud:
-        case Row::QuickCamera:
-        case Row::SkipIntroLogos: return UiText(v ? UiStr::On : UiStr::Off);
         case Row::PerfPanelCorner: return UiText(kCorner[std::clamp(v, 0, 3)]);
         case Row::PerfPanelLayout: return UiText(v ? UiStr::Horizontal : UiStr::Vertical);
         case Row::PerfPanelOpacity:
@@ -269,7 +271,7 @@ std::string Text(Row r, int v)
         case Row::PadLayout: return Settings_PadLayoutName(CzPadLayout(v));
         case Row::Subtitles: return kLanguageNames[std::clamp(v, 0, 5)];
         case Row::Shadows: return UiText(kShadow[std::clamp(v, 0, 5)]);
-        case Row::Msaa: return v == 0 ? UiText(UiStr::Off) : v == 1 ? "2X" : "4X";
+        case Row::Msaa: return v == 0 ? UiText(UiStr::Off) : v == 1 ? "2x" : "4x";
         case Row::FieldOfView: snprintf(buf, sizeof buf, v ? "%+d" : "%d", v); return buf;
         case Row::ShadowBias: snprintf(buf, sizeof buf, "%.2f", v * 0.01); return buf;
         case Row::ZombieDetail:
@@ -595,6 +597,23 @@ View Look(Row r, const Machine& m, const Cursor& c)
         return v;
     }
 
+    // How a front end that can draw more than text shows it.
+    if (r != Row::Resolution && r != Row::FrameCap)
+    {
+        const Range g = RangeOf(r, m);
+        const bool names = r == Row::Shadows || r == Row::Msaa || r == Row::PerfPanelOpacity;
+        if (IsSwitch(r))
+            v.kind = View::Switch;
+        else if (!g.wraps && !names)
+        {
+            v.kind = View::Bar;
+            const int values = (g.hi - g.lo) / g.step + 1, at = (Get(r, m) - g.lo) / g.step;
+            v.parts = std::min(values, 10);
+            v.full = values <= 10 ? at + 1 : std::max(1, (at * 10 + (values - 1) / 2) / (values - 1));
+        }
+        v.on = Get(r, m) != 0;
+    }
+
     v.canLeft = CanStep(r, -1, m, c);
     v.canRight = CanStep(r, 1, m, c);
 
@@ -848,9 +867,13 @@ Outcome Wheel(const Action& a, int notches, const Machine& m, Cursor& c)
 namespace
 {
 std::mutex g_panelMutex;
+std::atomic<PanelArt> g_panelArt{ PanelArt::Unknown };
 Cursor g_panel;
 std::vector<PanelInput> g_panelInput;
 }
+
+PanelArt PanelDrawnWith() { return g_panelArt.load(std::memory_order_acquire); }
+void SetPanelDrawnWith(PanelArt art) { g_panelArt.store(art, std::memory_order_release); }
 
 Cursor PanelCursor()
 {

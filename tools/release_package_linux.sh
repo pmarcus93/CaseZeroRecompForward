@@ -168,6 +168,7 @@ cp "$ROOT/tools/licenses/LICENSE.DXC.txt" "$STAGE/lib/LICENSE.DXC"
 cp "$ROOT/tools/licenses/LICENSE.XENIA.txt" "$STAGE/lib/LICENSE.XENIA"
 cat "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$ROOT/runtime/thirdparty/imgui/LICENSE-PARTS.txt" \
     > "$STAGE/lib/LICENSE.imgui"
+cp "$ROOT/runtime/thirdparty/barlow/OFL.txt" "$STAGE/lib/LICENSE.Barlow"
 printf '    %-30s %8s KB\n' "libdxcompiler.so" "$(( $(stat -c%s "$DXC_SRC") / 1024 ))"
 
 # The drop-in step's dev-side tool, kept as the REFERENCE implementation: the runtime
@@ -284,7 +285,8 @@ echo "==> generating THIRD_PARTY.md"
     echo '| SIMDe | MIT | compiled in (the guest VMX unit) |'
     echo '| miniz (Rich Geldreich, RAD Game Tools) | public domain / unlicense | compiled in (the PNG writer of the F8/F9 bug-report capture) |'
     echo '| Xenia (Ben Vanik) | BSD 3-Clause | the packed-mip layout rule in the renderer follows its `GetPackedMipOffset`; license in `lib/LICENSE.XENIA` |'
-    echo '| Dear ImGui (Omar Cornut) | MIT | compiled in (the live tuning panel, for development); license in `lib/LICENSE.imgui` |'
+    echo '| Dear ImGui (Omar Cornut) | MIT | compiled in (the settings menu and the F5 and F6 panels); license in `lib/LICENSE.imgui` |'
+    echo '| Barlow Condensed (The Barlow Project Authors) | SIL OFL 1.1 | compiled in, unmodified (the settings menu'"'"'s font); license in `lib/LICENSE.Barlow` |'
     echo '| Vulkan loader | Apache 2.0 | NOT bundled — the host system supplies it |'
     echo '| XenonLive client library (libxlive) | see the XenonLive repository | compiled in: the account, achievements, friends and co-op sessions over the XenonLive service |'
     echo '| curl (libcurl) | curl licence (MIT-style) | compiled in, static, HTTP(S) only |'

@@ -18695,9 +18695,9 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
             fprintf(stderr, "[vk] CZ_VK_SWAPCHAIN_DUMP: this surface does not allow "
                             "TRANSFER_SRC on its images — the dump cannot run.\n");
     }
-    // The exception: the performance panel and the live tuning panel are drawn over the finished
-    // frame.
-    if (PacingGraph::Visible() || LivePanel::Enabled())
+    // The exception: the settings menu, the performance panel and the live tuning panel are drawn
+    // over the finished frame.
+    if (PacingGraph::Visible() || LivePanel::Enabled() || Settings_OverlayVisible())
         R->swap.wantDrawable = true;
     const bool drawable = R->swap.wantDrawable &&
                           (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
@@ -18705,7 +18705,10 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
         sci.imageUsage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     else if (R->swap.wantDrawable)
         fprintf(stderr, "[vk] this surface does not allow drawing into its images: the F5 and F6 "
-                        "panels cannot be shown\n");
+                        "panels cannot be shown, and the settings menu is the plain one\n");
+    if (R->swap.wantDrawable)
+        SettingsMenu::SetPanelDrawnWith(drawable ? SettingsMenu::PanelArt::Menu
+                                                 : SettingsMenu::PanelArt::Plain);
     sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     sci.preTransform = caps.currentTransform;
     sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -18800,7 +18803,7 @@ bool CreateSwapchain(uint32_t wantW, uint32_t wantH)
 // setter is defined at global scope near VkRenderer_DumpStats.
 std::atomic<bool> g_swapRebuildRequest{ false };
 
-// The performance panel (F6) and the live tuning panel (F5).
+// The settings menu, the performance panel (F6) and the live tuning panel (F5).
 bool DrawPanels(VkImage image, VkFormat format, uint32_t w, uint32_t h, uint64_t generation)
 {
     return ImGuiLayer::Draw({ R->instance, R->physical, R->device, R->queueFamily, R->queue,
@@ -18815,7 +18818,11 @@ Image* PanelsOnCopy(Image& frame, uint32_t w, uint32_t h)
 {
     static Image* copy = nullptr;
     static uint64_t generation = 0;
-    if (!LivePanel::Enabled() && !PacingGraph::Visible())
+    // With a window the SDL present path draws the menu's plain version itself (host/window.cpp).
+    const bool menu = Settings_OverlayVisible() && !Host_WindowActive();
+    if (menu)
+        SettingsMenu::SetPanelDrawnWith(SettingsMenu::PanelArt::Menu);
+    if (!LivePanel::Enabled() && !PacingGraph::Visible() && !menu)
         return nullptr;
     if (LivePanel::Enabled())
         Host_LivePanelHeadless();
@@ -18827,7 +18834,7 @@ Image* PanelsOnCopy(Image& frame, uint32_t w, uint32_t h)
     last = now;
     if (PacingGraph::Visible())
         PerfStats::Frame(g_gpuNsOfFrame);
-    else if (!LivePanel::Visible())
+    else if (!LivePanel::Visible() && !menu)
         return nullptr;
     if (!copy || copy->width != w || copy->height != h || copy->format != frame.format)
     {
@@ -18859,7 +18866,7 @@ Image* PanelsOnCopy(Image& frame, uint32_t w, uint32_t h)
     vkCmdCopyImage(R->cmd, frame.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copy->image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
     if (DrawPanels(copy->image, copy->format, w, h, generation))
-        Count("F5/F6 panels drawn, no swapchain");
+        Count("menu and F5/F6 panels drawn, no swapchain");
     return copy;
 }
 
@@ -19295,9 +19302,9 @@ void RecordSwapchainBlit(Image& source, uint32_t width, uint32_t height)
             R->swap.bgValid = false;
     }
 
-    // The performance panel is drawn into the swapchain's image, which may have to be rebuilt for
-    // that the first time it is shown (wantDrawable): it appears with the next frame.
-    if (PacingGraph::Visible() && !R->swap.wantDrawable)
+    // The performance panel and the settings menu are drawn into the swapchain's image, which may
+    // have to be rebuilt for that the first time (wantDrawable): they appear with the next frame.
+    if ((PacingGraph::Visible() || Settings_OverlayVisible()) && !R->swap.wantDrawable)
         R->swap.wantDrawable = R->swap.rebuildWanted = true;
 
     // THE XENONLIVE OVERLAY (kernel/xlive_overlay_glue.cpp): friends, invitations and
@@ -19317,11 +19324,11 @@ void RecordSwapchainBlit(Image& source, uint32_t width, uint32_t height)
             Count("swap: xenonlive overlay drawn");
     }
 
-    // The performance panel (F6) and the live tuning panel (F5): last, so they lie over everything
-    // else.
+    // The settings menu, the performance panel (F6) and the live tuning panel (F5): last, so they
+    // lie over everything else.
     if (R->swap.drawable && DrawPanels(R->swap.images[index], R->swap.format, R->swap.width,
                                        R->swap.height, R->swap.rebuilds))
-        Count("swap: F5/F6 panels drawn");
+        Count("swap: menu and F5/F6 panels drawn");
 
     // The dump copy goes here, AFTER the frame blit and AFTER the overlay, while the
     // image is still TRANSFER_DST.

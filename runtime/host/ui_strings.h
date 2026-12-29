@@ -7,12 +7,12 @@
 // the settings panel over the Help & Options hub — were English whatever the
 // player chose. They should read in the same language as the game they open.
 //
-// Both menus render with window.cpp's 5x7 bitmap font: upper-case Latin letters,
-// digits and a little punctuation, no accents, no CJK. So the four Latin banks the
-// disc carries — English, French, Italian, Spanish — are translated here in
-// accent-less capitals (the way the launcher already spells FRANCAIS and ESPANOL),
-// and JAPANESE and KOREAN fall back to English: a font that cannot draw the
-// language must not pretend to. Every string is looked up at DRAW time, so the
+// The strings are UTF-8, in normal case and with their accents, for the in-game panel's
+// real font. The launcher still draws with the 5x7 bitmap font, which has capitals only,
+// and folds them (UiCapitals, ui_font.h). Neither has Japanese or Korean, so of the banks
+// the disc carries only the four Latin ones — English, French, Italian, Spanish — are
+// translated, and those two fall back to English: a font that cannot draw the language
+// must not pretend to. Every string is looked up at DRAW time, so the
 // launcher re-labels itself the moment the SUBTITLES row is stepped.
 #pragma once
 

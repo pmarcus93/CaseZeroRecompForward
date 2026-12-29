@@ -12,6 +12,9 @@
 #include "../host/pacing_graph.h"
 #include "../host/perf_panel.h"
 #include "../host/perf_stats.h"
+#include "../host/settings.h"
+#include "../host/settings_menu.h"
+#include "../host/settings_menu_imgui.h"
 
 namespace ImGuiLayer
 {
@@ -50,7 +53,8 @@ bool Init(const Gpu& gpu, VkFormat format)
     // player gets no file for it.
     static const std::string layout = LivePanel::Enabled() ? LivePanel::LayoutPath() : "";
     io.IniFilename = layout.empty() ? nullptr : layout.c_str();
-    io.Fonts->AddFontDefaultVector();
+    io.Fonts->AddFontDefaultVector();      // first, so it is the panels'
+    MenuPanel::AddFonts();
 
     g_format = format;
     ImGui_ImplVulkan_InitInfo info{};
@@ -134,15 +138,19 @@ void Turn(VkCommandBuffer cmd, VkImage image, VkImageLayout from, VkImageLayout 
 bool Draw(const Gpu& gpu, VkCommandBuffer cmd, VkImage image, VkFormat format, uint32_t width,
           uint32_t height, uint64_t generation)
 {
-    const bool live = LivePanel::Visible(), perf = PacingGraph::Visible();
-    if (g_failed || !(live || perf) || !width || !height)
+    const bool live = LivePanel::Visible(), perf = PacingGraph::Visible(),
+               menu = Settings_OverlayVisible() &&
+                      SettingsMenu::PanelDrawnWith() == SettingsMenu::PanelArt::Menu;
+    if (g_failed || !(live || perf || menu) || !width || !height)
         return false;
     if (!g_ready)
     {
         if (!Init(gpu, format))
         {
             g_failed = true;
-            fprintf(stderr, "[imgui] could not start: the F5 and F6 panels cannot be drawn\n");
+            fprintf(stderr, "[imgui] could not start: the F5 and F6 panels cannot be drawn, and "
+                            "the settings menu is the plain one\n");
+            SettingsMenu::SetPanelDrawnWith(SettingsMenu::PanelArt::Plain);
             return false;
         }
         g_ready = true;
@@ -177,7 +185,7 @@ bool Draw(const Gpu& gpu, VkCommandBuffer cmd, VkImage image, VkFormat format, u
         LivePanel::TakeInput(io);          // before NewFrame, which is what applies it
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
-    PerfPanel::Build(g_scale);
+    PerfPanel::Build(g_scale, menu ? MenuPanel::Build() : 0);
     if (live)
         LivePanel::Build(g_scale);
     ImGui::Render();

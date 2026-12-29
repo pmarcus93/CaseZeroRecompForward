@@ -3,11 +3,11 @@
 //
 // Four columns — English, French, Italian, Spanish — in the order of the Xbox
 // language IDs 1, 4, 6, 5 (part 99 measured which banks the disc carries).
-// Rules the translations follow, because the 5x7 font enforces them:
-//   * capitals only, no accents (ECHAP, RESOLUTION, ESPANOL);
-//   * the text has to fit where it is drawn, at 12 px a character: 50 for a help line, 54
-//     for a line in the launcher's box, and a label with its tag and value on one row.
-//     tools/settings_menu_test.cpp lays every string out and fails on one that does not.
+// Written as the language is, accents included. The launcher's 5x7 font has neither accents nor
+// small letters, so it draws them through UiCapitals (ui_font.h); it also has the tighter limits,
+// at 12 px a character: 50 for a help line, 54 for a line in its box, and a label with its tag and
+// value on one row. tools/settings_menu_test.cpp lays every string out in both menus and fails on
+// one that does not fit.
 // A missing entry is a bug, so the table is indexed by the enum and sized by it:
 // a new UiStr without its four strings fails to compile.
 #include "ui_strings.h"
@@ -31,341 +31,343 @@ struct Entry
 
 constexpr Entry kTable[] = {
     // Resolution
-    {"RESOLUTION", "RESOLUTION", "RISOLUZIONE", "RESOLUCION"},
+    {"Resolution", "Résolution", "Risoluzione", "Resolución"},
     // DisplayMode
-    {"DISPLAY MODE", "MODE AFFICHAGE", "MODO SCHERMO", "MODO PANTALLA"},
+    {"Display mode", "Mode affichage", "Modo schermo", "Modo pantalla"},
     // VSync
-    {"VSYNC", "VSYNC", "VSYNC", "VSYNC"},
+    {"VSync", "VSync", "VSync", "VSync"},
     // FrameCap
-    {"FRAME CAP", "LIMITE FPS", "LIMITE FPS", "LIMITE FPS"},
+    {"Frame cap", "Limite FPS", "Limite FPS", "Límite FPS"},
     // FieldOfView
-    {"FIELD OF VIEW", "CHAMP DE VISION", "CAMPO VISIVO", "CAMPO DE VISION"},
+    {"Field of view", "Champ de vision", "Campo visivo", "Campo de visión"},
     // MetalFx
-    {"METALFX UPSCALING", "UPSCALING METALFX", "UPSCALING METALFX", "ESCALADO METALFX"},
+    {"MetalFX upscaling", "Upscaling MetalFX", "Upscaling MetalFX", "Escalado MetalFX"},
     // Shadows
-    {"SHADOWS", "OMBRES", "OMBRE", "SOMBRAS"},
+    {"Shadows", "Ombres", "Ombre", "Sombras"},
     // ShadowBias
-    {"SHADOW BIAS", "BIAIS OMBRES", "BIAS OMBRE", "SESGO SOMBRAS"},
+    {"Shadow bias", "Biais ombres", "Bias ombre", "Sesgo sombras"},
     // Msaa
     {"MSAA", "MSAA", "MSAA", "MSAA"},
     // Brightness
-    {"BRIGHTNESS", "LUMINOSITE", "LUMINOSITA", "BRILLO"},
+    {"Brightness", "Luminosité", "Luminosità", "Brillo"},
     // ZombieDetail
-    {"ZOMBIE DETAIL", "DETAIL ZOMBIES", "DETTAGLIO ZOMBI", "DETALLE ZOMBIS"},
+    {"Zombie detail", "Détail zombies", "Dettaglio zombi", "Detalle zombis"},
     // WorldDetail
-    {"WORLD DETAIL", "DETAIL DECOR", "DETTAGLIO MONDO", "DETALLE MUNDO"},
+    {"World detail", "Détail décor", "Dettaglio mondo", "Detalle mundo"},
     // PadLayout
-    {"CONTROLLER LAYOUT", "TYPE DE MANETTE", "TIPO DI CONTROLLER", "TIPO DE MANDO"},
+    {"Controller layout", "Type de manette", "Tipo di controller", "Tipo de mando"},
     // MouseSensitivity
-    {"MOUSE SENSITIVITY", "SENSIBILITE SOURIS", "SENSIBILITA MOUSE", "SENSIBILIDAD RATON"},
+    {"Mouse sensitivity", "Sensibilité souris", "Sensibilità mouse", "Sensibilidad ratón"},
     // Subtitles
-    {"SUBTITLES", "SOUS-TITRES", "SOTTOTITOLI", "SUBTITULOS"},
+    {"Subtitles", "Sous-titres", "Sottotitoli", "Subtítulos"},
     // QuickCamera
-    {"QUICK CAMERA", "CAMERA RAPIDE", "TELECAMERA RAPIDA", "CAMARA RAPIDA"},
+    {"Quick camera", "Caméra rapide", "Telecamera rapida", "Cámara rápida"},
     // SkipIntroLogos
-    {"SKIP INTRO LOGOS", "PASSER LES LOGOS INTRO", "SALTA LOGHI INTRO", "SALTAR LOGOS INTRO"},
+    {"Skip intro logos", "Passer les logos intro", "Salta loghi intro", "Saltar logos intro"},
     // PerfPanel
-    {"PERFORMANCE PANEL", "INFOS PERFORMANCES", "INFO PRESTAZIONI", "PANEL RENDIMIENTO"},
+    {"Performance panel", "Infos performances", "Info prestazioni", "Panel rendimiento"},
     // PerfPanelCorner
-    {"PANEL POSITION", "POSITION DES INFOS", "POSIZIONE INFO", "POSICION DEL PANEL"},
+    {"Panel position", "Position des infos", "Posizione info", "Posición del panel"},
     // PerfPanelLayout
-    {"PANEL LAYOUT", "FORME DES INFOS", "DISPOSIZIONE INFO", "FORMA DEL PANEL"},
+    {"Panel layout", "Forme des infos", "Disposizione info", "Forma del panel"},
     // PerfPanelOpacity
-    {"PANEL OPACITY", "OPACITE DES INFOS", "OPACITA INFO", "OPACIDAD DEL PANEL"},
+    {"Panel opacity", "Opacité des infos", "Opacità info", "Opacidad del panel"},
     // MetalHud
-    {"METAL OVERLAY", "INFOS METAL", "INFO METAL", "PANEL METAL"},
+    {"Metal overlay", "Infos Metal", "Info Metal", "Panel Metal"},
     // HelpResolution
-    {"RENDER SIZE. LOWER RUNS FASTER",
-     "TAILLE DU RENDU. PLUS BAS, PLUS RAPIDE",
-     "DIMENSIONE DEL RENDER. PIU BASSA, PIU VELOCE",
-     "TAMANO DE RENDER. MENOS ES MAS RAPIDO"},
+    {"Render size. Lower runs faster",
+     "Taille du rendu. Plus bas, plus rapide",
+     "Dimensione del render. Più bassa, più veloce",
+     "Tamaño de render. Menos es más rápido"},
     // HelpDisplayMode
-    {"HOW THE GAME FILLS THE SCREEN",
-     "COMMENT LE JEU OCCUPE L'ECRAN",
-     "COME IL GIOCO OCCUPA LO SCHERMO",
-     "COMO OCUPA EL JUEGO LA PANTALLA"},
+    {"How the game fills the screen",
+     "Comment le jeu occupe l'écran",
+     "Come il gioco occupa lo schermo",
+     "Cómo ocupa el juego la pantalla"},
     // HelpVSync
-    {"STOPS TEARING. CAN ADD A LITTLE INPUT DELAY",
-     "EVITE LES DECHIREMENTS. LEGER DELAI POSSIBLE",
-     "EVITA IL TEARING. PUO DARE UN LIEVE RITARDO",
-     "EVITA EL TEARING. PUEDE DAR ALGO DE RETRASO"},
+    {"Stops tearing. Can add a little input delay",
+     "Évite les déchirements. Léger délai possible",
+     "Evita il tearing. Può dare un lieve ritardo",
+     "Evita el tearing. Puede dar algo de retraso"},
     // HelpFrameCap
-    {"HIGHEST FRAME RATE. THE LIST FITS YOUR SCREEN",
-     "IMAGES PAR SECONDE MAX, SELON VOTRE ECRAN",
-     "FPS MASSIMI, IN BASE AL TUO SCHERMO",
-     "FPS MAXIMOS, SEGUN TU PANTALLA"},
+    {"Highest frame rate. The list fits your screen",
+     "Images par seconde max, selon votre écran",
+     "FPS massimi, in base al tuo schermo",
+     "FPS máximos, según tu pantalla"},
     // HelpFieldOfView
-    {"DEGREES WIDER OR NARROWER THAN THE ORIGINAL",
-     "DEGRES EN PLUS OU EN MOINS QUE L'ORIGINAL",
-     "GRADI IN PIU O IN MENO DELL'ORIGINALE",
-     "GRADOS DE MAS O DE MENOS QUE EL ORIGINAL"},
+    {"Degrees wider or narrower than the original",
+     "Degrés en plus ou en moins que l'original",
+     "Gradi in più o in meno dell'originale",
+     "Grados de más o de menos que el original"},
     // HelpMetalFx
-    {"UPSCALES TO THE WINDOW WITH APPLE METALFX",
-     "AGRANDIT L'IMAGE A LA FENETRE AVEC METALFX",
-     "INGRANDISCE L'IMMAGINE CON METALFX",
-     "AMPLIA LA IMAGEN CON METALFX"},
+    {"Upscales to the window with Apple MetalFX",
+     "Agrandit l'image à la fenêtre avec MetalFX",
+     "Ingrandisce l'immagine con MetalFX",
+     "Amplía la imagen con MetalFX"},
     // HelpShadows
-    {"SHADOW SHARPNESS. HIGHER COSTS GPU TIME",
-     "NETTETE DES OMBRES. PLUS HAUT CHARGE LE GPU",
-     "NITIDEZZA DELLE OMBRE. PIU ALTA, PIU GPU",
-     "NITIDEZ DE LAS SOMBRAS. MAS ALTA, MAS GPU"},
+    {"Shadow sharpness. Higher costs GPU time",
+     "Netteté des ombres. Plus haut charge le GPU",
+     "Nitidezza delle ombre. Più alta, più GPU",
+     "Nitidez de las sombras. Más alta, más GPU"},
     // HelpShadowBias
-    {"LOWER KEEPS THIN SHADOWS. 1.00 IS THE ORIGINAL",
-     "PLUS BAS GARDE LES OMBRES FINES. ORIGINAL: 1.00",
-     "PIU BASSO TIENE LE OMBRE SOTTILI. ORIGINALE: 1.00",
-     "MAS BAJO CONSERVA SOMBRAS FINAS. ORIGINAL: 1.00"},
+    {"Lower keeps thin shadows. 1.00 is the original",
+     "Plus bas garde les ombres fines. Original: 1.00",
+     "Più basso tiene le ombre sottili. Originale: 1.00",
+     "Más bajo conserva sombras finas. Original: 1.00"},
     // HelpMsaa
-    {"SMOOTHS JAGGED EDGES. HIGHER COSTS GPU TIME",
-     "LISSE LES BORDS. PLUS HAUT CHARGE LE GPU",
-     "AMMORBIDISCE I BORDI. PIU ALTO, PIU GPU",
-     "SUAVIZA LOS BORDES. MAS ALTO, MAS GPU"},
+    {"Smooths jagged edges. Higher costs GPU time",
+     "Lisse les bords. Plus haut charge le GPU",
+     "Ammorbidisce i bordi. Più alto, più GPU",
+     "Suaviza los bordes. Más alto, más GPU"},
     // HelpBrightness
-    {"HIGHER IS BRIGHTER",
-     "PLUS HAUT, PLUS CLAIR",
-     "PIU ALTO, PIU LUMINOSO",
-     "MAS ALTO, MAS CLARO"},
+    {"Higher is brighter",
+     "Plus haut, plus clair",
+     "Più alto, più luminoso",
+     "Más alto, más claro"},
     // HelpZombieDetail
-    {"ZOMBIE DETAIL AT DISTANCE. 1.0 IS THE ORIGINAL",
-     "DETAIL DES ZOMBIES AU LOIN. ORIGINAL: 1.0",
-     "DETTAGLIO ZOMBI IN LONTANANZA. ORIGINALE: 1.0",
-     "DETALLE DE ZOMBIS LEJANOS. ORIGINAL: 1.0"},
+    {"Zombie detail at distance. 1.0 is the original",
+     "Détail des zombies au loin. Original: 1.0",
+     "Dettaglio zombi in lontananza. Originale: 1.0",
+     "Detalle de zombis lejanos. Original: 1.0"},
     // HelpWorldDetail
-    {"BUILDING DETAIL AT DISTANCE. 1.0 IS THE ORIGINAL",
-     "DETAIL DU DECOR AU LOIN. ORIGINAL: 1.0",
-     "DETTAGLIO EDIFICI IN LONTANANZA. ORIGINALE: 1.0",
-     "DETALLE DE EDIFICIOS LEJANOS. ORIGINAL: 1.0"},
+    {"Building detail at distance. 1.0 is the original",
+     "Détail du décor au loin. Original: 1.0",
+     "Dettaglio edifici in lontananza. Originale: 1.0",
+     "Detalle de edificios lejanos. Original: 1.0"},
     // HelpPadLayout
-    {"BUTTON NAMES SHOWN IN THE GAME. NOTHING MOVES",
-     "NOMS DES BOUTONS AFFICHES. RIEN NE BOUGE",
-     "NOMI DEI TASTI MOSTRATI. NULLA SI SPOSTA",
-     "NOMBRES DE BOTONES EN PANTALLA. NADA SE MUEVE"},
+    {"Button names shown in the game. Nothing moves",
+     "Noms des boutons affichés. Rien ne bouge",
+     "Nomi dei tasti mostrati. Nulla si sposta",
+     "Nombres de botones en pantalla. Nada se mueve"},
     // HelpMouseSensitivity
-    {"CAMERA SPEED WITH THE MOUSE",
-     "VITESSE DE LA CAMERA A LA SOURIS",
-     "VELOCITA DELLA TELECAMERA COL MOUSE",
-     "VELOCIDAD DE LA CAMARA CON EL RATON"},
+    {"Camera speed with the mouse",
+     "Vitesse de la caméra à la souris",
+     "Velocità della telecamera col mouse",
+     "Velocidad de la cámara con el ratón"},
     // HelpSubtitles
-    {"LANGUAGE OF THE GAME TEXT AND THESE MENUS",
-     "LANGUE DES TEXTES DU JEU ET DE CES MENUS",
-     "LINGUA DEI TESTI DEL GIOCO E DI QUESTI MENU",
-     "IDIOMA DEL TEXTO DEL JUEGO Y DE ESTOS MENUS"},
+    {"Language of the game text and these menus",
+     "Langue des textes du jeu et de ces menus",
+     "Lingua dei testi del gioco e di questi menu",
+     "Idioma del texto del juego y de estos menús"},
     // HelpQuickCamera
-    {"STICK CAMERA AS QUICK AS AT 60 FPS, AT ANY RATE",
-     "CAMERA AU STICK AUSSI VIVE QU'A 60 FPS",
-     "TELECAMERA CON LO STICK RAPIDA COME A 60 FPS",
-     "CAMARA CON EL STICK TAN RAPIDA COMO A 60 FPS"},
+    {"Stick camera as quick as at 60 fps, at any rate",
+     "Caméra au stick aussi vive qu'à 60 fps",
+     "Telecamera con lo stick rapida come a 60 fps",
+     "Cámara con el stick tan rápida como a 60 fps"},
     // HelpSkipIntroLogos
-    {"STARTS AT THE TITLE SCREEN, WITHOUT THE LOGOS",
-     "DEMARRE A L'ECRAN TITRE, SANS LES LOGOS",
-     "PARTE DALLA SCHERMATA DEL TITOLO, SENZA LOGHI",
-     "EMPIEZA EN LA PANTALLA DE TITULO, SIN LOGOS"},
+    {"Starts at the title screen, without the logos",
+     "Démarre à l'écran titre, sans les logos",
+     "Parte dalla schermata del titolo, senza loghi",
+     "Empieza en la pantalla de título, sin logos"},
     // HelpPerfPanel
-    {"SHOWS THE FRAME RATE, CPU AND GPU LOAD. F6 TOO",
-     "AFFICHE LES FPS ET LA CHARGE CPU ET GPU. OU F6",
-     "MOSTRA FPS E CARICO DI CPU E GPU. ANCHE CON F6",
-     "MUESTRA LOS FPS Y LA CARGA DE CPU Y GPU. O F6"},
+    {"Shows the frame rate, CPU and GPU load. F6 too",
+     "Affiche les FPS et la charge CPU et GPU. Ou F6",
+     "Mostra FPS e carico di CPU e GPU. Anche con F6",
+     "Muestra los FPS y la carga de CPU y GPU. O F6"},
     // HelpPerfPanelCorner
-    {"THE CORNER THE PERFORMANCE PANEL SITS IN",
-     "LE COIN OU S'AFFICHENT LES PERFORMANCES",
-     "L'ANGOLO IN CUI APPAIONO LE PRESTAZIONI",
-     "LA ESQUINA DEL PANEL DE RENDIMIENTO"},
+    {"The corner the performance panel sits in",
+     "Le coin où s'affichent les performances",
+     "L'angolo in cui appaiono le prestazioni",
+     "La esquina del panel de rendimiento"},
     // HelpPerfPanelLayout
-    {"THE READINGS UNDER THE GRAPH OR BESIDE IT",
-     "LES CHIFFRES SOUS LE GRAPHIQUE OU A COTE",
-     "I VALORI SOTTO IL GRAFICO O ACCANTO",
-     "LOS DATOS DEBAJO DEL GRAFICO O AL LADO"},
+    {"The readings under the graph or beside it",
+     "Les chiffres sous le graphique ou à côté",
+     "I valori sotto il grafico o accanto",
+     "Los datos debajo del gráfico o al lado"},
     // HelpPerfPanelOpacity
-    {"LOWER SHOWS MORE OF THE GAME BEHIND THE PANEL",
-     "PLUS BAS LAISSE MIEUX VOIR LE JEU DERRIERE",
-     "PIU BASSA LASCIA VEDERE MEGLIO IL GIOCO DIETRO",
-     "MAS BAJA DEJA VER MEJOR EL JUEGO DETRAS"},
+    {"Lower shows more of the game behind the panel",
+     "Plus bas laisse mieux voir le jeu derrière",
+     "Più bassa lascia vedere meglio il gioco dietro",
+     "Más baja deja ver mejor el juego detrás"},
     // HelpMetalHud
-    {"APPLE'S OWN GRAPH AND GPU READINGS",
-     "LE GRAPHIQUE ET LES MESURES GPU D'APPLE",
-     "IL GRAFICO E LE MISURE GPU DI APPLE",
-     "EL GRAFICO Y LAS MEDIDAS GPU DE APPLE"},
+    {"Apple's own graph and GPU readings",
+     "Le graphique et les mesures GPU d'Apple",
+     "Il grafico e le misure GPU di Apple",
+     "El gráfico y las medidas GPU de Apple"},
     // HelpTabDisplay
-    {"WINDOW, FRAME RATE AND FIELD OF VIEW",
-     "FENETRE, FPS ET CHAMP DE VISION",
-     "FINESTRA, FPS E CAMPO VISIVO",
-     "VENTANA, FPS Y CAMPO DE VISION"},
+    {"Window, frame rate and field of view",
+     "Fenêtre, FPS et champ de vision",
+     "Finestra, FPS e campo visivo",
+     "Ventana, FPS y campo de visión"},
     // HelpTabGraphics
-    {"SHADOWS, MSAA, BRIGHTNESS AND DETAIL",
-     "OMBRES, MSAA, LUMINOSITE ET DETAIL",
-     "OMBRE, MSAA, LUMINOSITA E DETTAGLIO",
-     "SOMBRAS, MSAA, BRILLO Y DETALLE"},
+    {"Shadows, MSAA, brightness and detail",
+     "Ombres, MSAA, luminosité et détail",
+     "Ombre, MSAA, luminosità e dettaglio",
+     "Sombras, MSAA, brillo y detalle"},
     // HelpTabGame
-    {"MOUSE, SUBTITLES AND INTRO LOGOS",
-     "SOURIS, SOUS-TITRES ET LOGOS INTRO",
-     "MOUSE, SOTTOTITOLI E LOGHI INTRO",
-     "RATON, SUBTITULOS Y LOGOS INTRO"},
+    {"Mouse, subtitles and intro logos",
+     "Souris, sous-titres et logos intro",
+     "Mouse, sottotitoli e loghi intro",
+     "Ratón, subtítulos y logos intro"},
     // DefaultIs
-    {"DEFAULT %s", "DEFAUT %s", "PREDEFINITO %s", "PREDETERMINADO %s"},
+    {"Default: %s", "Défaut: %s", "Predefinito: %s", "Predeterminado: %s"},
     // NowRunning
-    {"NOW RUNNING %s", "EN COURS: %s", "IN USO: %s", "EN USO: %s"},
+    {"Now running %s", "En cours: %s", "In uso: %s", "En uso: %s"},
     // ScreenIs
-    {"SCREEN %s", "ECRAN %s", "SCHERMO %s", "PANTALLA %s"},
+    {"Screen %s", "Écran %s", "Schermo %s", "Pantalla %s"},
     // AppliesNextLaunch
-    {"APPLIES NEXT LAUNCH", "AU PROCHAIN LANCEMENT", "AL PROSSIMO AVVIO", "SE APLICA AL REINICIAR"},
+    {"Applies next launch", "Au prochain lancement", "Al prossimo avvio", "Se aplica al reiniciar"},
     // NoEffectHere
-    {"NO EFFECT AT THIS RESOLUTION",
-     "SANS EFFET A CETTE RESOLUTION",
-     "INATTIVO A QUESTA RISOLUZIONE",
-     "SIN EFECTO A ESTA RESOLUCION"},
+    {"No effect at this resolution",
+     "Sans effet à cette résolution",
+     "Inattivo a questa risoluzione",
+     "Sin efecto a esta resolución"},
     // NeedsPerfPanel
-    {"TURN THE PERFORMANCE PANEL ON FIRST",
-     "ACTIVEZ D'ABORD LES INFOS PERFORMANCES",
-     "ATTIVA PRIMA LE INFO PRESTAZIONI",
-     "ACTIVA ANTES EL PANEL RENDIMIENTO"},
+    {"Turn the performance panel on first",
+     "Activez d'abord les infos performances",
+     "Attiva prima le info prestazioni",
+     "Activa antes el panel rendimiento"},
     // LockedBy
-    {"LOCKED BY %s", "FIXE PAR %s", "BLOCCATO DA %s", "FIJADO POR %s"},
+    {"Locked by %s", "Fixé par %s", "Bloccato da %s", "Fijado por %s"},
     // PressToApply
-    {"PRESS %s TO APPLY", "%s POUR APPLIQUER", "%s PER APPLICARE", "%s PARA APLICAR"},
+    {"Press %s to apply", "%s pour appliquer", "%s per applicare", "%s para aplicar"},
     // PressAgainToQuit
-    {"PRESS %s AGAIN TO QUIT", "ENCORE %s POUR QUITTER", "ANCORA %s PER USCIRE",
-     "%s OTRA VEZ PARA SALIR"},
+    {"Press %s again to quit",
+     "Encore %s pour quitter",
+     "Ancora %s per uscire",
+     "%s otra vez para salir"},
     // TagNotApplied
-    {"NOT APPLIED", "NON APPLIQUE", "NON APPLICATA", "SIN APLICAR"},
+    {"Not applied", "Non appliqué", "Non applicata", "Sin aplicar"},
     // TagNextLaunch
-    {"NEXT LAUNCH", "AU REDEMARRAGE", "AL RIAVVIO", "AL REINICIAR"},
+    {"Next launch", "Au redémarrage", "Al riavvio", "Al reiniciar"},
     // TagLocked
-    {"LOCKED", "FIXE", "BLOCCATO", "FIJADO"},
+    {"Locked", "Fixé", "Bloccato", "Fijado"},
     // Window
-    {"WINDOW", "FENETRE", "FINESTRA", "VENTANA"},
+    {"Window", "Fenêtre", "Finestra", "Ventana"},
     // Borderless
-    {"BORDERLESS", "SANS BORDURE", "SENZA BORDI", "SIN BORDES"},
+    {"Borderless", "Sans bordure", "Senza bordi", "Sin bordes"},
     // Fullscreen
-    {"FULLSCREEN", "PLEIN ECRAN", "SCHERMO INTERO", "PANTALLA COMPLETA"},
+    {"Fullscreen", "Plein écran", "Schermo intero", "Pantalla completa"},
     // Off
-    {"OFF", "NON", "NO", "NO"},
+    {"Off", "Non", "No", "No"},
     // On
-    {"ON", "OUI", "SI", "SI"},
+    {"On", "Oui", "Sì", "Sí"},
     // Low
-    {"LOW", "FAIBLE", "BASSA", "BAJA"},
+    {"Low", "Faible", "Bassa", "Baja"},
     // Medium
-    {"MEDIUM", "MOYEN", "MEDIA", "MEDIA"},
+    {"Medium", "Moyen", "Media", "Media"},
     // High
-    {"HIGH", "ELEVE", "ALTA", "ALTA"},
+    {"High", "Élevé", "Alta", "Alta"},
     // RtLow
-    {"RT LOW", "RT FAIBLE", "RT BASSA", "RT BAJA"},
+    {"RT low", "RT faible", "RT bassa", "RT baja"},
     // RtMedium
-    {"RT MEDIUM", "RT MOYEN", "RT MEDIA", "RT MEDIA"},
+    {"RT medium", "RT moyen", "RT media", "RT media"},
     // RtHigh
-    {"RT HIGH", "RT ELEVE", "RT ALTA", "RT ALTA"},
+    {"RT high", "RT élevé", "RT alta", "RT alta"},
     // TopLeft
-    {"TOP LEFT", "HAUT GAUCHE", "ALTO SINISTRA", "ARRIBA IZQUIERDA"},
+    {"Top left", "Haut gauche", "Alto sinistra", "Arriba izquierda"},
     // TopRight
-    {"TOP RIGHT", "HAUT DROITE", "ALTO DESTRA", "ARRIBA DERECHA"},
+    {"Top right", "Haut droite", "Alto destra", "Arriba derecha"},
     // BottomLeft
-    {"BOTTOM LEFT", "BAS GAUCHE", "BASSO SINISTRA", "ABAJO IZQUIERDA"},
+    {"Bottom left", "Bas gauche", "Basso sinistra", "Abajo izquierda"},
     // BottomRight
-    {"BOTTOM RIGHT", "BAS DROITE", "BASSO DESTRA", "ABAJO DERECHA"},
+    {"Bottom right", "Bas droite", "Basso destra", "Abajo derecha"},
     // Vertical
-    {"VERTICAL", "VERTICAL", "VERTICALE", "VERTICAL"},
+    {"Vertical", "Vertical", "Verticale", "Vertical"},
     // Horizontal
-    {"HORIZONTAL", "HORIZONTAL", "ORIZZONTALE", "HORIZONTAL"},
+    {"Horizontal", "Horizontal", "Orizzontale", "Horizontal"},
     // TabDisplay
-    {"DISPLAY", "AFFICHAGE", "SCHERMO", "PANTALLA"},
+    {"Display", "Affichage", "Schermo", "Pantalla"},
     // TabGraphics
-    {"GRAPHICS", "GRAPHISMES", "GRAFICA", "GRAFICOS"},
+    {"Graphics", "Graphismes", "Grafica", "Gráficos"},
     // TabGame
-    {"GAME", "JEU", "GIOCO", "JUEGO"},
+    {"Game", "Jeu", "Gioco", "Juego"},
     // KeyEnter
-    {"ENTER", "ENTREE", "INVIO", "INTRO"},
+    {"Enter", "Entrée", "Invio", "Intro"},
     // KeyEsc
-    {"ESC", "ECHAP", "ESC", "ESC"},
+    {"Esc", "Échap", "Esc", "Esc"},
     // KeyArrows
-    {"ARROWS", "FLECHES", "FRECCE", "FLECHAS"},
+    {"Arrows", "Flèches", "Frecce", "Flechas"},
     // KeyDpad
-    {"D-PAD", "CROIX", "CROCE", "CRUCETA"},
+    {"D-pad", "Croix", "Croce", "Cruceta"},
     // DoChange
-    {"CHANGE", "CHANGER", "CAMBIA", "CAMBIAR"},
+    {"Change", "Changer", "Cambia", "Cambiar"},
     // DoSection
-    {"SECTION", "RUBRIQUE", "SEZIONE", "SECCION"},
+    {"Section", "Rubrique", "Sezione", "Sección"},
     // DoApply
-    {"APPLY", "APPLIQUER", "APPLICA", "APLICAR"},
+    {"Apply", "Appliquer", "Applica", "Aplicar"},
     // DoReset
-    {"RESET", "DEFAUT", "RIPRISTINA", "RESTABLECER"},
+    {"Reset", "Défaut", "Ripristina", "Restablecer"},
     // DoClose
-    {"CLOSE", "FERMER", "CHIUDI", "CERRAR"},
+    {"Close", "Fermer", "Chiudi", "Cerrar"},
     // DoQuit
-    {"QUIT", "QUITTER", "ESCI", "SALIR"},
+    {"Quit", "Quitter", "Esci", "Salir"},
     // PcSettings
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-    {"IPAD SETTINGS", "PARAMETRES IPAD", "IMPOSTAZIONI IPAD", "AJUSTES IPAD"},
+    {"iPad settings", "Paramètres iPad", "Impostazioni iPad", "Ajustes iPad"},
 #elif defined(__APPLE__)
-    {"MAC SETTINGS", "PARAMETRES MAC", "IMPOSTAZIONI MAC", "AJUSTES MAC"},
+    {"Mac settings", "Paramètres Mac", "Impostazioni Mac", "Ajustes Mac"},
 #else
-    {"PC SETTINGS", "PARAMETRES PC", "IMPOSTAZIONI PC", "AJUSTES PC"},
+    {"PC settings", "Paramètres PC", "Impostazioni PC", "Ajustes PC"},
 #endif
     // Play
-    {"PLAY", "JOUER", "GIOCA", "JUGAR"},
+    {"Play", "Jouer", "Gioca", "Jugar"},
     // InstalledPressKey
-    {"GAME INSTALLED - PRESS %s TO PLAY",
-     "JEU INSTALLE - %s POUR JOUER",
-     "GIOCO INSTALLATO - %s PER GIOCARE",
-     "JUEGO INSTALADO - %s PARA JUGAR"},
+    {"Game installed - press %s to play",
+     "Jeu installé - %s pour jouer",
+     "Gioco installato - %s per giocare",
+     "Juego instalado - %s para jugar"},
     // InstallTheGame
-    {"INSTALL THE GAME", "INSTALLER LE JEU", "INSTALLA IL GIOCO", "INSTALAR EL JUEGO"},
+    {"Install the game", "Installer le jeu", "Installa il gioco", "Instalar el juego"},
     // InstallHow
-    {"DROP YOUR XBLA PACKAGE HERE, OR PRESS %s TO BROWSE",
-     "DEPOSEZ LE PAQUET XBLA ICI, OU %s POUR PARCOURIR",
-     "TRASCINA QUI IL PACCHETTO XBLA, O %s PER SFOGLIARE",
-     "ARRASTRA AQUI EL PAQUETE XBLA, O %s PARA EXAMINAR"},
+    {"Drop your XBLA package here, or press %s to browse",
+     "Déposez le paquet XBLA ici, ou %s pour parcourir",
+     "Trascina qui il pacchetto XBLA, o %s per sfogliare",
+     "Arrastra aquí el paquete XBLA, o %s para examinar"},
     // InstallSize
-    {"ABOUT 825 MB. NEEDS 2 GB OF FREE SPACE",
-     "ENVIRON 825 MO. 2 GO D'ESPACE LIBRE REQUIS",
-     "CIRCA 825 MB. SERVONO 2 GB LIBERI",
-     "UNOS 825 MB. NECESITA 2 GB LIBRES"},
+    {"About 825 MB. Needs 2 GB of free space",
+     "Environ 825 Mo. 2 Go d'espace libre requis",
+     "Circa 825 MB. Servono 2 GB liberi",
+     "Unos 825 MB. Necesita 2 GB libres"},
     // Installing
-    {"INSTALLING", "INSTALLATION", "INSTALLAZIONE", "INSTALANDO"},
+    {"Installing", "Installation", "Installazione", "Instalando"},
     // Copying
-    {"COPYING - %u OF %u MB",
-     "COPIE - %u SUR %u MO",
-     "COPIA - %u DI %u MB",
-     "COPIANDO - %u DE %u MB"},
+    {"Copying - %u of %u MB",
+     "Copie - %u sur %u Mo",
+     "Copia - %u di %u MB",
+     "Copiando - %u de %u MB"},
     // Unpacking
-    {"UNPACKING - %u OF %u MB",
-     "EXTRACTION - %u SUR %u MO",
-     "ESTRAZIONE - %u DI %u MB",
-     "EXTRAYENDO - %u DE %u MB"},
+    {"Unpacking - %u of %u MB",
+     "Extraction - %u sur %u Mo",
+     "Estrazione - %u di %u MB",
+     "Extrayendo - %u de %u MB"},
     // NotAPackage
-    {"THAT FILE IS NOT AN XBOX 360 PACKAGE",
-     "CE FICHIER N'EST PAS UN PAQUET XBOX 360",
-     "QUEL FILE NON E UN PACCHETTO XBOX 360",
-     "ESE ARCHIVO NO ES UN PAQUETE XBOX 360"},
+    {"That file is not an Xbox 360 package",
+     "Ce fichier n'est pas un paquet Xbox 360",
+     "Quel file non è un pacchetto Xbox 360",
+     "Ese archivo no es un paquete Xbox 360"},
     // OtherGame
-    {"THAT PACKAGE IS NOT DEAD RISING 2: CASE ZERO",
-     "CE PAQUET N'EST PAS DEAD RISING 2: CASE ZERO",
-     "QUEL PACCHETTO NON E DEAD RISING 2: CASE ZERO",
-     "ESE PAQUETE NO ES DEAD RISING 2: CASE ZERO"},
+    {"That package is not Dead Rising 2: Case Zero",
+     "Ce paquet n'est pas Dead Rising 2: Case Zero",
+     "Quel pacchetto non è Dead Rising 2: Case Zero",
+     "Ese paquete no es Dead Rising 2: Case Zero"},
     // NotInFolder
-    {"DEAD RISING 2: CASE ZERO IS NOT IN THAT FOLDER",
-     "DEAD RISING 2: CASE ZERO N'EST PAS DANS CE DOSSIER",
-     "DEAD RISING 2: CASE ZERO NON E IN QUELLA CARTELLA",
-     "DEAD RISING 2: CASE ZERO NO ESTA EN ESA CARPETA"},
+    {"Dead Rising 2: Case Zero is not in that folder",
+     "Dead Rising 2: Case Zero n'est pas dans ce dossier",
+     "Dead Rising 2: Case Zero non è in quella cartella",
+     "Dead Rising 2: Case Zero no está en esa carpeta"},
     // RightPackage
-    {"THE RIGHT ONE HAS NO EXTENSION AND IS ABOUT 825 MB",
-     "LE BON N'A PAS D'EXTENSION ET FAIT ENVIRON 825 MO",
-     "QUELLO GIUSTO E SENZA ESTENSIONE, CIRCA 825 MB",
-     "EL CORRECTO NO TIENE EXTENSION Y OCUPA UNOS 825 MB"},
+    {"The right one has no extension and is about 825 MB",
+     "Le bon n'a pas d'extension et fait environ 825 Mo",
+     "Quello giusto è senza estensione, circa 825 MB",
+     "El correcto no tiene extensión y ocupa unos 825 MB"},
     // CouldNotCopy
-    {"COULD NOT COPY THE PACKAGE",
-     "COPIE DU PAQUET IMPOSSIBLE",
-     "IMPOSSIBILE COPIARE IL PACCHETTO",
-     "NO SE PUDO COPIAR EL PAQUETE"},
+    {"Could not copy the package",
+     "Copie du paquet impossible",
+     "Impossibile copiare il pacchetto",
+     "No se pudo copiar el paquete"},
     // InstallFailed
-    {"INSTALL FAILED", "ECHEC DE L'INSTALLATION", "INSTALLAZIONE FALLITA", "FALLO DE INSTALACION"},
+    {"Install failed", "Échec de l'installation", "Installazione fallita", "Fallo de instalación"},
     // NoPicker
-    {"NO FILE PICKER FOUND",
-     "AUCUN SELECTEUR DE FICHIERS",
-     "NESSUN SELETTORE DI FILE",
-     "NO HAY SELECTOR DE ARCHIVOS"},
+    {"No file picker found",
+     "Aucun sélecteur de fichiers",
+     "Nessun selettore di file",
+     "No hay selector de archivos"},
     // DropInstead
-    {"DROP THE PACKAGE ONTO THIS WINDOW INSTEAD",
-     "DEPOSEZ PLUTOT LE PAQUET SUR CETTE FENETRE",
-     "TRASCINA IL PACCHETTO SU QUESTA FINESTRA",
-     "ARRASTRA EL PAQUETE A ESTA VENTANA"},
+    {"Drop the package onto this window instead",
+     "Déposez plutôt le paquet sur cette fenêtre",
+     "Trascina il pacchetto su questa finestra",
+     "Arrastra el paquete a esta ventana"},
 };
 static_assert(sizeof(kTable) / sizeof(kTable[0]) == size_t(UiStr::Count),
               "every UiStr needs its four strings, in enum order");
@@ -378,8 +380,8 @@ int UiTextLanguage()
         case 4: return 4;   // French
         case 6: return 6;   // Italian
         case 5: return 5;   // Spanish
-        default: return 1;  // English — and Japanese (2) / Korean (7), which the
-                            // bitmap font cannot draw
+        default: return 1;  // English — and Japanese (2) / Korean (7), which
+                            // neither menu's font can draw
     }
 }
 

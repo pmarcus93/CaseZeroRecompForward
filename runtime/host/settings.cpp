@@ -713,10 +713,10 @@ const char* Settings_PadLayoutName(CzPadLayout layout)
 {
     switch (layout)
     {
-        case CzPadLayout::Xbox:        return "XBOX";
-        case CzPadLayout::PlayStation: return "PLAYSTATION";
-        case CzPadLayout::Nintendo:    return "NINTENDO";
-        default:                       return "AUTO";
+        case CzPadLayout::Xbox:        return "Xbox";
+        case CzPadLayout::PlayStation: return "PlayStation";
+        case CzPadLayout::Nintendo:    return "Nintendo";
+        default:                       return "Auto";
     }
 }
 

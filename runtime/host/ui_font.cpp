@@ -65,3 +65,22 @@ case 'A': return "01110100011000111111100011000110001";
         default:  return nullptr;
     }
 }
+
+std::string UiCapitals(const std::string& text)
+{
+    // U+00C0 to U+00FF, small letters 32 after the capitals. ' ' = not a letter we use.
+    static constexpr char kLatin[] = "AAAAAA CEEEEIIII NOOOOOX UUUUY  ";
+    static_assert(sizeof kLatin == 33);
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        if (c < 0x80)
+            out += c >= 'a' && c <= 'z' ? char(c - 32) : char(c);
+        else if (c == 0xC3 && i + 1 < text.size())
+            out += kLatin[static_cast<unsigned char>(text[++i]) & 0x1F];
+        else if (c >= 0xC0)
+            out += '?';                  // no such glyph: the layout test reports it
+    }
+    return out;
+}
