@@ -84,6 +84,19 @@
 > release steps rebuild the zip. A full `release` run through the driver waits for the next
 > version, because `release_check.sh` refuses to build v1.5.1 again (its tag exists), as the
 > Linux script does. Owed: a run on the Mac.
+>
+> **Review (2026-12-29).** Five defects, each fixed in its own commit:
+> - **One build tree for every checkout.** All are mounted at `/src`, and Ninja rebuilds a file
+>   only when it is newer than its object (tried: new content, older date, "no work to do"), so a
+>   second checkout's build could keep the first one's objects under its own build string. Each
+>   checkout now has its own tree, named by its host path; its first build gets no ccache hits.
+> - **`CZ_WINE=0` still ran Wine**: the packager booted a prefix its import check no longer needs.
+> - **`echo "$big" | grep -q`** on the strings of `avcodec-62.dll` under pipefail: it passed by
+>   timing. Here-strings now.
+> - **A changed pin was ignored**: the toolchain steps were skipped on a marker file. They now
+>   compare a stamp of the SDK, xwin, LLVM and CRT versions.
+> - **podman could not write** to the checkout as `-u uid:gid` without `--userns=keep-id`.
+>   Fixed, not tried: this machine has Docker only.
 
 The rest of this section is the plan as written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
