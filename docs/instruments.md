@@ -518,6 +518,9 @@ CZ_INPUT_TIMER=1   the input delay timer: one press followed from the host to th
                    input looks at, so it never shortened, and b to c read 116 ms, not 33
 CZ_INPUT_FRESH=0   control: the newest input of a frame is the title's own last poll, up to 8 ms
                    old, instead of one made as the title takes its input (`input-latency.md`)
+CZ_INPUT_FRESH=2   control: that extra read is one sample more in every frame, as in v1.6.0, which
+                   makes the title count a press as longer than it was. CZ_INPUT_TIMER=1 prints
+                   each press of X with its length in ms and in samples (`input-latency.md` §1)
 CZ_INPUT_WAIT=0    control: under a frame cap the title reads its input early and the finished
                    frame waits, instead of the frame starting later (`input-latency.md`)
 CZ_INPUT_WAIT_MARGIN=MS  what every frame must have to spare at its release for the next ones to
