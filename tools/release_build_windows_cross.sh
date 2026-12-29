@@ -98,9 +98,13 @@ cz_container_init
 # One step in the image, as the calling user. The repository is /src; in a git worktree
 # the history is outside it, so the common git folder is mounted read-only at its own
 # path, or `git describe` fails and the game's log names no commit.
+# Under podman the container's root is the calling user, and any other uid is one of its
+# subordinate ids, which cannot write to the checkout: keep-id maps the user to itself.
+USERNS=()
+[ "$CZ_ENGINE" != podman ] || USERNS=(--userns=keep-id)
 # 12 hex digits of the SHA-256 of a host path: which checkout a build tree belongs to.
 path_id() { printf '%s' "$1" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12; }
-RUN=("${CZ_RUN[@]}" --rm -u "$(id -u):$(id -g)" -e HOME=/cache/home
+RUN=("${CZ_RUN[@]}" --rm ${USERNS[@]+"${USERNS[@]}"} -u "$(id -u):$(id -g)" -e HOME=/cache/home
      -e CZ_CHECKOUT_ID="$(path_id "$ROOT")" -e CZ_XENON_ID="$(path_id "$XENON_ROOT")"
      -e CZ_WINE="${CZ_WINE:-1}" -e CZ_RUNTIME_CLEAN="${CZ_RUNTIME_CLEAN:-}"
      -e CCACHE_DIR=/cache/ccache -e CCACHE_MAXSIZE=20G -e CCACHE_BASEDIR=/src
@@ -121,7 +125,7 @@ step_image() {
     [ "$arch" = amd64 ] || { echo "FAIL: the image is $arch; Wine and the tools in it are x86-64" >&2; return 1; }
     # A new volume belongs to root; the steps run as the calling user.
     "$CZ_ENGINE" volume inspect "$VOLUME" >/dev/null 2>&1 || "$CZ_ENGINE" volume create "$VOLUME"
-    "${CZ_RUN[@]}" --rm -u 0 -v "$VOLUME:/cache" "$IMAGE" \
+    "${CZ_RUN[@]}" --rm ${USERNS[@]+"${USERNS[@]}"} -u 0 -v "$VOLUME:/cache" "$IMAGE" \
         sh -c "mkdir -p /cache/home && chown $(id -u):$(id -g) /cache /cache/home"
     echo "image $IMAGE ($arch), cache volume $VOLUME"
 }
