@@ -83,8 +83,20 @@ ShownFrames::Result ShownFrames::Next(const Frame& f, uint64_t refreshNs)
             for (int i = 1; i < m_lasts; ++i)
                 behind = std::max(behind, int64_t(f.callNs) - int64_t(m_last[i].callNs) -
                                               int64_t(i * usual * refresh));
+            // A GPU that needs longer than a frame lasts makes the calls late too, because the
+            // renderer waits for it: then it is the cause, however late the call. Each of the
+            // frames before this one must show it, since one heavy frame is not a GPU that
+            // cannot keep up.
+            bool gpuBound = f.doneNs && m_lasts > 2;
+            for (int i = 1; i + 1 < m_lasts; ++i)
+                gpuBound = gpuBound && double(int64_t(m_last[i].doneNs) -
+                                              int64_t(std::max(m_last[i].callNs,
+                                                               m_last[i + 1].doneNs))) >
+                                           usual * refresh;
             if (f.doneNs && had >= needed)
                 out.late = LateFrame::Screen;
+            else if (gpuBound)
+                out.late = LateFrame::Gpu;
             else
                 out.late = f.doneNs && work - usualWork > behind ? LateFrame::Gpu : LateFrame::Game;
         }

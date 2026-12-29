@@ -5,6 +5,8 @@
 //   shown_frames_test TRACE [HZ]    replay a CZ_VK_PACE_TRACE file and list its late frames
 #include "shown_frames.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <random>
@@ -37,6 +39,48 @@ Seen Run(double callLateMs, double gpuLateMs, int heldMore, double jitterUs, int
         const double call = 1e12 + i * kRefresh * each + (odd ? callLateMs * 1e6 : 0);
         const double done = call + 5e6 + (odd ? gpuLateMs * 1e6 : 0);
         const double shown = 1e12 + (i * each + 2) * kRefresh + extra + noise(rng);
+        const auto r = s.Next({ i, uint64_t(call), uint64_t(done), uint64_t(shown) },
+                              uint64_t(kListed));
+        seen.real += r.real;
+        ++seen.late[int(r.late)];
+    }
+    return seen;
+}
+
+// A scene the GPU cannot draw in a refresh, from frame 200 on: the renderer waits for it before
+// each call, and a frame is shown at the first free refresh after it is done.
+Seen Overloaded(double gpuMs, int inFlight)
+{
+    ShownFrames s;
+    Seen seen;
+    std::mt19937 rng(3);
+    std::normal_distribution<double> noise(0, 0.6e6);
+    double call = 1e12, done = call, shown = call, ends[4] = {};
+    for (uint32_t i = 1; i <= 500; ++i)
+    {
+        call = std::max({ call + 2e6, ends[i % inFlight], shown - 2 * kRefresh });
+        done = std::max(call, done) + (i < 200 ? 8e6 : gpuMs * 1e6) + noise(rng);
+        ends[i % inFlight] = done;
+        shown = std::max(shown + kRefresh,
+                         1e12 + std::ceil((done + 0.5e6 - 1e12) / kRefresh) * kRefresh);
+        const auto r = s.Next({ i, uint64_t(call), uint64_t(done), uint64_t(shown) },
+                              uint64_t(kListed));
+        seen.real += r.real;
+        ++seen.late[int(r.late)];
+    }
+    return seen;
+}
+
+// A GPU that keeps up, one heavy frame (299), then a late call: the game is late, not the GPU.
+Seen HeavyThenLate(double usualGpuMs)
+{
+    ShownFrames s;
+    Seen seen;
+    for (uint32_t i = 1; i <= 400; ++i)
+    {
+        const double call = 1e12 + i * kRefresh + (i == 300 ? 20e6 : 0);
+        const double done = call + (i == 299 ? 20e6 : usualGpuMs * 1e6);
+        const double shown = 1e12 + (i + 2 + (i >= 300)) * kRefresh;
         const auto r = s.Next({ i, uint64_t(call), uint64_t(done), uint64_t(shown) },
                               uint64_t(kListed));
         seen.real += r.real;
@@ -93,6 +137,21 @@ int main(int argc, char** argv)
     Check("12 ms more on the GPU: the GPU", gpu.late[2] == 1 && !gpu.late[1] && !gpu.late[3]);
     const Seen capped = Run(0, 0, 1, 0, 3);
     Check("at 25 fps, 3 refreshes is even and 4 is late", capped.late[3] == 1 && capped.real > 570);
+    for (const double ms : { 14.5, 18.0, 21.0 })
+        for (const int inFlight : { 2, 3 })
+        {
+            const Seen slow = Overloaded(ms, inFlight);
+            const int all = slow.late[1] + slow.late[2] + slow.late[3];
+            printf("      GPU %.1f ms, %d in flight: game %d, GPU %d, screen %d\n", ms, inFlight,
+                   slow.late[1], slow.late[2], slow.late[3]);
+            Check("a GPU too slow for the refresh rate is the GPU's fault, not the game's",
+                  all > 0 && slow.late[2] >= all * 9 / 10);
+        }
+    {
+        const Seen late = HeavyThenLate(12.8);
+        Check("a late call after one heavy GPU frame is still the game's fault",
+              late.late[1] == 1 && !late.late[2] && !late.late[3]);
+    }
     // What MoltenVK reports without Metal's time: its callback's, some 0.05 ms of jitter.
     const Seen fake = Run(0, 0, 1, 40);
     Check("callback times are not believed", fake.real < 6);
