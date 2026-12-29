@@ -16,6 +16,7 @@
 #
 #   CZ_WINE=0             skip the Wine runs (each says so); the Windows PC run is the gate anyway
 #   CZ_RUNTIME_CLEAN=1    clean the runtime's build directory first
+#   CZ_CHECKOUT_ID, CZ_XENON_ID   set by the driver: which checkouts /src and /xenon are
 set -euo pipefail
 
 ROOT=/src
@@ -55,6 +56,14 @@ VULKAN_DEF_SHA256=9ba339b7f5ee2df28487698a6840ecf095fac58b415c2c89ad9f161e9d3163
 FFMPEG_VERSION=8.1.2
 FFMPEG_SHA256=464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
 SDL2_DIR=$DEPS/SDL2-$SDL2_VERSION
+# One build tree per checkout. Every checkout is mounted at /src, and Ninja rebuilds a file
+# only when it is NEWER than its object: after another checkout's build, a file that differs
+# but is older would keep the other checkout's object, under this checkout's build string
+# (tried 2026-12-29: "ninja: no work to do"). The driver names each by its host path. The
+# price: a checkout's first build gets no ccache hits, because ccache hashes the build
+# tree's path (it lies outside CCACHE_BASEDIR); 0 of 339 hits, 13 minutes here.
+RUNTIME_BUILD=$CACHE/runtime-build-${CZ_CHECKOUT_ID:?set by tools/release_build_windows_cross.sh}
+XENON_BUILD=$CACHE/xenon-build-${CZ_XENON_ID:?set by tools/release_build_windows_cross.sh}
 CURL_DIR=$DEPS/curl-$CURL_BUILD-win64-mingw
 
 # The five MSVC runtime DLLs the zip ships (release_package_windows.ps1).
@@ -232,7 +241,7 @@ step_deps() {
 # checkout. CMAKE_MSVC_RUNTIME_LIBRARY comes from the toolchain file (MultiThreadedDLL),
 # which XenonRecomp's CMakeLists respects when it is set (patch 0013).
 step_xenon() {
-    local b=$CACHE/xenon-build lib
+    local b=$XENON_BUILD lib
     echo "XenonRecomp: $(git -C /xenon log --oneline -1 2>/dev/null || echo "(no git history)")"
     [ -f "$b/build.ninja" ] || cmake -S /xenon -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$HERE/clang-cl.cmake"
@@ -288,10 +297,10 @@ step_ffmpeg() {
 
 # releasing.md's Windows configure line, with each prefix where the cross build put it.
 step_configure() {
-    cmake -S "$ROOT/runtime" -B "$CACHE/runtime-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    cmake -S "$ROOT/runtime" -B "$RUNTIME_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$HERE/clang-cl.cmake" \
         -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-        -DXENON_ROOT=/xenon -DXENON_BUILD="$CACHE/xenon-build" -DXENOS_ROOT=/xenos \
+        -DXENON_ROOT=/xenon -DXENON_BUILD="$XENON_BUILD" -DXENOS_ROOT=/xenos \
         -DXLIVE_ROOT=/xlive -DXLIVE_LAUNCHER_ROOT=/xlive_launcher \
         -DCMAKE_PREFIX_PATH="$SDL2_DIR" -DCZ_SDL2_PREFIX="$SDL2_DIR" \
         -DCZ_FFMPEG_PREFIX="$DEPS/ffmpeg-lgpl" \
@@ -305,8 +314,8 @@ step_configure() {
 step_build() {
     local rc=0
     ccache -z >/dev/null
-    [ "${CZ_RUNTIME_CLEAN:-}" != 1 ] || cmake --build "$CACHE/runtime-build" --target clean
-    cmake --build "$CACHE/runtime-build" --target cz_runtime -- -k 0 || rc=$?
+    [ "${CZ_RUNTIME_CLEAN:-}" != 1 ] || cmake --build "$RUNTIME_BUILD" --target clean
+    cmake --build "$RUNTIME_BUILD" --target cz_runtime -- -k 0 || rc=$?
     ccache -s | sed -n '1,12p'
     return $rc
 }
@@ -314,7 +323,7 @@ step_build() {
 # The version block must say VERSION. The imports are judged by the packager, against the
 # files it stages and Windows' own DLLs.
 step_check() {
-    local exe=$CACHE/runtime-build/cz_runtime.exe version v
+    local exe=$RUNTIME_BUILD/cz_runtime.exe version v
     version=$(head -1 "$ROOT/VERSION" | tr -d '[:space:]')
     [ -f "$exe" ] || fail "no $exe"
     file "$exe"

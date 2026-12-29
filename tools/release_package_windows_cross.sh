@@ -20,7 +20,7 @@
 # final CRLF, and a UTF-8 BOM on THIRD_PARTY.md (Set-Content -Encoding utf8 adds one).
 #
 # Paths come from the environment, defaulting to the container's mounts:
-#   CZ_PKG_BUILD   /cache/runtime-build          CZ_PKG_OUT     /src/dist-wincross
+#   CZ_PKG_BUILD   /cache/runtime-build-<id>     CZ_PKG_OUT     /src/dist-wincross
 #   CZ_PKG_SDL2    /cache/deps/SDL2-2.32.10      CZ_PKG_FFMPEG  /cache/deps/ffmpeg-lgpl
 #   CZ_PKG_DXC     /cache/deps/dxc               CZ_PKG_CURL    /cache/deps/curl-8.24.0_4-win64-mingw
 #   CZ_PKG_REDIST  /cache/redist                 WINEPREFIX     /cache/home/wine
@@ -28,7 +28,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-BUILD=${CZ_PKG_BUILD:-/cache/runtime-build}
+BUILD=${CZ_PKG_BUILD:-/cache/runtime-build-${CZ_CHECKOUT_ID:?set by tools/release_build_windows_cross.sh}}
 OUT=${CZ_PKG_OUT:-$ROOT/dist-wincross}
 SDL2=${CZ_PKG_SDL2:-/cache/deps/SDL2-2.32.10}
 FFMPEG=${CZ_PKG_FFMPEG:-/cache/deps/ffmpeg-lgpl}

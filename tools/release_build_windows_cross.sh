@@ -98,7 +98,10 @@ cz_container_init
 # One step in the image, as the calling user. The repository is /src; in a git worktree
 # the history is outside it, so the common git folder is mounted read-only at its own
 # path, or `git describe` fails and the game's log names no commit.
+# 12 hex digits of the SHA-256 of a host path: which checkout a build tree belongs to.
+path_id() { printf '%s' "$1" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12; }
 RUN=("${CZ_RUN[@]}" --rm -u "$(id -u):$(id -g)" -e HOME=/cache/home
+     -e CZ_CHECKOUT_ID="$(path_id "$ROOT")" -e CZ_XENON_ID="$(path_id "$XENON_ROOT")"
      -e CZ_WINE="${CZ_WINE:-1}" -e CZ_RUNTIME_CLEAN="${CZ_RUNTIME_CLEAN:-}"
      -e CCACHE_DIR=/cache/ccache -e CCACHE_MAXSIZE=20G -e CCACHE_BASEDIR=/src
      -v "$VOLUME:/cache" -v "$ROOT:/src"
