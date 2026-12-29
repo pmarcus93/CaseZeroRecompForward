@@ -2769,6 +2769,19 @@ struct GuardOut
     std::atomic<uint32_t> done{ 0 };
 };
 
+// A work list that is reused must not grant an old claim against a new list. So the claim
+// cursor and the queued count each carry the list's epoch in their high half: counts are
+// compared only within one epoch, and a CAS from an older one fails (gotchas 646, 653).
+constexpr uint64_t Epoch_Tag(uint32_t epoch, uint32_t n) { return uint64_t(epoch) << 32 | n; }
+constexpr bool Epoch_Claimable(uint64_t claim, uint64_t queued)
+{
+    return (claim >> 32) == (queued >> 32) && uint32_t(claim) < uint32_t(queued);
+}
+static_assert(Epoch_Claimable(Epoch_Tag(7, 0), Epoch_Tag(7, 1)));
+static_assert(!Epoch_Claimable(Epoch_Tag(7, 1), Epoch_Tag(7, 1)));
+static_assert(!Epoch_Claimable(Epoch_Tag(8, 0), Epoch_Tag(7, 1)));
+static_assert(!Epoch_Claimable(Epoch_Tag(7, 0), Epoch_Tag(8, 1)));
+
 // Heap-allocated once and never freed on purpose: the workers are detached and outlive
 // static destruction, so a global with a destructor would be a teardown crash.
 struct GuardPool
@@ -2782,7 +2795,13 @@ struct GuardPool
     size_t outCap = 0;
     size_t count = 0;
     uint64_t generation = 0;
-    std::atomic<size_t> next{ 0 };
+    // `jobs`, `out` and `count` may be touched by a worker only after it WINS a claim: an
+    // unfinished claim is what holds the next dispatch in its drain. A bare `next` counter
+    // let a worker that had only LOOKED, against the old list, run a job of the new one
+    // while `out` was being replaced (the 2026-12-29 crash, docs/guard-pool-claims.md).
+    std::atomic<uint64_t> claim{ 0 }, queued{ 0 };
+    uint32_t epoch = 0;                         // the dispatching thread's
+    std::atomic<uint64_t> staleClaims{ 0 };     // claims bare counts would have granted
     std::atomic<size_t> finished{ 0 };
     // Wall time the workers spent CHEWING, summed across the pool — part 89 step 0c's
     // occupancy input. Two unconditional clock reads per worker per DISPATCH (once a
@@ -2853,6 +2872,32 @@ void Prezero_WorkerDrain();
 bool TexDecode_Pending();
 bool TexDecode_WorkerDrain(unsigned workerIdx);
 
+// Claim one job of the current dispatch. False when there is none.
+bool GuardPoolClaim(GuardPool& gp, size_t& job, size_t& count)
+{
+    for (;;)
+    {
+        uint64_t c = gp.claim.load(std::memory_order_relaxed);
+        const uint64_t q = gp.queued.load(std::memory_order_acquire);
+        const uint64_t seen = c;
+        if (Epoch_Claimable(c, q) &&
+            gp.claim.compare_exchange_weak(c, c + 1, std::memory_order_acq_rel))
+        {
+            job = uint32_t(seen);
+            count = uint32_t(q);
+            return true;
+        }
+        // Said once: the line is the evidence that a machine meets the race.
+        if ((c >> 32) != (q >> 32) && uint32_t(seen) < uint32_t(q) &&
+            gp.staleClaims.fetch_add(1, std::memory_order_relaxed) == 0)
+            fprintf(stderr, "[vk] parallel guard: refused a stale job claim (job %u, epoch %u "
+                            "against %u)\n",
+                    uint32_t(seen), uint32_t(c >> 32), uint32_t(q >> 32));
+        if (!Epoch_Claimable(c, q))
+            return false;       // a newer dispatch wakes the worker through `generation`
+    }
+}
+
 void GuardWorker(unsigned workerIdx)
 {
     { char n[16]; snprintf(n, sizeof n, "cz-guard%u", workerIdx); ThreadBudget_NameSelf(n); }
@@ -2881,15 +2926,12 @@ void GuardWorker(unsigned workerIdx)
         // asking for at its first draw. A guard job is a prediction for the NEXT frame,
         // so it is the lowest priority of the three.
         Prezero_WorkerDrain();
-        for (;;)
+        for (size_t i, count; GuardPoolClaim(gp, i, count);)
         {
-            const size_t i = gp.next.fetch_add(1, std::memory_order_relaxed);
-            if (i >= gp.count)
-                break;
             GuardRunJob(gp.jobs[i], gp.out[i]);
             // The pump polls `done` per slot and never waits on this, so the only
             // consumer of `finished` is the drain at the next dispatch.
-            if (gp.finished.fetch_add(1, std::memory_order_acq_rel) + 1 == gp.count)
+            if (gp.finished.fetch_add(1, std::memory_order_acq_rel) + 1 == count)
             {
                 std::lock_guard<std::mutex> lk(gp.mx);
                 gp.idle.notify_all();
@@ -2987,17 +3029,20 @@ void GuardPoolDispatch()
     gp.count = gp.jobs.size();
     if (gp.count > gp.outCap)
     {
-        // Grown, never shrunk, and only here — where the pool is provably idle, because
-        // the drain above just ran. `GuardOut` holds an atomic and is therefore neither
-        // copyable nor movable, so this is a plain array rather than a vector.
+        // Grown, never shrunk, and only here, where no job is unfinished (the drain above)
+        // and none can be claimed until `queued` is published below. `GuardOut` holds an
+        // atomic and is therefore neither copyable nor movable, so this is a plain array
+        // rather than a vector.
         delete[] gp.out;
         gp.outCap = gp.count + gp.count / 2 + 64;
         gp.out = new GuardOut[gp.outCap];
     }
     for (size_t i = 0; i < gp.count; ++i)
         gp.out[i].done.store(0, std::memory_order_relaxed);
-    gp.next.store(0, std::memory_order_relaxed);
-    gp.finished.store(0, std::memory_order_release);
+    gp.finished.store(0, std::memory_order_relaxed);
+    ++gp.epoch;
+    gp.claim.store(Epoch_Tag(gp.epoch, 0), std::memory_order_relaxed);
+    gp.queued.store(Epoch_Tag(gp.epoch, uint32_t(gp.count)), std::memory_order_release);
     ++g_gpStats.dispatches;
     {
         std::lock_guard<std::mutex> lk(gp.mx);
@@ -17244,16 +17289,6 @@ std::atomic<uint32_t> g_prDone{ 0 };
 uint32_t g_prEpoch = 0;                      // cz-draw only
 std::atomic<uint64_t> g_prStaleClaims{ 0 };  // claims bare counts would have granted
 
-constexpr uint64_t ParRec_Tag(uint32_t epoch, uint32_t n) { return uint64_t(epoch) << 32 | n; }
-constexpr bool ParRec_Claimable(uint64_t claim, uint64_t queued)
-{
-    return (claim >> 32) == (queued >> 32) && uint32_t(claim) < uint32_t(queued);
-}
-static_assert(ParRec_Claimable(ParRec_Tag(7, 0), ParRec_Tag(7, 1)));
-static_assert(!ParRec_Claimable(ParRec_Tag(7, 1), ParRec_Tag(7, 1)));
-static_assert(!ParRec_Claimable(ParRec_Tag(8, 0), ParRec_Tag(7, 1)));   // the crash
-static_assert(!ParRec_Claimable(ParRec_Tag(7, 0), ParRec_Tag(8, 1)));
-
 // Engagement counters (gotcha 151: an arm with no counter cannot be shown to have
 // engaged) and the pump's one bill, the submit wait.
 uint64_t g_prChunksRecorded[kPrMaxRecorders] = {};   // each written by ONE recorder
@@ -17264,8 +17299,8 @@ ParRecChunk g_prTailCounters;   // pump-tail replay skips, pump thread only
 
 bool ParRec_PendingChunks()
 {
-    return ParRec_Claimable(g_prClaim.load(std::memory_order_relaxed),
-                            g_prQueued.load(std::memory_order_acquire));
+    return Epoch_Claimable(g_prClaim.load(std::memory_order_relaxed),
+                           g_prQueued.load(std::memory_order_acquire));
 }
 
 VkCommandBuffer ParRec_AcquireCb(uint32_t slot, uint32_t rec)
@@ -17548,7 +17583,7 @@ void ParRec_WorkerDrain(uint32_t workerIdx)
     {
         uint64_t c = g_prClaim.load(std::memory_order_relaxed);
         const uint64_t q = g_prQueued.load(std::memory_order_acquire);
-        if (!ParRec_Claimable(c, q))
+        if (!Epoch_Claimable(c, q))
         {
             if ((c >> 32) != (q >> 32) && uint32_t(c) < uint32_t(q))
                 ParRec_NoteStale("the two loads straddled the reset", c, q);
@@ -17642,7 +17677,7 @@ void ParRec_Handoff()
     ch->state.store(1, std::memory_order_relaxed);
     ParRec_CutPumpSegment(ch);
     g_prList[q] = ch;
-    g_prQueued.store(ParRec_Tag(g_prEpoch, q + 1), std::memory_order_release);
+    g_prQueued.store(Epoch_Tag(g_prEpoch, q + 1), std::memory_order_release);
     ++R->capPassInstances;
     // The empty lock section orders the store above with the workers' predicate
     // evaluation — without it a worker can check, miss the store, and sleep through
@@ -17714,7 +17749,7 @@ void ParRec_WaitChunks()
     for (;;)
     {
         uint64_t c = g_prClaim.load(std::memory_order_relaxed);
-        if (!ParRec_Claimable(c, queued))
+        if (!Epoch_Claimable(c, queued))
             break;
         if (!g_prClaim.compare_exchange_weak(c, c + 1, std::memory_order_acq_rel))
             continue;
@@ -17993,8 +18028,8 @@ void BeginFrame()
         }
         g_prChunkUsed[slot] = 0;
         ++g_prEpoch;   // first, so nothing a stale worker holds can match (see g_prList)
-        g_prQueued.store(ParRec_Tag(g_prEpoch, 0), std::memory_order_relaxed);
-        g_prClaim.store(ParRec_Tag(g_prEpoch, 0), std::memory_order_relaxed);
+        g_prQueued.store(Epoch_Tag(g_prEpoch, 0), std::memory_order_relaxed);
+        g_prClaim.store(Epoch_Tag(g_prEpoch, 0), std::memory_order_relaxed);
         g_prDone.store(0, std::memory_order_relaxed);
         R->submitList.clear();
         R->prIdSeq.clear();

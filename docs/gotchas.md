@@ -7424,3 +7424,13 @@ From phase C part 18 (the frame rate — and none of it was work):
     button misbehaves and the rest do not, look at what the game asks of that button alone (here the
     padmap's `QUICKTIMEDRELEASE`) before looking at the input path they share. (Case Zero,
     2026-12-29, `docs/input-latency.md` §1.)
+
+653. **WHEN A RACE IS FIXED, LOOK FOR ITS TWIN THE SAME DAY.** Gotcha 646 gave one worker queue an
+    epoch. The queue beside it, served by the same threads, kept a bare `fetch_add` and crashed
+    eight days later: a worker with a number from the old list passed the new list's count and wrote
+    into an array being replaced. The crash was in the texture code, which had done nothing wrong.
+    What named the writer was the bad pointer itself: the program's hashes repeat between runs, so a
+    trace that printed them contained the crash address. Before calling a wild pointer random,
+    search for it in what your own code writes. And heap damage can outlive the process: here it was
+    saved in the pipeline cache and stopped every later start. (Case Zero, 2026-12-29,
+    `docs/guard-pool-claims.md`.)

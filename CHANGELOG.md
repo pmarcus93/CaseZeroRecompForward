@@ -10,6 +10,8 @@ Releases of **Case Zero Recomp Forward**, newest first.
 - Fixed: a tap of X (Square on a PlayStation controller, the left mouse button) often did nothing with
   many melee weapons, such as the baseball bat and the sledgehammer. It started in 1.6.0 and got worse
   at higher frame rates. Holding a direction in a menu also scrolled faster than it should.
+- Fixed: the game could crash a few seconds after starting, as the main menu loads. The same fault
+  could also damage the saved shader data, after which the game would not start again.
 
 ## [1.6.0] - 2026-12-28
 

@@ -257,6 +257,9 @@ jump) and 28 with `CZ_MVK_SYNC_SUBMIT=1`, so nothing here says whether the async
 involved. MoltenVK 1.4.2 signals a fence only after it has finished reading the command buffers,
 and the waits before our resets read correct. An AddressSanitizer build of the runtime (not of the
 generated code or MoltenVK) reached the menu and the crowd on a Mac with no bad write.
+A fault found on 2026-12-29 fits the pattern: a worker's stray write as the menu's scene appears, which
+AddressSanitizer sees only when the timing allows it (`guard-pool-claims.md`). Whether it caused these
+crashes is not known.
 
 A fourth, on 2026-12-24 at 13:57, again as the DebugJump screen came up, and the first with Apple's
 full report: signal 6, `abort()` inside Apple's GPU driver (`AGX::RenderContext`, starting a render
