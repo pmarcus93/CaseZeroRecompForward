@@ -52,9 +52,26 @@ start with that file aborted at once, in the old code and the fixed one:
 `newLibraryWithSource: failed assertion 'source must not be nil.'`. The file held five results in a
 row, and a new cache cured it.
 
-**Still open:** the fix prevents new damage and does not repair a file that is already damaged. The
-way out is to delete the `pipeline_*.bin` file. The runtime could check a checksum before it trusts
-that file; it does not today.
+**Files that are already damaged** are dropped by the check in `runtime/gpu/pipeline_cache_file.h`. A
+checksum alone would not have helped: the damage was done in memory, before the save, so the checksum
+would have matched it. What helps is that the builds with the fault wrote no stamp. The runtime now
+adds one at the end of the file, and a file without it is not used and is built again, once. The
+stamp also holds a checksum, for damage on the disk. If a fault like this is found again, raise
+`kVersion` in the release that fixes it.
+
+| the saved file | before | now |
+|---|---|---|
+| the damaged one from that run | aborts | starts, file replaced |
+| the replaced file, next start | | used |
+| one bit changed | not tried | not used, file replaced |
+| a stamped file, opened by an older build | starts | |
+
+The cost on an M4 Pro, one run each, with a 23.7 MB cache: the menu appeared after 19.7 s with the file
+kept and 15.3 s with it dropped, and 21.2 against 22.6 s for a program name macOS had not seen before.
+The system's own store of compiled shaders was warm in all four, so a first start on another computer
+can cost more. The check takes 6 ms. `pipeline_cache_file_test` makes every kind of bad file.
+
+The list of pipelines beside it (`.keys`) has no such check. No damage was seen in one.
 
 ## The fix
 
