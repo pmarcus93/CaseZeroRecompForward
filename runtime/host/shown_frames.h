@@ -18,7 +18,8 @@
 // macOS draws the screen itself. How long is learnt from the frames that made it. One that had
 // that and still came late was dropped by the system (Screen). If not, the larger delay names
 // the cause: the present call behind its schedule (Game: the title or our renderer's thread) or
-// the GPU slower than usual (Gpu).
+// the GPU slower than usual (Gpu). It is also the GPU when each of the frames before
+// took it longer than a frame lasts, since the renderer then waits for it and calls late.
 //
 // No Vulkan and no Apple call in here: tools/shown_frames_test.cpp checks it, and replays a
 // CZ_VK_PACE_TRACE file through it.

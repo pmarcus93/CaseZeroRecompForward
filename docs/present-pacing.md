@@ -413,6 +413,13 @@ believed there. The check is `tools/shown_frames_test.cpp`, which also replays a
 **Whose fault a late frame is.** Ready with as much time to spare as frames that made it: the system
 showed it late ("screen"). If not, the larger delay names the game (or our renderer thread) or the GPU.
 
+**Corrected 2026-12-29: a GPU that cannot keep up.** With a GPU slower than the refresh rate, the
+renderer waits for it and calls late, and the rule above blamed the game: 95 of 105 late frames with
+a simulated 18 ms GPU. It is now the GPU when each of the frames before took it longer than a frame
+lasts. Counting the late frame itself, or the sum of the earlier ones, was tried and rejected: both
+turned real late calls in the recordings below into GPU ones. The final rule leaves their counts as
+they are. `shown_frames_test` covers both sides. Found while importing this into Case West.
+
 **What it found** (75 cap, 2560x1080, full screen, scripted, one run each):
 
 | run | frames | late: game | GPU | screen |
@@ -431,4 +438,5 @@ showed it late ("screen"). If not, the larger delay names the game (or our rende
   between present calls and none held twice, in either. In the roam it was 0 of 864 frames on and
   5 of 960 off, but the off blocks held the loading hitches. That is no result, so the macOS default stays 0.
 
-Owed: a long session played by hand, a window, the iPad, and a ProMotion panel.
+Owed: a `CZ_VK_PACE_TRACE` of a scene too heavy for the GPU. In Case West, runs of 9 to 18 long
+frames were named "screen" with the GPU at up to 21 ms, and that may be wrong. Also a long session played by hand, a window, the iPad, and a ProMotion panel.
