@@ -1,6 +1,7 @@
 # Release notes: v1.6.1
 
-**Not published yet.** The body is the text below the first `---`; `tools/release_publish.sh`
+**Published on 2026-12-30**, first as a pre-release and later that day as the full release, with
+the same files. The body is the text below the first `---`; `tools/release_publish.sh`
 sends that part to GitHub. This part is the internal record, filled in as each file is built.
 
 Supersedes the retired v1.6.0 tag (`56cb188`), whose draft release was never published. Every
@@ -15,9 +16,9 @@ file for 1.6.1 must be built fresh from the v1.6.1 tag; none of v1.6.0's files c
 
 ---
 
-**This is a beta.** The Windows version is built in a new way and I have not played it on Windows
-yet. I have played a test build close to this version on Linux, through Wine 11, and it worked
-fine. If something goes wrong, use
+The Windows version is built in a new way and I have not played it on Windows yet. I have
+played a test build close to this version on Linux, through Wine 11, and it worked fine. If
+something goes wrong, use
 [v1.5.1](https://github.com/pmarcus93/CaseZeroRecompForward/releases/tag/v1.5.1) and send me
 `cz_runtime.log`.
 
