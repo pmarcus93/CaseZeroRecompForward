@@ -1924,6 +1924,8 @@ CZ_VK_RES=WxH      **the internal resolution**, and since part 71 it PRINTS `[vk
                    blocks its images live in, how many textures the limit below has freed and
                    how many of those were built again, and the pipelines. For growth over a long
                    session (issue #54): read which column climbs with `process` or `gpu`
+                   Without a window too (`CZ_NO_WINDOW=1`, or `SDL_VIDEODRIVER=dummy
+                   CZ_LAUNCHER=0`), so such a test can measure growth
 CZ_VK_TEX_LIMIT_MB=N  **the texture memory limit** (issue #54), 512 by default; `0` = no limit, the
                    control arm. Past it the textures not drawn for longest are freed, down to a
                    tenth below it, 16 a frame. A texture drawn in the last 120 frames is always
