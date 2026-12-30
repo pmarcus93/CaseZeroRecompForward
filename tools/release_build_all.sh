@@ -17,7 +17,8 @@
 # Usage:  tools/release_build_all.sh [--untagged] [--skip macos|linux|windows]...
 #           --untagged   a trial build, before the tag exists; not for shipping
 #           --skip X     leave one platform out (repeatable)
-#   CZ_RELEASE_DIR   where the files go (default dist-release)
+#   CZ_RELEASE_DIR   where the files go (default dist-release). An older run's archives in it
+#                    are replaced; nothing else there is touched
 #   CZ_ACCEPT_MS_LICENSE=1   needed by the Windows build (its usage says why)
 #   and each platform script's own variables (XENON_ROOT and the rest), passed through
 #
@@ -79,8 +80,12 @@ if [ -n "$WIN" ]; then
 fi
 
 step "gathering into $OUT"
-rm -rf "$OUT"
 mkdir -p "$OUT"
+# An older run's files go, so a platform skipped now cannot leave its old archive behind.
+# Only these names: CZ_RELEASE_DIR may be a folder that holds other things.
+for f in linux-x86_64.tar.zst linux-x86_64.AppImage steamdeck-x86_64.tar.gz macos-arm64.zip windows-x86_64.zip; do
+    rm -f "$OUT/$NAME-$f" "$OUT/$NAME-$f.sha256"
+done
 for f in $FILES; do
     [ -f "$f" ] && [ -f "$f.sha256" ] || fail "no $f and its .sha256"
     [ "$(awk 'NR==1 {print tolower($1)}' "$f.sha256" | tr -d '\r')" = "$(sha "$f")" ] || fail "$f does not match its .sha256"
