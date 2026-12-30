@@ -6,6 +6,8 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 - Fixed: the game drew the inside of objects as well as their outside, which could make some of them
   flicker.
+- On 16:10 screens such as the Steam Deck's, cutscenes no longer lose a tenth of their width. They
+  show the whole shot, and more above and below it.
 
 ## [1.6.1] - 2026-12-30
 

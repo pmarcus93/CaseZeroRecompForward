@@ -94,6 +94,8 @@ release are in [`../CHANGELOG.md`](../CHANGELOG.md).
   behind, are fixed (`guard-pool-claims.md`, `CHANGELOG.md`).
 - Ultrawide cutscenes, the watch face and the camera in tight spaces are fixed
   (`CHANGELOG.md`, `final-state.md` §0).
+- Cutscenes at 16:10 lost a tenth of their width (`CZ_VK_NO_CINE_FRAMING` in `instruments.md`).
+  From Case West `4032d38`. Checked on macOS with one cutscene; not on a Steam Deck.
 - The v1.6.0 controller-sample clock regression was found before release, the tag and draft
   were retired, and the fix is on `master` (`input-latency.md`).
 - Both sides of every polygon were drawn, because culling was read from the wrong register
