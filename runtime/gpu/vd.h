@@ -167,8 +167,13 @@ uint64_t Vd_IdleTicks();   // vblanks brought forward so far
 // when CZ_FPS_CAP/CZ_VBLANK_MS pins the period for a measurement.
 void Vd_SetFpsCapLive(int fps);
 // The live guest vblank period in microseconds (the title presents every SECOND
-// vblank, so a frame is twice this). The renderer's present pacing reads it.
+// vblank, so a frame is twice this), rounded: for labels and "is there a cap" (> 1000).
 int Vd_VblankPeriodUs();
+// The same, exact. Whatever schedules frames by the cap reads this one.
+uint64_t Vd_VblankPeriodNs();
+// The screen's real refresh period, measured from the frames it showed (RefreshCaps::RefreshMeter).
+// A cap from the settings file or the menu follows it, so the two keep step.
+void Vd_RefreshMeasured(uint64_t refreshNs);
 // The screen's exact refresh period changed (host/window.cpp publishes it: another
 // monitor, a rate change, or the first exact reading). A cap from the settings file or
 // the menu is re-snapped to the new screen's nearest divisor (host/refresh_caps.h) and

@@ -223,8 +223,8 @@ refresh/n down to a 20 fps floor, plus OFF (`host/refresh_caps.h`):
   144.002 Hz: SNAPPED to 28.8 fps (refresh/5) ...; the saved value stays 29`), and the
   file is not rewritten, so moving back to the old screen restores the old cap. The
   settings file now accepts any 0 or 20..500.
-- **The settings/menu path only**, in microseconds (`gpu/vd.cpp` `SettingsCapUs`: the
-  vblank is half of n refreshes, rounded to the microsecond). `CZ_FPS_CAP` and
+- **The settings/menu path only** (`gpu/vd.cpp` `SettingsCapNs`: the vblank is half of n
+  refreshes, in nanoseconds since §12). `CZ_FPS_CAP` and
   `CZ_VBLANK_MS` are untouched: they keep the whole-millisecond measurement arm and are
   never re-snapped. Fractional pacing (§3) remains the fallback for a refresh change
   mid-run before the re-snap, for VRR screens, and for env caps.
@@ -469,3 +469,28 @@ their target, not a refresh. Case West with its own control did the same that da
 so the display behaved differently from 2026-12-27, not the games. What decides it is not known.
 
 Owed: a run on a day or a display with the one refresh delay, play, and Windows and Linux.
+
+## 12. The cap keeps step with the screen (2026-12-30)
+
+`CZ_CAP_FOLLOW=0` is the control for the second part.
+
+**The fault.** Two clocks that differ a little walk apart, and each time they are a whole refresh apart
+pacing has to move the schedule. There were two causes:
+
+- **Rounding.** The period was a whole number of microseconds. 72 fps on 144 Hz ran 0.9 us a frame fast,
+  a refresh every 108 s.
+- **The reported rate is nominal.** A 144 Hz screen measured 6.8 ppm slow, and the 75 Hz one of §10 ran at
+  74.991 Hz, 120 ppm, which is a refresh in under two minutes whatever the rounding.
+
+**The change.** The period is kept in nanoseconds. On macOS `RefreshMeter` (`host/refresh_caps`) measures
+the real refresh from the frames that were shown: two 10 s windows in a row must agree, and nothing is
+measured while the display times are not real. The cap then follows it. The divisor is still picked from
+the reported rate. Windows and Linux get the first part only.
+
+**Measured in Case West**, 72 fps on 144 Hz, play, M4 Pro. Before, the time from a present to its target
+grew 0.7 ms every 10 s. After, it stayed within 0.2 ms for two minutes.
+
+**Checked here:** `refresh_caps_test` and `--smoke` on macOS, on Linux (container, the test only) and on
+Windows (Wine), and 40 s at 72 fps without a window on macOS.
+
+Owed: play in Case Zero, a 75 Hz screen, and a run on a real Windows or Linux PC.

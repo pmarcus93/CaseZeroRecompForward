@@ -35,8 +35,26 @@ double CapFps(uint64_t refreshNs, int n);
 int Snap(int savedFps, uint64_t refreshNs);
 
 // The vblank period for divisor n: the cap is TWO vblanks (the title's own present
-// interval, gpu/vd.cpp), so half of n refreshes, rounded to the microsecond.
-int VblankUs(uint64_t refreshNs, int n);
+// interval, gpu/vd.cpp), so half of n refreshes. In NANOSECONDS: rounded to the microsecond,
+// 72 fps on 144 Hz ran 0.9 us a frame fast, which is a whole refresh every 108 s, and present
+// pacing had to drop back a refresh each time.
+uint64_t VblankNs(uint64_t refreshNs, int n);
+
+// THE SCREEN'S REAL PERIOD, from the times its frames were shown. The one the system reports is
+// nominal: a "144 Hz" screen measured 6.8 ppm slow and a "75 Hz" one 120 ppm, and a cap built on
+// the nominal value still walks a whole refresh off the second in under two minutes.
+class RefreshMeter
+{
+public:
+    // One frame reached the screen. Returns the measured period when a window has just confirmed
+    // the one before it, else 0. A gap that is not whole refreshes starts over.
+    uint64_t Next(uint64_t shownNs, uint64_t nominalNs);
+    void Reset() { *this = {}; }
+
+private:
+    uint64_t m_nominal = 0, m_first = 0, m_last = 0, m_refreshes = 0;
+    double m_window = 0;   // the previous window's period
+};
 
 // What a player reads and what is saved: "28.8", "59.94", "144"; and round(fps).
 std::string Label(double fps);
