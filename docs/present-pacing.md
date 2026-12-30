@@ -440,3 +440,32 @@ they are. `shown_frames_test` covers both sides. Found while importing this into
 
 Owed: a `CZ_VK_PACE_TRACE` of a scene too heavy for the GPU. In Case West, runs of 9 to 18 long
 frames were named "screen" with the GPU at up to 21 ms, and that may be wrong. Also a long session played by hand, a window, the iPad, and a ProMotion panel.
+
+## 11. Late is measured from the display's usual delay (2026-12-30)
+
+From Case West `75a8df9`. `CZ_VK_PACE_USUAL_DELAY=0` is the control.
+
+**The fault it is for.** On 2026-12-27 the M4 Pro showed every Case West frame one refresh after its
+target. The fixed limit is 3/4 of a refresh, so every frame counted as late. Eight in a row mean a
+display that ignores its targets, which sets the learnt margin to 0, so the lead never grew and
+some starts held frames for 3 and 5 refreshes in turn (51 and 60% even in two of three).
+
+**The change.** A frame is late when it is shown more than 3/4 of a refresh later than the least delay
+of the last 120 to 240 frames. A margin that was needed is given up more slowly.
+
+**Simulated** (`LateByOneRefreshCases`): worst start 38.7% uneven with the fixed limit, 0.1% with the
+change, for 1.2 ms more delay on average.
+
+**In the game the fault did not appear, so no gain was measured.** M4 Pro, title, full screen, in
+front, 120 Hz, 30 fps cap, VSync on, 28 s runs scored after 12 s, alternated:
+
+| | frames held for exactly four refreshes |
+|---|---|
+| change on, 3 runs | 95.2, 98.9, 99.1% |
+| `CZ_VK_PACE_USUAL_DELAY=0`, 3 runs | 95.7, 98.2, 99.5% |
+
+One more run of each had no real display times (§9) and is dropped. Frames were shown about 1 ms after
+their target, not a refresh. Case West with its own control did the same that day (96.6 and 98.0%),
+so the display behaved differently from 2026-12-27, not the games. What decides it is not known.
+
+Owed: a run on a day or a display with the one refresh delay, play, and Windows and Linux.

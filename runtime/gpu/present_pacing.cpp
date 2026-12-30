@@ -73,6 +73,23 @@ void LeadControl::NoteGpu(uint64_t ns)
     gpuPeakNs = std::max(ns, gpuPeakNs - gpuPeakNs / 64);
 }
 
+bool LeadControl::Late(uint64_t shownNs, uint64_t targetNs, const Policy& p)
+{
+    if (!judgeByUsual)
+        return LateOnDisplay(shownNs, targetNs, p);
+    const int64_t d = int64_t(shownNs - targetNs);
+    // The least delay of the last 120 to 240 frames. It follows a display that settles at
+    // another delay (a window, a backlog) within that time.
+    if (++usualSeen > 120)
+    {
+        usualNs[1] = usualNs[0];
+        usualNs[0] = INT64_MAX;
+        usualSeen = 1;
+    }
+    usualNs[0] = std::min(usualNs[0], d);
+    return d > std::min(usualNs[0], usualNs[1]) + int64_t(p.refreshNs * 3 / 4);
+}
+
 void LeadControl::NoteShown(bool late, const Policy& p)
 {
     ++sinceLate;
@@ -90,14 +107,19 @@ void LeadControl::NoteShown(bool late, const Policy& p)
         if (first)
         {
             if (sinceLate < 300)
+            {
                 extraNs = std::min(extraNs + p.refreshNs / 4, p.frameNs / 2);
+                // The margin was needed, so give it up more slowly from now on.
+                if (judgeByUsual)
+                    holdFrames = std::min(holdFrames * 2, 4800u);
+            }
             sinceLate = 0;
         }
         onTime = 0;
         return;
     }
     lateRun = 0;
-    if (++onTime >= 300)
+    if (++onTime >= holdFrames)
     {
         onTime = 0;
         extraNs -= std::min(extraNs, p.refreshNs / 8);

@@ -77,6 +77,10 @@ struct LeadControl
     uint64_t gpuPeakNs = 0;     // recent peak GPU time, decaying by 1/64 a frame
     uint64_t extraNs = 0;       // learnt margin: up on a late frame, slowly down after
     uint32_t onTime = 0;        // on-time frames since extraNs last moved
+    uint32_t holdFrames = 300;  // on-time frames before the margin shrinks a step
+    bool judgeByUsual = true;   // CZ_VK_PACE_USUAL_DELAY=0: the fixed limit instead
+    int64_t usualNs[2] = { INT64_MAX, INT64_MAX };  // least shown - target: this window, last
+    uint32_t usualSeen = 0;
     uint32_t lateRun = 0;       // consecutive late frames
     uint32_t sinceLate = 300;   // frames since the last separate late one
     bool lastLate = false;
@@ -86,6 +90,11 @@ struct LeadControl
     uint64_t pulls = 0, lates = 0;
 
     void NoteGpu(uint64_t ns);
+    // Was this frame shown later than this display's frames usually are? THE USUAL DELAY IS
+    // NOT ZERO: MoltenVK on a 120 Hz Mac shows every frame one refresh after its target.
+    // Against a fixed limit they were all late, NoteShown took that for a display that
+    // ignores its targets, and the margin stayed 0 while frames slipped a SECOND refresh.
+    bool Late(uint64_t shownNs, uint64_t targetNs, const Policy& p);
     // One scheduled frame reached the display: was it over half a refresh late?
     void NoteShown(bool late, const Policy& p);
     // Submit to "safe to show": GPU time, a fixed allowance and the learnt margin.
@@ -100,7 +109,7 @@ struct LeadControl
     void ResetWindow() { minSlackNs = INT64_MAX; seen = 0; }
 };
 
-// Was a frame shown late against its absolute target?
+// The fixed limit: was a frame shown late against its absolute target?
 bool LateOnDisplay(uint64_t shownNs, uint64_t targetNs, const Policy& p);
 
 struct Scheduler
