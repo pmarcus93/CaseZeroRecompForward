@@ -5979,15 +5979,26 @@ struct Renderer
         // Overwriting `at` was correct for exactly as long as the submit was
         // synchronous: the draws reading it were recorded in an earlier frame whose
         // fence had been waited on. With frames in flight that stops being true, and the
-        // failure is a wrong mesh with no error anywhere. Two slots and an alternation
-        // are enough — when frame N+1 is being recorded, frame N-1 has provably retired
-        // (that is the ring's invariant), so the only slot that can still be read is the
-        // one frame N used, which is the other one.
+        // failure is a wrong mesh with no error anywhere. So a rewritten stream rotates
+        // through ONE SLOT PER FRAME IN FLIGHT. While frame F is recorded, the ring has
+        // retired only frames up to F - framesInFlight. With k slots, the one about to be
+        // overwritten was last read by frame F - k at the latest, so k = framesInFlight is
+        // exactly enough and one fewer is a race.
+        //
+        // This was two slots whatever the count, and correct only for two: at three, a
+        // stream rewritten in back-to-back frames would overwrite what frame F-2 could still
+        // be reading. Preventive: this title rewrites a stream every second frame at most
+        // on the crowd route, so two slots were never caught out there (2026-12-30).
+        // Three is the macOS default without a frame cap. A change of the count during the
+        // run is safe, because ApplyFramesInFlight empties the ring first.
         //
         // Lazy because it is rare: ~20 streams a frame go stale out of a store holding
         // thousands, so allocating a twin for every entry would double the store to
         // protect 1% of it.
-        VkDeviceSize alt = VkDeviceSize(-1);
+        //
+        // The spare slots, most recently used first; [framesInFlight - 2] is the oldest.
+        VkDeviceSize alt[kMaxFramesInFlight - 1] = { VkDeviceSize(-1), VkDeviceSize(-1) };
+        static_assert(kMaxFramesInFlight == 3, "one initialiser per spare slot, above");
         uint64_t mirrorSeq = 0;  // `mirrorGen` when `at` was last written (part 106)
         uint64_t guard = 0;      // StreamGuard over the guest bytes when it was copied
         uint64_t lastFrame = 0;  // for the age report; not an eviction policy yet
@@ -20344,10 +20355,10 @@ StreamLoc UploadStream(uint8_t* base, uint32_t va, uint64_t bytes, uint32_t endi
                 // Until part 23 it was, and that was correct: the submit was synchronous,
                 // so every draw pointing at this slot came from a frame whose fence had
                 // been waited on. With frames in flight it is a wrong mesh, silently. So
-                // the write goes to the entry's twin and the two alternate — see
-                // `PersistEntry::alt` for why two is exactly enough.
+                // the write goes to the entry's oldest spare slot and they rotate; see
+                // `PersistEntry::alt` for how many slots that takes.
                 //
-                // When no twin can be had (the store is full) the entry is DROPPED rather
+                // When no spare can be had (the store is full) the entry is DROPPED rather
                 // than overwritten. That costs this stream a per-frame copy and puts it
                 // back on the pre-store path, which is the same trade the `overflow`
                 // counter below already makes; the alternative is trading correctness for
@@ -20384,14 +20395,21 @@ StreamLoc UploadStream(uint8_t* base, uint32_t va, uint64_t bytes, uint32_t endi
                 bool safe = true;
                 if (R->framesInFlight > 1)
                 {
-                    if (e.alt == VkDeviceSize(-1))
+                    const uint32_t last = R->framesInFlight - 2;
+                    VkDeviceSize next = e.alt[last];
+                    if (next == VkDeviceSize(-1))
                     {
-                        const VkDeviceSize a = PersistAlloc(bytes);
-                        if (a != VkDeviceSize(-1))
-                            e.alt = a;
+                        next = PersistAlloc(bytes);
+                        if (last > 0 && next != VkDeviceSize(-1))
+                            Count("stream store: spare slot allocated, three-frame rotation");
                     }
-                    if (e.alt != VkDeviceSize(-1))
-                        std::swap(e.at, e.alt);
+                    if (next != VkDeviceSize(-1))
+                    {
+                        for (uint32_t i = last; i > 0; --i)
+                            e.alt[i] = e.alt[i - 1];
+                        e.alt[0] = e.at;
+                        e.at = next;
+                    }
                     else
                         safe = false;
                 }
@@ -22965,7 +22983,9 @@ struct Blas
     // and the vertices cannot be read from the persist store in place: the blended
     // positions are written into a buffer of our own, tightly packed float3, and the
     // instance carries only the OUTER stage. `bakeMapped` is where a refit re-blends.
-    // TWO SLOTS, ALTERNATING, and for exactly the reason `PersistEntry::alt` has two:
+    // TWO SLOTS, ALTERNATING, WHICH IS RIGHT ONLY WITH TWO FRAMES IN FLIGHT. With three it
+    // has the fault `PersistEntry::alt` had, and needs one slot per frame in flight too. Not
+    // changed with it, because the Mac it was found on could not test ray tracing. With two:
     // a refit REWRITES these bytes on the CPU while the previous frame's acceleration
     // structure build may still be reading them on the GPU. With frames in flight, "the
     // fence has been waited on" is not true of the frame before last, and the failure is
