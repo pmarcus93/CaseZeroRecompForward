@@ -37703,6 +37703,10 @@ void ApplyPendingRenderScale()
         return;
     }
     vkDeviceWaitIdle(R->device);
+    // The patch memo's key has the aspect's KIND, not its factor: from one ultrawide shape to
+    // another it would serve projections made for the old one.
+    for (PatchMemoEntry& e : g_patchMemoWays)
+        e.valid = 0;
 
     auto destroyImage = [&](Image& im) {
         if (im.view)

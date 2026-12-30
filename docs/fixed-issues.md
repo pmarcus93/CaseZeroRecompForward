@@ -96,6 +96,9 @@ release are in [`../CHANGELOG.md`](../CHANGELOG.md).
   (`CHANGELOG.md`, `final-state.md` §0).
 - Cutscenes at 16:10 lost a tenth of their width (`CZ_VK_NO_CINE_FRAMING` in `instruments.md`).
   From Case West `4032d38`. Checked on macOS with one cutscene; not on a Steam Deck.
+- Changing between two ultrawide shapes while playing (21:9 to 32:9) drew a few things with the old
+  shape's projection: 3 draws after the switch, on the title screen and in play. The saved
+  projections are now cleared when a resolution is applied. From Case West `710bfa1`.
 - The v1.6.0 controller-sample clock regression was found before release, the tag and draft
   were retired, and the fix is on `master` (`input-latency.md`).
 - Both sides of every polygon were drawn, because culling was read from the wrong register
