@@ -110,6 +110,27 @@ wine_skipped() {
 }
 
 # ---- the toolchain: Microsoft's CRT and SDK, compiler-rt, the redistributable ----------
+# What every object is made with: the compiler, the flags in the toolchain file, and the CRT
+# and SDK. Ninja tracks none of the three.
+toolchain_id() {
+    # Read whole, then cut: `clang-cl --version | head -1` can fail under pipefail.
+    local v
+    v=$(clang-cl --version)
+    echo "${v%%$'\n'*}; $(sha256sum "$HERE/clang-cl.cmake" | cut -c1-16); $(cat "$CACHE/winsysroot/.cz-done")"
+}
+
+# Keep the build tree $1 only if this toolchain made it. Otherwise it would mix objects of
+# two compilers, and CMAKE_*_FLAGS_INIT applies only to a tree's first configure. ccache keeps
+# this cheap when only the tree was lost.
+own_tree() {
+    local id
+    id=$(toolchain_id)
+    [ "$(cat "$1/.cz-toolchain" 2>/dev/null)" != "$id" ] || return 0
+    [ ! -d "$1" ] || echo "made with another toolchain, starting again: $1"
+    rm -rf "$1" && mkdir -p "$1"
+    echo "$id" > "$1/.cz-toolchain"
+}
+
 
 # xwin downloads the CRT and SDK from Microsoft's own package manifest. The driver asks
 # for CZ_ACCEPT_MS_LICENSE=1 before it gets here. --preserve-ms-arch-notation keeps
@@ -252,6 +273,7 @@ step_xenon() {
     local b=$XENON_BUILD lib
     echo "XenonRecomp: $(git -C /xenon log --oneline -1 2>/dev/null || echo "(no git history)")"
     [ -f "$b/build.ninja" ] || cmake -S /xenon -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    own_tree "$b"
         -DCMAKE_TOOLCHAIN_FILE="$HERE/clang-cl.cmake"
     cmake --build "$b" --target XenonUtils fmt xxhash
     # Each a COFF archive for x64; the C++ two must carry the /MD mark lld-link compares
@@ -268,11 +290,11 @@ step_xenon() {
 
 # ---- ffmpeg, XMA only, LGPL -------------------------------------------------------------
 
-# Rebuilt only when the version or tools/build_ffmpeg_lgpl.sh changes. The script makes
+# Rebuilt only when the version, tools/build_ffmpeg_lgpl.sh or the toolchain changes. The script makes
 # the licence check, the size of each DLL and the import check itself.
 step_ffmpeg() {
     local p=$DEPS/ffmpeg-lgpl stamp
-    stamp="$FFMPEG_VERSION $(sha256sum "$ROOT/tools/build_ffmpeg_lgpl.sh" "$HERE/windres.sh" | cut -c1-16 | tr '\n' ' ')"
+    stamp="$FFMPEG_VERSION $(sha256sum "$ROOT/tools/build_ffmpeg_lgpl.sh" "$HERE/windres.sh" | cut -c1-16 | tr '\n' ' ')$(toolchain_id)"
     if [ "$(cat "$p/.cz-stamp" 2>/dev/null)" = "$stamp" ] && [ -f "$p/bin/avcodec-62.dll" ]; then
         echo "built already ($stamp)"
     else
@@ -339,6 +361,7 @@ step_check() {
     echo "ProductVersion: $v (VERSION: $version), $(($(stat -c %s "$exe") / 1048576)) MB"
     [ "$v" = "$version" ] || fail "the version block does not match VERSION"
 }
+    own_tree "$RUNTIME_BUILD"
 
 # The PowerShell packager's twin. It runs --smoke on the staged exe under Wine itself.
 step_package() {
