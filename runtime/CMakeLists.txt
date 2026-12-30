@@ -43,6 +43,7 @@ if(CZ_COMPILER_CACHE AND NOT MSVC)
             if(NOT DEFINED CMAKE_${lang}_COMPILER_LAUNCHER)
                 set(CMAKE_${lang}_COMPILER_LAUNCHER
                     "${CMAKE_COMMAND};-E;env;CCACHE_NOHASHDIR=1;${CZ_CCACHE_PROGRAM}")
+                set(CZ_OWN_LAUNCHER_${lang} ON)
             endif()
         endforeach()
     else()
@@ -312,6 +313,17 @@ if(MSVC)
 else()
     set_source_files_properties(${PPC_SOURCES} PROPERTIES COMPILE_OPTIONS
         "-include;${CMAKE_CURRENT_SOURCE_DIR}/cpu/timebase.h")
+endif()
+
+# The cache across git worktrees: BASEDIR makes ccache treat paths inside this checkout as
+# relative, so another worktree with the same ppc/ takes the image from the cache, if its build
+# directory is in the same place (runtime/build in both). For the image only: the debug info of
+# a cached file names the worktree that compiled it, and for the runtime's own sources a
+# debugger would then open the wrong copy.
+if(CZ_OWN_LAUNCHER_CXX)
+    get_filename_component(CZ_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+    set_target_properties(ppc_image PROPERTIES CXX_COMPILER_LAUNCHER
+        "${CMAKE_COMMAND};-E;env;CCACHE_NOHASHDIR=1;CCACHE_BASEDIR=${CZ_REPO_ROOT};${CZ_CCACHE_PROGRAM}")
 endif()
 
 # PRECOMPILED HEADER, for a build WITHOUT a compiler cache: every recompiled file includes
