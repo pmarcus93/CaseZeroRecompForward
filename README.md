@@ -34,7 +34,7 @@ The **whole game**, start to finish, with the Xbox 360's own audio, plus:
 The Mac version is tuned for Apple Silicon:
 
 - **Crowds about a third faster** in v1.2.0, measured on an M4 Pro.
-- **MetalFX upscaling**, on by default, and sharp, full Retina resolution.
+- **MetalFX upscaling**, and sharp, full Retina resolution.
 - **The freeze when the game is left idle is fixed**, and it uses about 1 GB less memory.
 
 ### Controls

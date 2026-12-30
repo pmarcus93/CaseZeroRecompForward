@@ -127,8 +127,8 @@ int           Settings_ShadowBiasX100();       // 25..100, step 25; default 25
 // METALFX (macOS): upscale the finished frame with MetalFX's spatial scaler instead of
 // the bilinear blit whenever the window is larger than the internal resolution. The
 // panel offers the row only where MetalFX can run (VkRenderer_MetalFxAvailable);
-// applies LIVE; CZ_VK_METALFX=0/1 wins over it. Default on for the Mac
-// from v1.6.1, off on an iPad.
+// applies LIVE; CZ_VK_METALFX=0/1 wins over it. Off by default (on for the
+// Mac in v1.6.1 only).
 //   0 OFF, 1 ON (renders at the Resolution row's choice). While it is ON a windowed
 //   window keeps its size when a resolution is applied, so there is something to upscale
 //   into (gpu/vk_renderer.cpp, the live apply). QUALITY / BALANCED / PERFORMANCE presets
