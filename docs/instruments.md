@@ -3072,11 +3072,14 @@ CZ_VK_CLIP_SHIFT=m translate every enabled plane's boundary OUTWARD (kept side g
                    RESULT (part 58, operator): no visual change anywhere on the
                    ladder 0/+0.05/+0.02/-0.02 — the CLIP BRANCH IS CLOSED for the
                    slicing residuals.
+CZ_VK_NO_CULL=1    draw both sides of every polygon, as before 2026-12-29. The control arm
+                   for the culling the title asks for in PA_SU_SC_MODE_CNTL (0x2205). The
+                   `cull:` counters at exit say what was asked for, in both arms.
 CZ_VK_STENCIL_CCW_FRONT=1  restore the pre-part-58 facing (front=CCW) — the
                    same-binary CONTROL ARM for the slicing fix. Front=CW is the
                    DEFAULT since part 58: facing's only consumer in this renderer is
-                   the two-sided stencil (culling is permanently NONE, and the title
-                   censuses su=00080008 — cull off, FACE=0 — on every draw), and the
+                   the two-sided stencil (no longer: see CZ_VK_NO_CULL; the
+                   su=00080008 this once cited was the wrong register), and the
                    gore cap is a 6-vert quad stencil-tested EQUAL against a per-piece
                    ref the two-sided passes write front-REPLACE/back-ZERO. With CCW
                    the mask complements and the quad fails exactly at the cap,

@@ -224,7 +224,11 @@ gives a plausible wrong picture instead of an error, so they are worth the one r
 | `SQ_VS_CONST` (0x2307) | base 0, size 255 | our VS window (ALU 0..255) is right |
 | `SQ_PS_CONST` (0x2308) | base **256**, size 255 | our PS window (ALU 256..479) is right |
 | `RB_COLOR_INFO` format | 0 = `k_8_8_8_8` | our `R8G8B8A8_UNORM` target matches |
-| `PA_SU_SC_MODE_CNTL` (0x2280) | `00080008` — both cull bits **clear** | disabling culling is FAITHFUL here, not a shortcut |
+| `PA_SU_SC_MODE_CNTL` (0x2280) | `00080008` — both cull bits **clear** | ~~disabling culling is FAITHFUL here, not a shortcut~~ **RETRACTED** |
+
+> **Retracted, 2026-12-29.** 0x2280 is a point size (8 by 8). `PA_SU_SC_MODE_CNTL` is 0x2205, and the title does
+> cull: 57% of the polygon draws up to the safe house bathroom ask for it. See gotcha 655. The paragraph below
+> and every later "su=00080008" in these notes read the wrong register.
 
 That last one is worth stating loudly, because "no culling" was written into the
 renderer as a deliberate simplification to be revisited. It turns out not to be a
