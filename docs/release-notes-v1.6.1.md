@@ -15,6 +15,13 @@ file for 1.6.1 must be built fresh from the v1.6.1 tag; none of v1.6.0's files c
 
 ---
 
+**This is a beta.** The Windows version is built in a new way and I have not played it on Windows
+yet. One person testing an earlier build of it said it seemed to freeze at the Blue Castle Games and
+Dolby logos, and I do not know the cause yet. The first start can take a few minutes. If it stays
+there longer, use
+[v1.5.1](https://github.com/pmarcus93/CaseZeroRecompForward/releases/tag/v1.5.1) and send me
+`cz_runtime.log`.
+
 ## What is new since v1.5.1
 
 - With a frame cap on, the game reacts sooner to the controller, mouse and keyboard. I have
@@ -48,7 +55,8 @@ file for 1.6.1 must be built fresh from the v1.6.1 tag; none of v1.6.0's files c
 - The Windows download now includes `msvcp140_2.dll`, a Visual C++ runtime file that some PCs
   were missing.
 - Fixed a crash that could happen a few seconds after starting, as the main menu loads. The
-  same fault could also damage saved shader data so the game would not start again.
+  same fault could also damage saved shader data so the game would not start again. Shader data
+  saved by earlier versions is now replaced once, so a game that stopped starting should work again.
 
 See the [changelog](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.6.1/CHANGELOG.md)
 for the full list.
@@ -88,9 +96,3 @@ to the game's executable.
 ## If something goes wrong
 
 Open an issue and attach `cz_runtime.log`, found beside the `assets` folder.
-
-**If the game aborts a second after opening**, a crash as the menu loaded in an older version
-could have left its saved shader pipeline cache damaged. This release prevents new damage,
-but cannot repair a file that is already damaged. Delete `pipeline_shader_spv.bin` from the
-`cz-recomp` folder in your cache directory (`%LOCALAPPDATA%\cz-recomp` on Windows, or
-`~/.cache/cz-recomp` on a Mac or Linux) and start again; the game rebuilds that file itself.

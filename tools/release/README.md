@@ -14,8 +14,9 @@ run turns it into everything else it needs.
 
 **The port is essentially complete**: the game is 100% playable start to finish and
 should look right in nearly all places. A few minor known issues remain (some highlights
-are dimmer than on the console, and some rooftop props and signs pop in and out at a
-distance); none block progress.
+are dimmer than on the console, some rooftop props and signs pop in and out at a
+distance, and on an ultrawide screen the slot machines have black bars at the sides);
+none block progress.
 
 ## Requirements
 

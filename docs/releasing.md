@@ -23,10 +23,14 @@ project's plan and execution record: read it for why a gate exists, and this for
 | artifact (`CaseZeroRecompForward-...`) | machine | command |
 |---|---|---|
 | `macos-arm64.zip` | an Apple Silicon Mac | `tools/release_build_macos.sh` |
-| `windows-x86_64.zip` | a Windows PC | `tools\release_package_windows.ps1` |
+| `windows-x86_64.zip` | an Apple Silicon Mac with Docker Desktop, or x86-64 Linux with Docker or podman (cross-built) | `tools/release_build_windows_cross.sh` |
+| `windows-x86_64.zip` (native) | a Windows PC | `tools\release_package_windows.ps1` |
 | `linux-x86_64.tar.zst`, `linux-x86_64.AppImage`, `steamdeck-x86_64.tar.gz` | an Apple Silicon Mac with Docker Desktop, or x86-64 Linux with podman | `tools/release_build_linux.sh` |
 
-So one Mac can build everything but Windows.
+So one Mac builds all five, and `tools/release_build_all.sh` runs the three scripts in order
+and gathers the files in `dist-release/` for step 3. **The cross-built Windows zip is new
+(2026-12-29) and has not yet been played on Windows** (`windows-cross-build-plan.md`, phase 6):
+until it has, build the Windows zip natively, or play the cross-built one on a Windows PC first.
 
 Every machine needs the game package unpacked, the four sibling checkouts (XenonRecomp and
 XenosRecomp with `patches/` applied, XenonLive, XenonLive_Launcher) and a **fresh `ppc/`**.
@@ -43,7 +47,10 @@ XenosRecomp with `patches/` applied, XenonLive, XenonLive_Launcher) and a **fres
      the changelog, which the page links to.
 3. Check `recomplauncher.json` against RecompLauncher's current schema (`recomplauncher.md`,
    Checking). `release_check.sh` checks it only against our own code.
-4. Merge to `master`, then:
+4. Check the player-facing docs for claims this release makes stale: `README.md`, the bundled
+   `tools/release/README.md`, `docs/final-state.md`, `docs/recomplauncher.md` and
+   `docs/lod-and-quality-options.md` (defaults, known issues, and links to the previous tag).
+5. Merge to `master`, then:
 
 ```
 tools/release_check.sh --untagged
@@ -86,7 +93,31 @@ an empty folder and start that copy, with a package and nothing else: it must in
 reach the title and play. The app is ad-hoc signed; notarising it needs Apple's paid
 developer account.
 
-### Windows
+### Everything from one Mac
+
+```
+CZ_ACCEPT_MS_LICENSE=1 tools/release_build_all.sh             # add --untagged for a trial
+```
+
+It runs `release_check.sh`, the Linux and Deck build (which regenerates `ppc/`), the macOS
+build and the Windows cross build, stops at the first failure, and copies the five archives and
+their `.sha256` files to `dist-release/`. `--skip macos|linux|windows` leaves one out. On Linux
+the macOS build is skipped by itself.
+
+### Windows, cross-built
+
+```
+CZ_ACCEPT_MS_LICENSE=1 tools/release_build_windows_cross.sh   # add --untagged for a trial
+```
+
+`CZ_ACCEPT_MS_LICENSE=1` accepts Microsoft's licence for the C++ runtime and the Windows SDK,
+which xwin downloads. The first run lays out the toolchain and the dependencies in a Docker volume
+(`cz-wincross`) and takes about half an hour on Linux, longer under Rosetta; later runs build
+only what changed. The zip is in `dist-wincross/`. Its gates run under Wine; if Wine does not run
+under Rosetta, `CZ_WINE=0` skips them, and the Windows PC run is then the only one.
+`windows-cross-build-plan.md` has the design and the record.
+
+### Windows, natively
 
 `windows-build-setup.md` has the toolchain. From its `vcvars` wrapper:
 

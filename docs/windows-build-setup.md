@@ -1,5 +1,10 @@
 # The Windows build laptop — a verified runbook
 
+> **The release zip can also be cross-built** on Linux or a Mac, with no Windows PC:
+> `tools/release_build_windows_cross.sh` (`windows-cross-build-plan.md`, `releasing.md`). This
+> document is the native build, which stays the reference until the cross-built zip has been
+> played on Windows.
+>
 > **Every step here was executed and its result observed.** This is not a plan; the
 > plan is `docs/release-plan.md` milestone B. Written after the fact precisely because
 > an untested runbook is a document that reads like knowledge and behaves like a guess

@@ -1966,6 +1966,9 @@ CZ_VK_NO_PIPELINE_CACHE=1  **the control arm for the `VkPipelineCache`, which th
                    restores `VK_NULL_HANDLE` exactly. **Both halves print** — bytes seeded
                    at startup and bytes written at exit — because a cache that loads and
                    is never written back is a silent failure that looks like success
+                   Since 2026-12-29 the file ends in a stamp. One without it (every earlier
+                   build's) or with a wrong checksum is not used, and the log says `pipeline
+                   cache: NOT USED` and why (`guard-pool-claims.md`)
 CZ_VK_PIPELINE_CACHE_FILE=path  pin the cache file. What a cold/warm A/B needs: without
                    it, "cold" means whatever an earlier run happened to leave at the
                    default path. `tools/part71_pipeline_session.sh` uses it
@@ -5735,7 +5738,7 @@ CZ_CROWD_LOD=<x>             overrides the ZOMBIE DETAIL setting (the crowd LOD 
                              the title's own, is the default). CZ_CROWD_LOD=0 is the control:
                              the title's own lookup. Prints `[crowdlod]` once.
 CZ_WORLD_LOD=<x>             overrides the WORLD DETAIL setting (the static-geometry LOD
-                             switch-distance scale; 2.0 default, 1.0 the title's own).
+                             switch-distance scale; both the default and the title's own are 1.0).
                              CZ_WORLD_LOD=0 is the control: the title's own accessors.
                              Prints `[worldlod]` once per distinct value.
 CZ_SHADOW_BIAS=<x>           overrides the SHADOW BIAS setting (the scale on the title's

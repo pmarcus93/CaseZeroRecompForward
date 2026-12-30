@@ -75,6 +75,9 @@ tools/__pycache__/
 # the iPad dependencies (tools/build_deps_ios.sh)
 /thirdparty/ios/
 /thirdparty/appimage/
+# The Windows cross build's cache (tools/release_build_windows_cross.sh): Microsoft's CRT
+# and SDK as xwin lays them out, under Microsoft's licence. Never committed.
+/thirdparty/wincross/
 build-release/
 build-relmatch/
 build-release-oldbase/

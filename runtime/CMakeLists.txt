@@ -29,6 +29,28 @@ endif()
 # library rather than a disabled language.
 project(CaseZeroRuntime C CXX)
 
+# COMPILER CACHE: ccache, when it is installed (-DCZ_COMPILER_CACHE=OFF turns it off). A file
+# whose compiler, flags and source have not changed is copied from the cache, not compiled:
+# the recompiled image goes from 81 s to 1 s, in a new build directory too (docs/build-speed.md).
+# NOHASHDIR is what makes a second directory hit: -g would otherwise put the directory in the
+# key. It changes a path in the debug info, not the code. A launcher that is already chosen
+# wins (the Linux release container sets its own). Not on Windows, where it is untested.
+option(CZ_COMPILER_CACHE "Compile through ccache when it is installed" ON)
+if(CZ_COMPILER_CACHE AND NOT MSVC)
+    find_program(CZ_CCACHE_PROGRAM ccache)
+    if(CZ_CCACHE_PROGRAM)
+        foreach(lang C CXX)
+            if(NOT DEFINED CMAKE_${lang}_COMPILER_LAUNCHER)
+                set(CMAKE_${lang}_COMPILER_LAUNCHER
+                    "${CMAKE_COMMAND};-E;env;CCACHE_NOHASHDIR=1;${CZ_CCACHE_PROGRAM}")
+            endif()
+        endforeach()
+    else()
+        message(STATUS "Compiler cache: ccache not found; installing it makes rebuilds much faster")
+    endif()
+endif()
+message(STATUS "Compiler cache: C++ launcher '${CMAKE_CXX_COMPILER_LAUNCHER}'")
+
 # Windows: the CRT deprecates getenv, strerror, fopen and friends in favour of its own
 # _s variants. This runtime uses the standard ones throughout and deliberately keeps
 # doing so — they are what the POSIX build uses and a divergence here would be a
@@ -124,13 +146,17 @@ endif()
 # stripped, the .debug sits beside it in the build tree, and cpu/crash_report.cpp's
 # host pc — the one field that is never stale (gotcha 57) — still addr2lines.
 #
-# AND IT MAKES A.3's GATE FREE AND DECISIVE. -g does not affect code generation, and
-# objcopy --strip-debug does not touch .text. So the release executable's .text is
-# BYTE-IDENTICAL to the dev build's, and that is checkable with sha256 in a second —
+# AND IT MAKES A.3's GATE FREE AND DECISIVE. Both build types compile with the same flags,
+# -g included, and objcopy --strip-debug does not touch .text. So the release executable's
+# .text is BYTE-IDENTICAL to the dev build's, and that is checkable with sha256 in a second —
 # a far stronger statement than any frame-time A/B, which on this workload has a
 # 10-13% noise floor at one run a side (gotcha 229). tools/release_text_identity.sh
 # is that check. The route run stays in the checklist as confirmation; it is no
 # longer the evidence.
+#
+# Retracted: this comment used to say that -g does not affect code generation. Removing it
+# changes the code of 15 of the 228 recompiled files on Apple clang 21 (gotcha 654), so
+# keep the two flag sets the same.
 set(CMAKE_CXX_FLAGS_RELEASE "-O2 -g -DNDEBUG"
     CACHE STRING "Flags used by the CXX compiler during RELEASE builds." FORCE)
 set(CMAKE_C_FLAGS_RELEASE   "-O2 -g -DNDEBUG"
@@ -288,18 +314,34 @@ else()
         "-include;${CMAKE_CURRENT_SOURCE_DIR}/cpu/timebase.h")
 endif()
 
+# PRECOMPILED HEADER, for a build WITHOUT a compiler cache: every recompiled file includes
+# ppc_recomp_shared.h (1.8 MB), and reading it once takes the image from 81 s to 66 s with the
+# same code. Never together with the cache: ccache refuses a file that uses a precompiled
+# header, and when told to accept it, it misses in every new build directory. The condition
+# is here and not in the option's default because a build directory remembers the option.
+# timebase.h comes first so that its __rdtsc is defined before simde's <x86intrin.h> (gotcha 1).
+# Not on Windows, where it is untested. Numbers: docs/build-speed.md.
+option(CZ_PPC_PCH "Precompile ppc_recomp_shared.h when there is no compiler cache" ON)
+if(CZ_PPC_PCH AND NOT CMAKE_CXX_COMPILER_LAUNCHER AND NOT MSVC)
+    target_precompile_headers(ppc_image PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/cpu/timebase.h" "${PPC_TU_DIR}/ppc_recomp_shared.h")
+    message(STATUS "ppc_image: precompiled header on")
+endif()
+
 # CZ_DEBUG_TUS — build named recompiled TUs at -O0 -fno-inline so a fault inside one
 # resolves to an exact line, and every line in those files carries its original PPC
 # mnemonic as a comment. Asura's Wrath established that host backtraces through
 # recompiled frames at -O2 are not merely imprecise but actively misleading (its
 # addr2line output named a function that was never called). Semicolon-separated
 # basenames:  cmake .. -DCZ_DEBUG_TUS="ppc_recomp.148.cpp"
+# They skip the precompiled header, which is built at -O2: clang refuses it at -O0.
 set(CZ_DEBUG_TUS "" CACHE STRING "Recompiled TU basenames to build at -O0")
 foreach(tu IN LISTS CZ_DEBUG_TUS)
     if(EXISTS "${PPC_TU_DIR}/${tu}")
         message(STATUS "CZ_DEBUG_TUS: ${tu} at -O0 -fno-inline")
-        set_source_files_properties("${PPC_TU_DIR}/${tu}" PROPERTIES COMPILE_OPTIONS
-            "-include;${CMAKE_CURRENT_SOURCE_DIR}/cpu/timebase.h;-O0;-fno-inline")
+        set_source_files_properties("${PPC_TU_DIR}/${tu}" PROPERTIES
+            COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/cpu/timebase.h;-O0;-fno-inline"
+            SKIP_PRECOMPILE_HEADERS ON)
     else()
         message(WARNING "CZ_DEBUG_TUS: no such TU ${PPC_TU_DIR}/${tu}")
     endif()
@@ -896,7 +938,10 @@ endif()
 option(CZ_DECK "Steam Deck variant: native-resolution settings defaults" OFF)
 if(CZ_DECK)
     message(STATUS "CZ_DECK: settings defaults are 1280x800 fullscreen-desktop")
-    target_compile_definitions(cz_runtime PRIVATE CZ_DECK_DEFAULTS)
+    # On the one file that reads it, so that the Deck build takes every other object from the
+    # desktop build's cache.
+    set_source_files_properties(host/settings.cpp PROPERTIES
+        COMPILE_DEFINITIONS CZ_DECK_DEFAULTS)
 endif()
 
 # miniz (thirdparty/miniz, public domain): only the deflate + PNG-writing half is wanted.
@@ -981,3 +1026,9 @@ target_include_directories(settings_menu_test PRIVATE host)
 add_executable(package_install_test
     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/package_install_test.cpp host/package_install.cpp)
 target_include_directories(package_install_test PRIVATE host)
+
+# THE PIPELINE CACHE STAMP'S CHECK (tools/pipeline_cache_file_test.cpp): every kind of damaged or
+# old file is dropped, a good one is kept. Exit 1 = a prediction failed.
+add_executable(pipeline_cache_file_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pipeline_cache_file_test.cpp)
+target_include_directories(pipeline_cache_file_test PRIVATE gpu)

@@ -11,7 +11,8 @@
 #   RelWithDebInfo   -O2 -g -DNDEBUG
 #   Release          -O2 -g -DNDEBUG, then objcopy splits the debug info off
 #
-# -g does not affect code generation and objcopy --strip-debug does not touch .text.
+# Both compile with the same flags, -g included, and objcopy --strip-debug does not touch
+# .text. (Taking -g away WOULD change code: gotcha 654.)
 # So the two binaries' executable code should be byte-identical, and THAT is the
 # statement to check — it is decisive where a frame-time comparison is statistical, and
 # it names the file if it ever stops being true.

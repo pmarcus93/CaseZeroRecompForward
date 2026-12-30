@@ -7434,3 +7434,9 @@ From phase C part 18 (the frame rate — and none of it was work):
     search for it in what your own code writes. And heap damage can outlive the process: here it was
     saved in the pipeline cache and stopped every later start. (Case Zero, 2026-12-29,
     `docs/guard-pool-claims.md`.)
+654. **`-g` CAN CHANGE THE CODE.** The build's own comment said it could not, and a gate leaned on
+    that. Taking it away (`-g0`, or `-gline-tables-only`) changed the machine code of the same 15
+    of 228 recompiled files on Apple clang 21. The gate was still right, because both of its
+    builds keep `-g`; its reason was wrong. Compare two builds only with the same debug flags,
+    and compare the objects before calling a debug flag free. (Case Zero, 2026-12-29,
+    `docs/build-speed.md`.)

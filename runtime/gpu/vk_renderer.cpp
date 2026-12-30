@@ -3,6 +3,7 @@
 #include "../cpu/ab_arm.h"
 
 #include "guard_fold.h"
+#include "pipeline_cache_file.h"
 #include "pm4.h"
 #include "pump_split.h"   // part 117: the draw context under the two-core pump
 #include "present_pacing.h"
@@ -10974,6 +10975,10 @@ void CreatePipelineCache(const std::filesystem::path& dir)
     std::vector<char> seed;
     if (std::ifstream f{ R->pipeCachePath, std::ios::binary })
         seed.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    // BEFORE the driver sees it: a damaged one can end the process inside the call below.
+    if (const char* why = PipelineCacheFile::Take(seed))
+        fprintf(stderr, "[vk] pipeline cache: NOT USED (%s); it is built again, so this start "
+                        "may be slower\n", why);
 
     VkPipelineCacheCreateInfo ci{ VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
     ci.initialDataSize = seed.size();
@@ -11018,6 +11023,8 @@ void SavePipelineCache()
     std::vector<char> blob(n);
     if (vkGetPipelineCacheData(R->device, R->pipeCache, &n, blob.data()) != VK_SUCCESS)
         return;
+    blob.resize(n);
+    PipelineCacheFile::Append(blob);
     // Write-then-rename, so a quit during the write cannot leave a truncated file that
     // the next run would then have to reject.
     const std::string tmp = R->pipeCachePath + ".tmp";
@@ -11028,7 +11035,7 @@ void SavePipelineCache()
             fprintf(stderr, "[vk] pipeline cache: could not write %s\n", tmp.c_str());
             return;
         }
-        f.write(blob.data(), std::streamsize(n));
+        f.write(blob.data(), std::streamsize(blob.size()));
     }
     std::error_code ec;
     std::filesystem::rename(tmp, R->pipeCachePath, ec);

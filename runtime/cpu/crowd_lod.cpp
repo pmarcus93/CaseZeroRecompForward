@@ -34,7 +34,7 @@
 // from 11 to 12 (Q = 2.0) in a running game, the operator: "looks way better".
 //
 // THE HOOK answers the group-2 lookup with a pointer to a guest float we own, holding
-// the setting (0.5..5.0, default 2.0, live — the crowd renderer reads it every frame).
+// the setting (0.5..5.0, default 1.0, live — the crowd renderer reads it every frame).
 // Every other group passes through. CZ_CROWD_LOD=<value> overrides the setting for an
 // A/B, and CZ_CROWD_LOD=0 is the control: the title's own lookup, i.e. its 1.0.
 

@@ -1,7 +1,7 @@
 # Release notes: v1.4.0
 
-**Not published yet.** The body is the text below the first `---`; `tools/release_publish.sh`
-sends that part to GitHub. This part is the internal record, filled in as each file is built.
+**Published 2026-12-26.** The body is the text below the first `---`; `tools/release_publish.sh`
+sends that part to GitHub. This part is the internal record.
 
 | artifact | machine | built from | gates | played by a person |
 |---|---|---|---|---|
