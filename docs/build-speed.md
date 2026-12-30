@@ -9,6 +9,7 @@ change only when `ppc/` is regenerated, yet every new build directory used to co
   compiles through it by itself. A file whose compiler, flags and source have not changed is
   copied from the cache. `-DCZ_COMPILER_CACHE=OFF` turns this off, and `CCACHE_DISABLE=1` skips
   the cache for one command.
+- **Across git worktrees** the image is shared too (below).
 - **Without it**, the image uses a precompiled header (`-DCZ_PPC_PCH=OFF` turns it off).
 - **On Windows neither is used.** They have not been tested with a native `clang-cl` build.
   The cross build on Linux (`windows-cross-build-plan.md`) sets ccache as its own launcher
@@ -44,7 +45,16 @@ counts here: a release compiles the image in two directories, and the Deck in tw
 
 `CCACHE_NOHASHDIR=1` is what lets a second directory hit. With `-g` the directory is part of the
 key otherwise. The cost is that debug information may name the directory that compiled the file first.
-Another git worktree is a different source path, and was not measured.
+
+## Across git worktrees
+
+A worktree is a different source path, so by itself it takes nothing from the cache: 0 of 3 files tried. For the image, the
+build therefore also sets `CCACHE_BASEDIR` to the checkout, which makes ccache treat the paths inside it as relative. A second
+worktree then took all 228 files from the cache in 1 s, and their code was the same as in a build without the cache, compared
+as above (M4 Pro, 2026-12-30).
+
+It needs the same `ppc/`, and the build directory in the same place in both worktrees, such as `runtime/build`. The runtime's
+own files are left out: their debug information would name the other worktree, and a debugger would open the wrong copy.
 
 ## Rejected: less debug information on the image
 
