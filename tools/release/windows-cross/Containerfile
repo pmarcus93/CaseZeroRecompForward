@@ -1,0 +1,54 @@
+# The image the Windows cross build runs in (docs/windows-cross-build-plan.md).
+#
+# Built by tools/release_build_windows_cross.sh, which pins everything it downloads.
+# Holds no Microsoft file: the CRT and the Windows SDK are laid out by xwin into the
+# cache volume at build time, under the licence the person running the script accepts.
+#
+# The cache is a named volume mounted at /cache, never a host folder: a Mac's disk does
+# not tell upper from lower case, and the layout holds both windows.h and Windows.h
+# (the runtime includes both). Two links point from where the tools look into it:
+#   /winsysroot                                    the CRT and SDK (the toolchain file)
+#   /usr/lib/llvm-N/lib/clang/N/lib/windows        compiler-rt's Windows libraries
+# Both dangle until the first run fills the volume.
+#
+# LLVM comes from apt.llvm.org, which keeps only the newest point release of a major, so
+# the major is the pin. clang-cl, lld-link, llvm-rc, llvm-lib, llvm-mt, llvm-readobj and
+# llvm-dlltool all come from it;
+# libvulkan1 and Mesa's lavapipe let Wine's vulkan-1.dll answer without a GPU (the
+# dependency probe, and later the runtime's --smoke). Wine reaches Vulkan only through
+# its X11 driver, so the Wine steps run under Xvfb: without a display Wine logs "Failed
+# to load Wine graphics driver supporting Vulkan" and reports Vulkan 1.0.0.
+# /usr/lib/llvm-23/bin goes first on PATH so CMake finds
+# clang-cl there, and the runtime's compiler-rt glob (../lib/clang/*/lib/windows) then
+# resolves inside the same tree.
+FROM ubuntu:24.04
+
+ARG LLVM_MAJOR=23
+ARG XWIN_VERSION=0.10.0
+ARG XWIN_SHA256=d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl gnupg cmake ninja-build nasm make python3 zip unzip zstd xz-utils \
+        file binutils ccache git wine wine64 libvulkan1 mesa-vulkan-drivers xvfb xauth \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-${LLVM_MAJOR} main" \
+        > /etc/apt/sources.list.d/llvm.list \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        clang-${LLVM_MAJOR} lld-${LLVM_MAJOR} llvm-${LLVM_MAJOR} \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL -o /tmp/xwin.tar.gz \
+        "https://github.com/Jake-Shadle/xwin/releases/download/${XWIN_VERSION}/xwin-${XWIN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+    && echo "${XWIN_SHA256}  /tmp/xwin.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/xwin.tar.gz -C /tmp \
+    && install -m 755 /tmp/xwin-${XWIN_VERSION}-x86_64-unknown-linux-musl/xwin /usr/local/bin/xwin \
+    && rm -rf /tmp/xwin*
+
+RUN ln -s /cache/winsysroot /winsysroot \
+    && mkdir -p /usr/lib/llvm-${LLVM_MAJOR}/lib/clang/${LLVM_MAJOR}/lib \
+    && ln -s /cache/compiler-rt /usr/lib/llvm-${LLVM_MAJOR}/lib/clang/${LLVM_MAJOR}/lib/windows
+
+ENV PATH=/usr/lib/llvm-${LLVM_MAJOR}/bin:${PATH}
