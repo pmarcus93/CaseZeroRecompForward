@@ -5869,6 +5869,9 @@ CZ_VK_PACE_FRACTIONAL=0    the control for the fractional mode: a cap that is no
 CZ_VK_PACE_LOW_LATENCY=0   the control for the short lead (present-pacing.md §9): a frame is
                            scheduled up to two FRAMES ahead again, and a queue that forms in
                            the relative form stays. Cadence is the same in both arms.
+CZ_VK_PACE_USUAL_DELAY=0   the control for what counts as late (present-pacing.md §11): a fixed
+                           limit after the target again, not the display's usual delay.
+                           Needs VSync on: with it off no frame has a target.
 CZ_VK_PACE_STATS=1         every 1,200 presents (and at a cap change, marked partial):
                            "[pace] cap C fps on H Hz (mode): N presents, gap in refreshes:
                            1:..% 2:..% ... 6+:..% | scheduled S, rebased B, late L,

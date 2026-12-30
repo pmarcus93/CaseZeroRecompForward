@@ -393,7 +393,7 @@ Delay SimulateDelay(double fps, double hz, bool relative, bool low, double ppm,
             {
                 for (; judged < done; ++judged)
                     if (targets[judged])
-                        lead.NoteShown(LateOnDisplay(shown[judged], targets[judged], pol), pol);
+                        lead.NoteShown(lead.Late(shown[judged], targets[judged], pol), pol);
                 target = s.Next(pol, done ? shown[done - 1] : 0, now, low ? &lead : nullptr);
                 earliest = std::max(earliest, target);
             }
@@ -464,7 +464,7 @@ void HalfStepCases()
             --done;
         for (; judged < done; ++judged)
             if (targets[judged])
-                lead.NoteShown(LateOnDisplay(shown[judged], targets[judged], pol), pol);
+                lead.NoteShown(lead.Late(shown[judged], targets[judged], pol), pol);
         lead.NoteGpu(14'000'000);
         const uint64_t target = s.Next(pol, done ? shown[done - 1] : 0, now, &lead);
         const uint64_t at = std::max(target ? target + H : 0, now + 18'600'000);
@@ -524,6 +524,68 @@ void EdgeCases()
     Check(uneven < size_t(N / 100), "99% of frames held 4 refreshes");
 }
 
+// A DISPLAY THAT SHOWS EVERY FRAME ONE REFRESH AFTER ITS TARGET (an M4 Pro at 120 Hz through
+// MoltenVK, 2026-12-27), and a second one later when the target comes less than about 14.5 ms
+// after the present call. Below that about three frames in four slipped, above it none.
+// How much of the run is uneven then depends on the phase the run starts at.
+double LateByOneRefresh(bool judgeByUsual, double* addedMs)
+{
+    const uint64_t P = 33'333'333, R = 8'333'333;
+    const Policy pol = Classify(P, R, true);
+    const int N = 6000, phases = 16;
+    double worst = 0, added = 0;
+    for (int ph = 0; ph < phases; ++ph)
+    {
+        std::mt19937_64 rng(ph + 1);
+        std::normal_distribution<double> jit(0, 0.1e6);
+        std::uniform_real_distribution<double> u(0, 1);
+        Scheduler s;
+        LeadControl lead;
+        lead.judgeByUsual = judgeByUsual;
+        std::vector<uint64_t> shown, targets;
+        size_t judged = 0, uneven = 0;
+        for (int i = 0; i < N; ++i)
+        {
+            const uint64_t now = uint64_t(1e9 + double(R) * ph / phases + i * double(P) + jit(rng));
+            size_t done = shown.size();
+            while (done && shown[done - 1] > now)
+                --done;
+            for (; judged < done; ++judged)
+                if (targets[judged])
+                    lead.NoteShown(lead.Late(shown[judged], targets[judged], pol), pol);
+            lead.NoteGpu(4'500'000);
+            const uint64_t target = s.Next(pol, done ? shown[done - 1] : 0, now, &lead);
+            const uint64_t need = now + (u(rng) < 0.75 ? 14'500'000 : 11'000'000);
+            uint64_t t = (std::max(target, now) + R - 1) / R * R + R;
+            if (target < need)
+                t += R;
+            if (!shown.empty())
+                t = std::max(t, shown.back() + R);
+            if (i >= 600)
+            {
+                uneven += (t - shown.back() + R / 2) / R != 4;
+                added += double(t - now) / 1e6;
+            }
+            shown.push_back(t);
+            targets.push_back(target);
+        }
+        worst = std::max(worst, double(uneven) / (N - 600));
+    }
+    *addedMs = added / phases / (N - 600);
+    return worst;
+}
+
+void LateByOneRefreshCases()
+{
+    std::printf("30 fps on a display that shows every frame one refresh late\n");
+    double msOld = 0, msNew = 0;
+    const double old = LateByOneRefresh(false, &msOld), now = LateByOneRefresh(true, &msNew);
+    std::printf("  fixed limit: worst start %.1f%% uneven, call to display %.1f ms\n", old * 100, msOld);
+    std::printf("  usual delay: worst start %.1f%% uneven, call to display %.1f ms\n", now * 100, msNew);
+    Check(old > 0.2, "the fixed limit leaves some starts uneven (the defect)");
+    Check(now < 0.01, "judged by the usual delay, every start is even");
+}
+
 void LeadCases()
 {
     std::printf("LeadControl's margin\n");
@@ -575,6 +637,7 @@ int main()
     CadenceCases();
     RelativeCases();
     LeadCases();
+    LateByOneRefreshCases();
     HalfStepCases();
     EdgeCases();
     DelayCases();
