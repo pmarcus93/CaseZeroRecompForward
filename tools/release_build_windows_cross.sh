@@ -114,6 +114,8 @@ RUN=("${CZ_RUN[@]}" --rm ${USERNS[@]+"${USERNS[@]}"} -u "$(id -u):$(id -g)" -e H
      -v "$VOLUME:/cache" -v "$ROOT:/src"
      -v "$XENON_ROOT:/xenon:ro" -v "$XENOS_ROOT:/xenos:ro"
      -v "$XLIVE_ROOT:/xlive:ro" -v "$XLIVE_LAUNCHER_ROOT:/xlive_launcher:ro")
+# The decode check reads the game's music. --mount, for the reason below.
+[ $MODE != release ] || RUN+=(--mount "type=bind,src=$(cd "$GAME_ASSETS/game" && pwd -P),dst=/game,readonly")
 GITDIR=$(cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .)" && pwd)
 # --mount, not -v: Docker's -v parser turned this destination, ".../.git" under a folder
 # with an accented name, into ".../o" (seen 2026-12-29).
@@ -206,7 +208,7 @@ fi
 cz_progress_init "$LOGS/progress.html" "Windows cross build: CaseZeroRecompForward-windows-x86_64.zip" \
     "Image and cache volume" "Microsoft CRT and Windows SDK (xwin)" "compiler-rt for Windows" \
     "MSVC runtime DLLs" "SDL2, libcurl, Vulkan, DXC" "XenonUtils, fmt, xxhash" "ffmpeg (XMA only, LGPL)" \
-    "Regenerate ppc/ (XenonRecomp)" "Configure the runtime" "Build cz_runtime.exe" \
+    "ffmpeg decodes the game's music" "Regenerate ppc/ (XenonRecomp)" "Configure the runtime" "Build cz_runtime.exe" \
     "Check the exe's version" "Stage, check and zip" "The zip"
 trap cz_progress_done EXIT
 cz_step "Image and cache volume" step_image
@@ -216,6 +218,7 @@ cz_step "MSVC runtime DLLs" in_image redist
 cz_step "SDL2, libcurl, Vulkan, DXC" in_image deps
 cz_step "XenonUtils, fmt, xxhash" in_image xenon
 cz_step "ffmpeg (XMA only, LGPL)" in_image ffmpeg
+cz_step "ffmpeg decodes the game's music" in_image ffmpeg_decode
 cz_step "Regenerate ppc/ (XenonRecomp)" step_ppc
 cz_step "Configure the runtime" step_configure
 cz_step "Build cz_runtime.exe" in_image build

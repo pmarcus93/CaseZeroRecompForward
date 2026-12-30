@@ -11,6 +11,7 @@
 #   /src      the repository                      /cache    the named cache volume
 #   /xenon    XenonRecomp (read-only)             /xenos    XenosRecomp (read-only)
 #   /xlive    XenonLive (read-only)               /xlive_launcher  XenonLive_Launcher (read-only)
+#   /game     the unpacked game (read-only, a release run only)
 # Every download is pinned by SHA-256, and every step that is done already says so and
 # returns, so a rerun costs what changed.
 #
@@ -56,8 +57,8 @@ VULKAN_DEF_SHA256=9ba339b7f5ee2df28487698a6840ecf095fac58b415c2c89ad9f161e9d3163
 FFMPEG_VERSION=8.1.2
 FFMPEG_SHA256=464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
 SDL2_DIR=$DEPS/SDL2-$SDL2_VERSION
-# One build tree per checkout. Every checkout is mounted at /src, and Ninja rebuilds a file
 VULKAN_DIR=$DEPS/vulkan-$VULKAN_VERSION
+# One build tree per checkout. Every checkout is mounted at /src, and Ninja rebuilds a file
 # only when it is NEWER than its object: after another checkout's build, a file that differs
 # but is older would keep the other checkout's object, under this checkout's build string
 # (tried 2026-12-29: "ninja: no work to do"). The driver names each by its host path. The
@@ -109,7 +110,6 @@ wine_skipped() {
     echo "SKIPPED (CZ_WINE=0): $1. The run on a Windows PC still has to pass."
 }
 
-# ---- the toolchain: Microsoft's CRT and SDK, compiler-rt, the redistributable ----------
 # What every object is made with: the compiler, the flags in the toolchain file, and the CRT
 # and SDK. Ninja tracks none of the three.
 toolchain_id() {
@@ -131,6 +131,7 @@ own_tree() {
     echo "$id" > "$1/.cz-toolchain"
 }
 
+# ---- the toolchain: Microsoft's CRT and SDK, compiler-rt, the redistributable ----------
 
 # xwin downloads the CRT and SDK from Microsoft's own package manifest. The driver asks
 # for CZ_ACCEPT_MS_LICENSE=1 before it gets here. --preserve-ms-arch-notation keeps
@@ -272,8 +273,8 @@ step_deps() {
 step_xenon() {
     local b=$XENON_BUILD lib
     echo "XenonRecomp: $(git -C /xenon log --oneline -1 2>/dev/null || echo "(no git history)")"
-    [ -f "$b/build.ninja" ] || cmake -S /xenon -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     own_tree "$b"
+    [ -f "$b/build.ninja" ] || cmake -S /xenon -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$HERE/clang-cl.cmake"
     cmake --build "$b" --target XenonUtils fmt xxhash
     # Each a COFF archive for x64; the C++ two must carry the /MD mark lld-link compares
@@ -323,10 +324,44 @@ step_ffmpeg() {
     echo "OK: XMA only, LGPL, and the 14 functions the runtime calls are exported"
 }
 
+# The decoder at work: the game's own music through the runtime's decoder and the DLLs the zip
+# ships, under Wine, against the same ffmpeg source built for Linux (xma_probe/). The packets
+# come from the unpacked game (/game) and are never written outside this container.
+step_ffmpeg_decode() {
+    wine_skipped "the ffmpeg decode check" && return 0
+    local ref=$DEPS/ffmpeg-reference b=$CACHE/xma-probe-build t=/tmp/xma stamp src=$HERE/xma_probe f
+    stamp="$FFMPEG_VERSION $(sha256sum "$ROOT/tools/build_ffmpeg_lgpl.sh" | cut -c1-16) $(clang --version | sed -n 1p)"
+    if [ "$(cat "$ref/.cz-stamp" 2>/dev/null)" != "$stamp" ]; then
+        echo "building the Linux reference"
+        # The image has clang and no gcc, the name configure asks for on Linux.
+        mkdir -p /tmp/cc "$CACHE/ffmpeg-reference-work"
+        ln -sf "$(command -v clang)" /tmp/cc/gcc
+        cp -n "$DL/ffmpeg-$FFMPEG_VERSION.tar.xz" "$CACHE/ffmpeg-reference-work/" 2>/dev/null || true
+        PATH=/tmp/cc:$PATH CZ_FFMPEG_WORK=$CACHE/ffmpeg-reference-work bash "$ROOT/tools/build_ffmpeg_lgpl.sh" "$ref"
+        echo "$stamp" > "$ref/.cz-stamp"
+    fi
+    rm -rf "$b" "$t" && mkdir -p "$t"
+    cmake -S "$src" -B "$b/windows" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_TOOLCHAIN_FILE="$HERE/clang-cl.cmake" -DCZ_FFMPEG_PREFIX="$DEPS/ffmpeg-lgpl"
+    cmake --build "$b/windows"
+    cmake -S "$src" -B "$b/linux" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CXX_COMPILER=clang++ -DCZ_FFMPEG_PREFIX="$ref"
+    cmake --build "$b/linux"
+    python3 "$ROOT/tools/big_list.py" --extract PressStartPrologue.xma --out "$t" /game/data/audio/music.big
+    f=$(find "$t" -name '*PressStartPrologue.xma')
+    [ -f "$f" ] || fail "no PressStartPrologue.xma in the game's music.big"
+    LD_LIBRARY_PATH=$ref/lib "$b/linux/xma_probe" "$f" "$t/reference.f32"
+    cp "$DEPS/ffmpeg-lgpl/bin/"av*.dll "$CACHE/redist/"*.dll "$b/windows/"
+    start_xvfb
+    (cd "$b/windows" && wine ./xma_probe.exe "Z:$f" "Z:$t/windows.f32")
+    python3 "$src/compare.py" "$t/windows.f32" "$t/reference.f32"
+}
+
 # ---- the runtime ---------------------------------------------------------------------------
 
 # releasing.md's Windows configure line, with each prefix where the cross build put it.
 step_configure() {
+    own_tree "$RUNTIME_BUILD"
     cmake -S "$ROOT/runtime" -B "$RUNTIME_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$HERE/clang-cl.cmake" \
         -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
@@ -361,7 +396,6 @@ step_check() {
     echo "ProductVersion: $v (VERSION: $version), $(($(stat -c %s "$exe") / 1048576)) MB"
     [ "$v" = "$version" ] || fail "the version block does not match VERSION"
 }
-    own_tree "$RUNTIME_BUILD"
 
 # The PowerShell packager's twin. It runs --smoke on the staged exe under Wine itself.
 step_package() {
@@ -413,6 +447,6 @@ step_deps_probe() {
 }
 
 case ${1:-} in
-    xwin|compiler_rt|redist|deps|xenon|ffmpeg|configure|build|check|package|probe|deps_probe) "step_$1" ;;
+    xwin|compiler_rt|redist|deps|xenon|ffmpeg|ffmpeg_decode|configure|build|check|package|probe|deps_probe) "step_$1" ;;
     *) fail "unknown step '${1:-}'" ;;
 esac
