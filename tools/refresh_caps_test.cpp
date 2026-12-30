@@ -10,6 +10,7 @@
 
 #include "refresh_caps.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -64,8 +65,43 @@ int main()
     Check(true, "every rung's saved value snaps back to itself");
 
     std::printf("Vblank period (two vblanks a frame)\n");
-    Check(VblankUs(Ns(144), 2) == 6944, "144 Hz /2 (72 fps): 6944 us");
-    Check(VblankUs(Ns(60), 1) == 8333, "60 Hz /1: 8333 us");
+    Check(VblankNs(Ns(144), 2) == Ns(144), "144 Hz /2 (72 fps): one refresh");
+    Check(VblankNs(Ns(60), 1) == (Ns(60) + 1) / 2, "60 Hz /1: half a refresh");
+    // The cap must keep step with the screen: how far it walks off in an hour of frames.
+    double worst = 0;
+    for (double hz : { 60.0, 59.94, 75.0, 90.0, 119.88, 120.0, 143.86, 144.0, 165.0, 240.0 })
+        for (int n : Divisors(Ns(hz)))
+        {
+            const double off = std::fabs(double(2 * VblankNs(Ns(hz), n)) - double(Ns(hz)) * n);
+            worst = std::max(worst, off * CapFps(Ns(hz), n) * 3600 / double(Ns(hz)));
+        }
+    Check(worst < 0.25, "every cap stays within a quarter of a refresh over an hour");
+
+    std::printf("The screen's real period\n");
+    for (double ppm : { 0.0, 6.8, -40.0, 120.0 })
+        for (double hz : { 75.0, 144.0 })
+        {
+            RefreshMeter meter;
+            const double real = double(Ns(hz)) * (1 + ppm * 1e-6);
+            double at = 1e12;
+            uint64_t got = 0;
+            for (int i = 0; i < 6000; ++i)
+            {
+                at += real * (i % 500 == 3 ? 3 : 2);              // a frame late now and then
+                const double jitter = ((i * 7919) % 5 - 2) * 1000.0;   // +-2 us
+                if (const uint64_t ns = meter.Next(uint64_t(at + jitter), Ns(hz)))
+                    got = ns;
+            }
+            Check(got && std::fabs(double(got) / real - 1) < 1.5e-6,
+                  Label(hz) + " Hz, " + Label(ppm) + " ppm off: measured to 1.5 ppm");
+        }
+    {
+        RefreshMeter meter;
+        uint64_t got = 0, at = 1'000'000'000;
+        for (int i = 0; i < 6000; ++i)
+            got |= meter.Next(at += Ns(144) * 2 + (i * 7919) % 2'000'000, Ns(144));
+        Check(!got, "times that are not on the screen's refreshes measure nothing");
+    }
 
     std::printf("Menu\n");
     Check(Step(0, Ns(144), +1, false) == 21, "OFF -> 21 (20.57) on 144 Hz");

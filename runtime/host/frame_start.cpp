@@ -123,8 +123,11 @@ void Wait(uint64_t periodNs)
     {
         std::lock_guard<std::mutex> lock(g_m);
         const int64_t period = int64_t(periodNs);
-        if (period != g_period)
+        // The cap following the screen (Vd_RefreshMeasured) moves it by parts per million: the
+        // lead learnt so far still holds.
+        if (std::abs(period - g_period) * 1000 > g_period)
             Restart(period);
+        g_period = period;
         g_waited[g_next % 16] = 0;
         // Nothing released for a while: a load, or a screen that does not swap.
         if (!period || !g_next || !g_released || now - g_releasedAt > period * kMaxPeriods)

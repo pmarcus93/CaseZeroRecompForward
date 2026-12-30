@@ -40,9 +40,41 @@ int Snap(int savedFps, uint64_t refreshNs)
     return best;
 }
 
-int VblankUs(uint64_t refreshNs, int n)
+uint64_t VblankNs(uint64_t refreshNs, int n)
 {
-    return int(std::llround(double(refreshNs) * n / 2000.0));
+    return (refreshNs * uint64_t(n) + 1) / 2;
+}
+
+uint64_t RefreshMeter::Next(uint64_t shownNs, uint64_t nominalNs)
+{
+    constexpr uint64_t kWindowNs = 10'000'000'000;
+    if (nominalNs != m_nominal)
+        Reset();
+    m_nominal = nominalNs;
+    if (!nominalNs)
+        return 0;
+    const double r = double(nominalNs);
+    const double gap = m_last && shownNs > m_last ? double(shownNs - m_last) : 0;
+    const double held = std::round(gap / r);
+    m_last = shownNs;
+    if (held < 1 || held > 64 || std::fabs(gap - held * r) > r * 0.02)
+    {
+        m_first = shownNs;
+        m_refreshes = 0;
+        return 0;
+    }
+    m_refreshes += uint64_t(held);
+    if (shownNs - m_first < kWindowNs)
+        return 0;
+    const double period = double(shownNs - m_first) / double(m_refreshes);
+    const double before = m_window;
+    m_window = period;
+    m_first = shownNs;
+    m_refreshes = 0;
+    // One late timestamp at either end would move a single window, so two must agree.
+    if (std::fabs(period / r - 1) > 1e-3 || std::fabs(period - before) > r * 3e-6)
+        return 0;
+    return uint64_t(std::llround((period + before) / 2));
 }
 
 std::string Label(double fps)

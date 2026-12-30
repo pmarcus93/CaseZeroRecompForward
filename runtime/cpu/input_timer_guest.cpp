@@ -38,8 +38,8 @@ constexpr uint32_t kFrameCounter = 2896;
 PPC_FUNC(sub_825D2610)
 {
     // The cap is two of our vblanks (gpu/vd.cpp); without one they come every millisecond.
-    const int vblankUs = Vd_VblankPeriodUs();
-    FrameStart::Wait(vblankUs > 1000 ? uint64_t(vblankUs) * 2000 : 0);
+    const uint64_t vblankNs = Vd_VblankPeriodNs();
+    FrameStart::Wait(vblankNs > 1'000'000 ? vblankNs * 2 : 0);
     __imp__sub_825D2610(ctx, base);
 }
 
