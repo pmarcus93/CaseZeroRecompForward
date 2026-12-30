@@ -520,6 +520,7 @@ add_executable(cz_runtime
     host/first_run.cpp               # release A.2: what is missing, where it goes
     host/file_picker.cpp             # the launcher's Browse: the system's open-file window (macOS: file_picker_mac.mm)
     host/prepare.cpp                 # --prepare: the first-run setup with no window
+    host/recomp_achievements.cpp     # the title's achievements, passed on to RecompLauncher
     host/package_install.cpp         # the launcher's install: find, check, copy, unpack
     host/stfs_extract.cpp            # release E (§2.3 step 2): the in-process unpack
     host/overlay_gen.cpp             # release-github §0: first-run overlay generation
@@ -965,6 +966,25 @@ set_source_files_properties(thirdparty/miniz/miniz.c PROPERTIES COMPILE_OPTIONS 
 target_compile_definitions(cz_runtime PRIVATE MINIZ_NO_ARCHIVE_APIS MINIZ_NO_ARCHIVE_WRITING_APIS
     MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
 
+# Recomp Achievements (thirdparty/rl_achievements): how host/recomp_achievements.cpp talks to
+# RecompLauncher. A library of its own, so its include paths and its warnings stay out of ours.
+file(GLOB CZ_RL_ACH_RULES
+    thirdparty/rl_achievements/third_party/rcheevos/src/runtime/*.c
+    thirdparty/rl_achievements/third_party/rcheevos/src/util/*.c)
+add_library(rl_achievements STATIC
+    thirdparty/rl_achievements/src/rl_achievements.c
+    thirdparty/rl_achievements/src/rl_ra.c               # RetroAchievements: empty calls, it is off
+    thirdparty/rl_achievements/third_party/cjson/cJSON.c
+    ${CZ_RL_ACH_RULES})
+target_include_directories(rl_achievements
+    PUBLIC thirdparty/rl_achievements/include
+    PRIVATE thirdparty/rl_achievements/third_party/rcheevos/include
+            thirdparty/rl_achievements/third_party/rcheevos/src
+            thirdparty/rl_achievements/third_party/cjson)
+target_compile_definitions(rl_achievements PRIVATE RC_DISABLE_LUA)
+target_compile_options(rl_achievements PRIVATE -w)
+target_link_libraries(cz_runtime PRIVATE rl_achievements)
+
 # THE VERSION (host/project_version.h). The number is the VERSION file's, which the
 # packaging scripts read as well. The build string is `git describe`: the tag at HEAD, or
 # the nearest tag plus the distance and the short hash for a build between tags, "-dirty"
@@ -1016,6 +1036,14 @@ add_executable(shown_frames_test
     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/shown_frames_test.cpp
     host/shown_frames.cpp)
 target_include_directories(shown_frames_test PRIVATE host)
+
+# THE ACHIEVEMENTS' CHECK (tools/recomp_achievements_test.cpp): what RecompLauncher is told, and
+# that an old achievement is not told as a new one. Exit 1 = a prediction failed.
+add_executable(recomp_achievements_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/recomp_achievements_test.cpp
+    host/recomp_achievements.cpp)
+target_include_directories(recomp_achievements_test PRIVATE host)
+target_link_libraries(recomp_achievements_test PRIVATE rl_achievements)
 
 # THE REFRESH-AWARE CAPS' CHECK (tools/refresh_caps_test.cpp): the rung lists, the snap
 # and the menu stepping. Exit 1 = a prediction failed.

@@ -83,6 +83,7 @@
 
 #include "../cpu/guest_thread.h"
 #include "../host/host_paths.h"
+#include "../host/recomp_achievements.h"
 #include "guestcall.h"
 #include "heap.h"
 #include "klog.h"
@@ -902,6 +903,8 @@ static void XamContentCreateInternal_x(PPCContext& ctx, uint8_t* base)
     KCALL("XamContentCreateInternal");
     ctx.r3.u64 = MountContent(base, "XamContentCreateInternal", ctx.r3.u32, ctx.r4.u32,
                               ctx.r5.u32, ctx.r6.u32, ctx.r7.u32, /*overlapped=*/0);
+    if (ctx.r3.u32 == 0)
+        RecompAchievements::SaveLoaded();
 }
 
 // XamContentClose(rootName, overlapped) — A3: `(8209089C(save), 00000000)`, and Xenia

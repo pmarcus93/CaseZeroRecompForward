@@ -55,6 +55,7 @@ stand as written and must be revisited BEFORE the first line is copied.
 | **UnleashedRecomp** (hedge-dev) | **GPLv3** | **Architecture and findings only. No code copied, and none may be** — see above. Structural reference; port the method, write our own. |
 | **Xenia** (Ben Vanik) | **BSD 3-Clause** | The packed-mip layout rule (`PackedLevelOffset`, `runtime/gpu/vk_renderer.cpp`) follows its `GetPackedMipOffset`. The notice is `tools/licenses/LICENSE.XENIA.txt` and is in every download. |
 | **Dear ImGui** 1.93.1 (Omar Cornut) | **MIT** | Vendored in `runtime/thirdparty/imgui`, with the one change its `README.CZ.md` describes. Draws the performance panel (F6) and the live tuning panel (F5, development). The parts it carries are stb (MIT or public domain) and the ProggyClean and ProggyForever fonts (MIT). The notices are `runtime/thirdparty/imgui/LICENSE.txt` and `LICENSE-PARTS.txt`, together in every download. |
+| **Recomp Achievements** (Ripalda) | **Recomp Achievements License 1.1** | Vendored unchanged in `runtime/thirdparty/rl_achievements` (its `README.CZ.md` says what is left out). Tells RecompLauncher which achievements were earned. Free to use and ship in any game, under any licence the game likes. It carries rcheevos and cJSON (both MIT). The three notices are together in every download. |
 | **plume** (the RHI UnleashedRecomp renders through) | **MIT — licence VERIFIED** (recorded in CLAUDE.md) | Not vendored. MIT, so it carries no copyleft obligation if adopted. |
 
 ### Used, and NOT part of this repository
