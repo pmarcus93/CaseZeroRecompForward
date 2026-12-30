@@ -98,6 +98,26 @@
 > - **podman could not write** to the checkout as `-u uid:gid` without `--userns=keep-id`.
 >   Fixed, not tried: this machine has Docker only.
 
+> **The Mac run, and a second review (2026-12-29).** On an M4 Pro with Docker Desktop, both
+> probes and a full `release` run pass, Wine under Rosetta included: about 21 minutes from
+> nothing on 3 cores, 10 of them the compile. The review found five more defects, each fixed in its own
+> commit:
+> - **`release_build_all.sh` emptied `CZ_RELEASE_DIR`**, whatever else it held. It now removes
+>   only an older run's archives.
+> - **The packager had its own copy of the SDL2 and curl versions**, so a new pin would have
+>   shipped the old DLLs. `steps.sh` passes the folders.
+> - **A new Vulkan pin was ignored** where an older one was laid out. The folder is now named by
+>   its version.
+> - **A new compiler left old objects in place.** Each build tree records its toolchain and is
+>   started again when that changes.
+> - **ffmpeg had never decoded anything.** `xma_probe` runs the runtime's decoder on the game's
+>   music under Wine and compares it with a Linux build of the same source: 256 packets, none
+>   refused, largest difference 1.5e-08.
+>
+> `CZ_CMAKE_ARGS` passes options to the runtime's configure, such as `-DCZ_PPC_PLAIN=OFF`.
+> **Open:** the first tester on Windows reported what looked like a freeze at the Blue Castle and
+> Dolby logos. The cause is not known, and no log has been seen yet.
+
 The rest of this section is the plan as written. Each phase
 > ends with an exit check; a phase is done when its check has been seen to pass, not when
 > its commands ran without error text (`windows-build-setup.md`, the `>nul` trap).
