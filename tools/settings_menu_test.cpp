@@ -292,6 +292,11 @@ static void Values()
               std::string(RowName(row)) + ": reset returns to " + before);
     }
 
+    Load("");
+    Check(Settings_Defaults().metalfx == 0 && !Settings_MetalFx(), "MetalFX starts off");
+    Load("metalfx=1\n");
+    Check(Settings_MetalFx(), "a saved ON wins over the default");
+
     // A player's own file comes back byte for byte.
     Load("display_mode=1\nres_w=2560\nres_h=1080\nvsync=1\nshadow_tier=1\nmsaa=4\nfps_cap=75\n"
          "fov=-3\nexposure_x10=10\ncrowd_lod_x10=5\nworld_lod_x10=15\nshadow_bias_x100=100\n"

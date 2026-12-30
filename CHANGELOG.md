@@ -4,6 +4,10 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+- On Mac, MetalFX upscaling is off by default again. In Case West, on a 5K screen with an M4 Pro, it
+  takes about 3 ms of every frame, enough to make a crowd uneven at 72 fps and 2560x1440. It works the same
+  way here. If your settings were already saved, yours stays as it is: turn it off if crowds stutter, or
+  keep it and choose a lower resolution.
 - Fixed: the game drew the inside of objects as well as their outside, which could make some of them
   flicker.
 - On 16:10 screens such as the Steam Deck's, cutscenes no longer lose a tenth of their width. They

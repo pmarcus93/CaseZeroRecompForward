@@ -80,12 +80,11 @@ struct State
     // per-cascade shadow depth bias; 100 is the title's own. 25 everywhere, the Deck
     // included: it changes one multiply per constant copy and costs nothing.
     int shadowBiasX100 = 25;
-#if defined(__APPLE__) && !defined(CZ_IOS_DEFAULTS)
-    int metalfx = 1;            // macOS: 0 off, 1 on. On from v1.6.1; it does nothing
-                                // while the window is no larger than the resolution
-#else
-    int metalfx = 0;            // no row off a Mac, and off on an iPad
-#endif
+    // METALFX (macOS): 0 off, 1 on. It was on in v1.6.1. OFF BY DEFAULT: measured in
+    // Case West, filling a 5120x2880 screen on an M4 Pro takes 2.3 to 3 ms of every frame, whatever
+    // the resolution, and at 2560x1440 that is what a crowd at 72 fps has to spare. A saved
+    // setting is kept.
+    int metalfx = 0;
     int mouseSens = 5;          // 1..10, the panel's MOUSE SENS row. The mouse
                                 // CAMERA itself is always on now (settings.h).
     bool quickCamera = false;   // the stick camera at any frame rate as quick as at 60 fps
