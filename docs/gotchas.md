@@ -7440,3 +7440,11 @@ From phase C part 18 (the frame rate — and none of it was work):
     builds keep `-g`; its reason was wrong. Compare two builds only with the same debug flags,
     and compare the objects before calling a debug flag free. (Case Zero, 2026-12-29,
     `docs/build-speed.md`.)
+655. **A REGISTER THAT NEVER CHANGES MAY BE THE WRONG REGISTER.** The renderer set no culling, and a
+    census backed that: PA_SU_SC_MODE_CNTL read 00080008 on every draw. That was 0x2280, a point
+    size. The mode register is 0x2205, which our map called a blend control, and over half of the
+    polygon draws ask for a side to be culled. In Case West the undrawn inside of a box on a shelf
+    was drawn, in the same place as its outside, and the two flickered. The Fable 2 port had read
+    0x2205 all along and a comment here argued it was wrong. Before a constant value retires a
+    feature, find a draw where it must differ, or read the neighbours and see which one moves.
+    (Case Zero and Case West, 2026-12-29.)

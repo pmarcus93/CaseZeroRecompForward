@@ -14,6 +14,7 @@ This is the current open backlog. Closed, superseded and settled items are index
 |---|---|---|---|
 | 0zk(b) | macOS frame rate on an M1 (~40 fps at 1440x900, MSAA 2x) | never re-measured on an M1; the M4 Pro runs the crowd at ~8 ms | `macos-build-setup.md`, issue #7 |
 | 0zj | the "LAS VEGAS 46" sign shows holes while the camera moves | parked; next step a draw-ID F9 of a bad frame | `las-vegas-sign-holes.md`, issue #6 |
+| 0zl | the shipped `prewarm.keys` was made without the culling bits, so it misses many pipelines (it held 180 of the 180 the safe house route used, now 111 of 241) | make a new one from a playthrough before the next release | gotcha 655 |
 | 0zi | props and sign lettering pop at streaming boundaries | never compared at WORLD DETAIL 1.0 | `lod-and-quality-options.md` §5, issue #5 |
 | 0ze | co-op guest arrives unloaded; the repair is a backstop, nothing upstream asks for his files | cure open | `coop-plan.md` Part 13, issue #11 |
 | 0zc | highlights measure ~half the brightness the engine expects | open | `lighting-plan-part120.md`, `phase5-notes.md` §6fc/§6fe, issue #9 |
@@ -29,6 +30,9 @@ This is the current open backlog. Closed, superseded and settled items are index
 | 0af | AMD in-game black square, clears on a compositor event | AMD only | "Item 0af" below |
 | 0aa #4 | audio off in the last cutscenes (one report) | parked, awaiting a player log | "Item 0aa" below |
 | 0aa #5 | chainsaw dismemberment "not working properly" | engine-side, also in Case West | "Item 0aa" below |
+
+Items 0zj and 0z(b) were last seen while both sides of every polygon were drawn (gotcha 655). Look at them again
+before working on either.
 
 Open items with no entry in this file (macOS notarisation, issues #3, #4, #13, #15, #16,
 #18, the performance to-do, the texture-memo soak) are listed in `final-state.md` §3.

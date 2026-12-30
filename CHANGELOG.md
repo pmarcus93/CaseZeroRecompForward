@@ -4,6 +4,9 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+- Fixed: the game drew the inside of objects as well as their outside, which could make some of them
+  flicker.
+
 ## [1.6.1] - 2026-12-30
 
 For Windows, macOS, Linux and the Steam Deck.
