@@ -19,10 +19,12 @@
 # The text files it writes match what Windows PowerShell 5.1 writes: CRLF line ends, a
 # final CRLF, and a UTF-8 BOM on THIRD_PARTY.md (Set-Content -Encoding utf8 adds one).
 #
-# Paths come from the environment, defaulting to the container's mounts:
+# Paths come from the environment, defaulting to the container's mounts. The two whose
+# folder names hold a version have no default: a copy of the version here once would have
+# shipped the old DLL after steps.sh moved to a new one.
 #   CZ_PKG_BUILD   /cache/runtime-build-<id>     CZ_PKG_OUT     /src/dist-wincross
-#   CZ_PKG_SDL2    /cache/deps/SDL2-2.32.10      CZ_PKG_FFMPEG  /cache/deps/ffmpeg-lgpl
-#   CZ_PKG_DXC     /cache/deps/dxc               CZ_PKG_CURL    /cache/deps/curl-8.24.0_4-win64-mingw
+#   CZ_PKG_SDL2    required                      CZ_PKG_FFMPEG  /cache/deps/ffmpeg-lgpl
+#   CZ_PKG_DXC     /cache/deps/dxc               CZ_PKG_CURL    required
 #   CZ_PKG_REDIST  /cache/redist                 WINEPREFIX     /cache/home/wine
 #   CZ_PKG_NO_WINE=1   skip the --smoke run under Wine
 set -euo pipefail
@@ -30,10 +32,10 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=${CZ_PKG_BUILD:-/cache/runtime-build-${CZ_CHECKOUT_ID:?set by tools/release_build_windows_cross.sh}}
 OUT=${CZ_PKG_OUT:-$ROOT/dist-wincross}
-SDL2=${CZ_PKG_SDL2:-/cache/deps/SDL2-2.32.10}
+SDL2=${CZ_PKG_SDL2:?set by steps.sh, which pins the version}
 FFMPEG=${CZ_PKG_FFMPEG:-/cache/deps/ffmpeg-lgpl}
 DXC=${CZ_PKG_DXC:-/cache/deps/dxc}
-CURL=${CZ_PKG_CURL:-/cache/deps/curl-8.24.0_4-win64-mingw}
+CURL=${CZ_PKG_CURL:?set by steps.sh, which pins the version}
 REDIST=${CZ_PKG_REDIST:-/cache/redist}
 export WINEPREFIX=${WINEPREFIX:-/cache/home/wine}
 NAME=CaseZeroRecompForward

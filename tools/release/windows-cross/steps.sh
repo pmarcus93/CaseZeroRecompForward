@@ -309,7 +309,7 @@ step_configure() {
         -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
         -DXENON_ROOT=/xenon -DXENON_BUILD="$XENON_BUILD" -DXENOS_ROOT=/xenos \
         -DXLIVE_ROOT=/xlive -DXLIVE_LAUNCHER_ROOT=/xlive_launcher \
-        -DCMAKE_PREFIX_PATH="$SDL2_DIR" -DCZ_SDL2_PREFIX="$SDL2_DIR" \
+        -DCMAKE_PREFIX_PATH="$SDL2_DIR" -DCZ_SDL2_PREFIX="$SDL2_DIR" -DSDL2_DIR="$SDL2_DIR/cmake" \
         -DCZ_FFMPEG_PREFIX="$DEPS/ffmpeg-lgpl" \
         -DVulkan_INCLUDE_DIR="$DEPS/vulkan/include" -DVulkan_LIBRARY="$DEPS/vulkan/lib/vulkan-1.lib" \
         -DCURL_INCLUDE_DIR="$CURL_DIR/include" -DCURL_LIBRARY="$CURL_DIR/lib/libcurl.dll.a" \
@@ -342,7 +342,7 @@ step_check() {
 # The PowerShell packager's twin. It runs --smoke on the staged exe under Wine itself.
 step_package() {
     if [ "$WINE_ON" = 0 ]; then export CZ_PKG_NO_WINE=1; else start_xvfb; fi
-    bash "$ROOT/tools/release_package_windows_cross.sh"
+    CZ_PKG_SDL2="$SDL2_DIR" CZ_PKG_CURL="$CURL_DIR" bash "$ROOT/tools/release_package_windows_cross.sh"
 }
 
 # ---- the probes (`probe`): what the toolchain and the dependencies can do -----------------
