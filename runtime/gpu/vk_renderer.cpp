@@ -35231,6 +35231,10 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
                         (unsigned long long)pres.pixelFrame);
         }
         Host_PresentPixels(px, width1, height1);
+        // PresentSwapchain writes the memory line on its own path. Without this one, a run on
+        // SDL's dummy display (no window, for tests) says nothing about memory.
+        if (!R->wantSwapchain)
+            LogMemory();
         // The bug-report capture's frame(s), copied out of the readback here (the slot
         // is reused next frame); a no-op unless a capture is waiting for pixels.
         BugReport_OfferPixels(px, width1, height1, pres.frame);
