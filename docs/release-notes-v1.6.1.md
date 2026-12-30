@@ -21,6 +21,10 @@ fine. If something goes wrong, use
 [v1.5.1](https://github.com/pmarcus93/CaseZeroRecompForward/releases/tag/v1.5.1) and send me
 `cz_runtime.log`.
 
+Microsoft's antivirus may flag the Linux version as `Wacatac`. I believe this is a false alarm:
+it is an automatic guess, and no other antivirus on VirusTotal flagged the AppImage. You can
+compare your download with `SHA256SUMS`.
+
 ## What is new since v1.5.1
 
 - With a frame cap on, the game reacts sooner to the controller, mouse and keyboard. I have
