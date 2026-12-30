@@ -98,3 +98,9 @@ release are in [`../CHANGELOG.md`](../CHANGELOG.md).
   were retired, and the fix is on `master` (`input-latency.md`).
 - Both sides of every polygon were drawn, because culling was read from the wrong register
   (gotcha 655). Found as a flicker in Case West.
+- A vertex stream rewritten in back-to-back frames would have been overwritten while the GPU could
+  still read it, with three frames in flight (macOS without a frame cap). Preventive: the title
+  rewrites its streams every second frame, so two slots held in three crowd runs (807,000
+  rewrites, none unsafe; one slot gave 229,000 unsafe of 242,000). There is now one slot per
+  frame in flight (`PersistEntry::alt`). From Case West `384fc1d`. The baked ray tracing meshes
+  (`Blas::bakeAddr`) still have two slots, and this was not tested there.
