@@ -39,6 +39,8 @@
 #   CZ_GAME_ASSETS     an assets/ folder with the unpacked game, for a worktree that has none
 #   CZ_WINE=0          skip the Wine runs
 #   CZ_RUNTIME_CLEAN=1 clean the runtime's build directory first
+#   CZ_CMAKE_ARGS      more options for the runtime's configure, split at spaces, such as
+#                      -DCZ_PPC_PLAIN=OFF. The build tree remembers them: pass =ON to go back
 #   CZ_WINCROSS_VOLUME the cache volume (default cz-wincross)
 #   CZ_CONTAINER, CZ_CONTAINER_CPUS                              tools/release/container.sh
 #
@@ -107,6 +109,7 @@ path_id() { printf '%s' "$1" | { sha256sum 2>/dev/null || shasum -a 256; } | cut
 RUN=("${CZ_RUN[@]}" --rm ${USERNS[@]+"${USERNS[@]}"} -u "$(id -u):$(id -g)" -e HOME=/cache/home
      -e CZ_CHECKOUT_ID="$(path_id "$ROOT")" -e CZ_XENON_ID="$(path_id "$XENON_ROOT")"
      -e CZ_WINE="${CZ_WINE:-1}" -e CZ_RUNTIME_CLEAN="${CZ_RUNTIME_CLEAN:-}"
+     -e CZ_CMAKE_ARGS="${CZ_CMAKE_ARGS:-}"
      -e CCACHE_DIR=/cache/ccache -e CCACHE_MAXSIZE=20G -e CCACHE_BASEDIR=/src
      -v "$VOLUME:/cache" -v "$ROOT:/src"
      -v "$XENON_ROOT:/xenon:ro" -v "$XENOS_ROOT:/xenos:ro"

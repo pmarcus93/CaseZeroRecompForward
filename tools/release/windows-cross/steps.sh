@@ -313,7 +313,7 @@ step_configure() {
         -DCZ_FFMPEG_PREFIX="$DEPS/ffmpeg-lgpl" \
         -DVulkan_INCLUDE_DIR="$DEPS/vulkan/include" -DVulkan_LIBRARY="$DEPS/vulkan/lib/vulkan-1.lib" \
         -DCURL_INCLUDE_DIR="$CURL_DIR/include" -DCURL_LIBRARY="$CURL_DIR/lib/libcurl.dll.a" \
-        -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF
+        -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF ${CZ_CMAKE_ARGS:-}
 }
 
 # -k 0 so one run lists every failure (windows-build-setup.md §6). Only the runtime
