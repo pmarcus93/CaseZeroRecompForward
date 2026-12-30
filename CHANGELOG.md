@@ -7,6 +7,8 @@ Releases of **Case Zero Recomp Forward**, newest first.
 - A frame cap now keeps exact step with the screen. It was a tiny bit fast, so the delay grew slowly and
   then dropped back, about every two minutes at 72 fps on a 144 Hz screen. On Mac the cap also follows the
   screen's real refresh rate, which is never quite the one the system reports.
+- Started from RecompLauncher, the game now reports its 12 achievements to it as you earn them, and
+  RecompLauncher shows them. Achievements there are still in testing. Nothing changes if you do not use it.
 - On Mac, MetalFX upscaling is off by default again. In Case West, on a 5K screen with an M4 Pro, it
   takes about 3 ms of every frame, enough to make a crowd uneven at 72 fps and 2560x1440. It works the same
   way here. If your settings were already saved, yours stays as it is: turn it off if crowds stutter, or

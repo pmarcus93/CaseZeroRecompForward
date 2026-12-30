@@ -218,6 +218,7 @@ CzPadLayout Host_PadLayout()
 #include "host_paths.h"
 #include "log_file.h"
 #include "../kernel/xlive_glue.h"
+#include "recomp_achievements.h"
 #include "../kernel/xlive_overlay_glue.h"
 #include "png_icon.h"
 #include "settings.h"
@@ -1657,6 +1658,7 @@ void Shutdown(const char* why)
     // an achievement earned in the last minute of a session is already on disk,
     // but without this it does not reach the server until the next launch.
     CzXlive_Shutdown(1500);
+    RecompAchievements::Shutdown();
     // _Exit, not exit: guest threads are still running recompiled code against guest
     // memory, and running static destructors underneath them would turn an ordinary
     // quit into a crash report about a subsystem that was working.

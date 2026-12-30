@@ -81,6 +81,7 @@ static int (*const __llvm_profile_write_file)(void) = nullptr;
 #include "host/log_file.h"
 #include "host/overlay_gen.h"
 #include "host/prepare.h"
+#include "host/recomp_achievements.h"
 #include "host/project_version.h"
 #include "host/stfs_extract.h"
 #include "host/settings.h"
@@ -1031,6 +1032,7 @@ int main(int argc, char** argv)
     // never blocks, so this costs the boot nothing whether or not the player
     // has an account or a network.
     CzXlive_Start(XexTitleId());
+    RecompAchievements::Start(ContentSettingsDir(), ProjectVersion());
     CallerLr_SelfTest();
     // The bug-report capture (F8/F9): after the account,
     // because the folder is the launcher's data dir, which libxlive resolves.

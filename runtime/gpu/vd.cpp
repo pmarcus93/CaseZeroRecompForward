@@ -43,6 +43,7 @@
 #include "../host/settings.h"
 #include "../host/refresh_caps.h"
 #include "../host/frame_start.h"
+#include "../host/recomp_achievements.h"
 #include "../host/input_timer.h"
 
 // kernel/imports.cpp — the clock sources the timestamp bundle is refreshed from.
@@ -1707,6 +1708,7 @@ PPC_FUNC(__imp__VdSwap)
     // the renderer with the frame and not beside it (host/input_timer.h). Off, the packet is
     // the one hardware gets.
     FrameStart::SwapWritten();
+    RecompAchievements::Frame();
     const uint32_t tag = InputTimer::SwapTag();
     emit(tag ? 0xC0046400 : 0xC0036400); // type3, opcode 0x64 XE_SWAP, four body dwords
     emit(0x53574150); // 'SWAP'

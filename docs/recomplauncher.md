@@ -25,6 +25,7 @@ written outside it. `{data}` in the file is `RECOMPLAUNCHER_DATA`:
 {data}/assets/                 the unpacked game, the shaders, the generated menu files
 {data}/saves/default/          the saves
 {data}/saves/cz_settings.txt   the settings
+{data}/saves/recomp_achievements.txt   the achievements earned so far
 {data}/cache/                  the pipeline caches (left out of its backups)
 {data}/xenonlive/captures/     F8/F9 bug reports
 {data}/cz_runtime.log          the log
@@ -38,6 +39,33 @@ The unpack writes `default.xex` last, so a setup stopped halfway is never taken 
 
 **Why `--play` is an argument** and not implied by `RECOMPLAUNCHER=1`: that variable is also set when
 the player skipped the setup, and then our own launcher is what installs the game.
+
+## Achievements
+
+`runtime/host/recomp_achievements.cpp` tells RecompLauncher which of the title's 12 achievements (ids
+63 to 74) were earned, through its library (`runtime/thirdparty/rl_achievements`). It hides nothing and
+draws nothing: the launcher shows the notification, and reads the names and scores from the player's copy.
+
+- **Where they come from:** the title's own `XUserWriteAchievements` (`kernel/imports.cpp`).
+- **The title repeats itself.** It remembers what it wrote only until it exits: `sub_825C3EB8` looks in a
+  list in memory that `sub_825C3F80` fills. After a restart an old achievement is written again when its
+  condition is next checked. The launcher recognises an old one only in the first 10 seconds after a load,
+  so a later one would count as Ranked. We keep the earned ids in `{data}/saves/recomp_achievements.txt`,
+  and after a load a known one is sent as `earlier`.
+- **Not covered:** a save from before this existed has no such record, so its old achievements can count as
+  Ranked once, if the title writes them more than 10 seconds after the load.
+- **Casual, not Ranked:** a session with the debug menu, debug flags, the live panel, the debug AI or
+  scripted presses.
+- **Off** unless `RL_SESSION`, `RECOMPLAUNCHER_DATA` or `RL_ACH_TEST` is set.
+
+**Tested on a Mac (2026-12-30)**, RecompLauncher 0.95 Beta 3 with this build added under Developer tools:
+building a combo weapon was recorded there as Ranked and synced. Its notification was not seen. The game
+was in fullscreen, which on a Mac is a separate Space, and the launcher's code does not ask macOS to show
+its notification there; that this is the cause was not confirmed. Loading a save was tried only against a
+stand-in launcher. Not run on Windows, Linux or a Steam Deck.
+
+To check it: `recomp_achievements_test`, or start the game with `RL_ACH_TEST=1`, which writes each message
+to `rl_achievements_test.log` instead of a launcher.
 
 ## Default settings
 

@@ -193,6 +193,7 @@ cp "$ROOT/tools/licenses/LICENSE.DXC.txt" "$STAGE/LICENSE.DXC"
 cp "$ROOT/tools/licenses/LICENSE.XENIA.txt" "$STAGE/LICENSE.XENIA"
 # Get-Content of two files piped to Set-Content: their lines, CRLF, one final CRLF.
 cat "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$ROOT/runtime/thirdparty/imgui/LICENSE-PARTS.txt" | crlf > "$STAGE/LICENSE.imgui"
+sh "$ROOT/tools/licenses/rl_achievements.sh" | crlf > "$STAGE/LICENSE.rl_achievements"
 
 # Same defaults contract as Linux: applied by main.cpp only for variables the environment
 # leaves unset.
@@ -234,6 +235,7 @@ the executable. Do not edit by hand.
 | miniz (Rich Geldreich, RAD Game Tools) | public domain / unlicense | compiled in (the PNG writer of the F8/F9 bug-report capture) |
 | Xenia (Ben Vanik) | BSD 3-Clause | the packed-mip layout rule in the renderer follows its `GetPackedMipOffset`; licence in `LICENSE.XENIA` |
 | Dear ImGui (Omar Cornut) | MIT | compiled in (the live tuning panel, for development); licence in `LICENSE.imgui` |
+| Recomp Achievements (Ripalda), with rcheevos (RetroAchievements) and cJSON (Dave Gamble) | Recomp Achievements License 1.1; MIT; MIT | compiled in (tells RecompLauncher which achievements were earned); licences in `LICENSE.rl_achievements` |
 | Vulkan loader | Apache 2.0 | NOT bundled - the GPU driver supplies it |
 | XenonLive client library (libxlive) | see the XenonLive repository | compiled in: the account, achievements, friends and co-op sessions over the XenonLive service |
 | curl (libcurl) | curl licence (MIT-style) | `libcurl-x64.dll` beside the executable (curl-for-win); its licence and those of the TLS, HTTP/2, SSH and compression libraries inside it are in `LICENSE.CURL` |

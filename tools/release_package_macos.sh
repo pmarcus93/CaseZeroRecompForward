@@ -249,6 +249,7 @@ echo "==> THIRD_PARTY.md"
     echo '| miniz | public domain / unlicense | compiled in |'
     echo '| Xenia (Ben Vanik) | BSD 3-Clause | the packed-mip layout rule in the renderer follows its `GetPackedMipOffset`; licence in `Contents/Resources/licenses/LICENSE.XENIA` in the app |'
     echo '| Dear ImGui (Omar Cornut) | MIT | compiled in (the live tuning panel, for development); licence in `Contents/Resources/licenses/LICENSE.imgui` |'
+    echo '| Recomp Achievements (Ripalda), with rcheevos (RetroAchievements) and cJSON (Dave Gamble) | Recomp Achievements License 1.1; MIT; MIT | compiled in (tells RecompLauncher which achievements were earned); licences in `Contents/Resources/licenses/LICENSE.rl_achievements` |'
     echo '| XenonLive client library (libxlive) | see the XenonLive repository | compiled in |'
     echo '| curl (libcurl) | curl licence | the copy macOS ships (`/usr/lib/libcurl.4.dylib`) |'
     echo
@@ -278,6 +279,7 @@ echo "==> THIRD_PARTY.md"
 cp "$ROOT/tools/licenses/LICENSE.XENIA.txt" "$RES/licenses/LICENSE.XENIA"
 cat "$ROOT/runtime/thirdparty/imgui/LICENSE.txt" "$ROOT/runtime/thirdparty/imgui/LICENSE-PARTS.txt" \
     > "$RES/licenses/LICENSE.imgui"
+sh "$ROOT/tools/licenses/rl_achievements.sh" > "$RES/licenses/LICENSE.rl_achievements"
 
 echo "==> ad-hoc signing (after every edit to the binaries)"
 for f in "$LIB"/*.dylib; do codesign --force --sign - --timestamp=none "$f"; done
