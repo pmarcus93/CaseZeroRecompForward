@@ -2649,7 +2649,11 @@ CZ_VK_NO_CINE_FRAMING=1  **the control arm for 16:9 cutscenes on a wide surface*
                    paired by camera direction with a 1280x720 run correlate at a median of
                    0.97 to 0.99, against 0.79 (centre crop) and 0.87 (whole frame squeezed)
                    for the control. Counter: "COMPOSITE viewproj framed at 16:9 (cutscene)".
-                   16:10 has the same crop on the other axis (the sides) and still does it
+                   16:10 had the same crop on the other axis, a tenth of the width, until
+                   2026-12-30 (from Case West `4032d38`). There row1 is multiplied by k, so the
+                   frame keeps its full width and the scene continues above and below it. At
+                   1280x800 on `701_chuck_arrives_in_town`, the central 16:9 against a 1280x720
+                   run: median 0.997 over 65 frames, 0.892 for this control
 CZ_VK_CINE_BARS=1  show those cutscenes between black bars, the central 16:9 only, in the
                    window and in every host copy of the frame. The live panel's
                    "Ultrawide cutscenes" switch does the same while playing. The comparison with
