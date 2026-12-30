@@ -57,7 +57,7 @@ constexpr uint32_t kRbBlendControl0 = 0x2201;
 // on anything, and part 39 "refuted" the foliage alpha test by reading 0x2205 across
 // 40,703 hardware draws — a measurement of the wrong register (open-items 0t).
 constexpr uint32_t kRbColorControl = 0x2202;
-constexpr uint32_t kRbBlendControl1 = 0x2205;
+// 0x2205 was also taken for RB_BLENDCONTROL1, here and in the notes below. It is PA_SU_SC_MODE_CNTL.
 constexpr uint32_t kRbBlendControl2 = 0x2209;
 constexpr uint32_t kRbBlendControl3 = 0x220D;
 constexpr uint32_t kRbColorMask = 0x2104;    // 4 bits per render target
@@ -76,7 +76,11 @@ constexpr uint32_t kRbCopyDestInfo = 0x231B;
 constexpr uint32_t kRbDepthClear = 0x231D;
 constexpr uint32_t kRbColorClear = 0x231E;
 
-constexpr uint32_t kPaSuScModeCntl = 0x2205 + 0x7B; // 0x2280: cull/front-face/fill
+// PA_SU_SC_MODE_CNTL IS 0x2205, NOT 0x2280. cull_front:1, cull_back:1 @1, face:1 @2 (1 = front is
+// clockwise), polygon offset enables @11..12. Censused in Case West over 2,000,000 polygon draws:
+// 00018004, 00018005 and 00018006 are no culling, front and back culled, and 00019804/5 are the
+// draws with a polygon offset. 0x2280 read 00080008 on every one of them: it is a point size.
+constexpr uint32_t kPaSuScModeCntl = 0x2205;
 // THE POLYGON OFFSET, and the reason it is here with a health warning rather than simply
 // used. Decals are drawn exactly coplanar with the surface they are painted on, and the
 // hardware separates them with a polygon offset; a renderer that ignores it gets
@@ -88,6 +92,7 @@ constexpr uint32_t kPaSuScModeCntl = 0x2205 + 0x7B; // 0x2280: cull/front-face/f
 // comment saying the same of itself, so this is a gap in BOTH ports rather than a
 // title-specific defect (CLAUDE.md's shared-decode table is exactly for this).
 //
+// (The enable bits are in 0x2205 after all, as Fable 2 has it: see above.)
 // **THE INDICES ARE NOT INHERITED FROM FABLE 2 AND MUST BE CENSUSED BEFORE USE.** That
 // port reads the offset ENABLE bits from `0x2205 >> 11`, and 0x2205 is RB_BLENDCONTROL1
 // in the map above — the very confusion that cost this port two parts on the alpha test

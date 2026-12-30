@@ -3775,6 +3775,11 @@ constexpr uint32_t kPassRtShadow = 1u << 1;
 // bit 2: the draw's RB_COLORCONTROL alpha-to-mask bit, honoured as Vulkan
 // alpha-to-coverage on the multisampled EDRAM (player issue #2, the hair flicker).
 constexpr uint32_t kPassAlphaToCoverage = 1u << 2;
+// bits 3..5: PA_SU_SC_MODE_CNTL's cull_front, cull_back and face, for the draws that cull.
+constexpr uint32_t kPassCullShift = 3;
+constexpr uint32_t kPassCullFront = 1u << 3;
+constexpr uint32_t kPassCullBack = 1u << 4;
+constexpr uint32_t kPassFaceClockwise = 1u << 5;
 
 struct PipelineKey
 {
@@ -15958,12 +15963,9 @@ static PipelineBuildResult BuildPipelineObject(const PipelineKey& key, const Sha
     vp.viewportCount = 1;
     vp.scissorCount = 1;
 
-    // Culling is deliberately DISABLED for now, and that is a decision rather than an
-    // omission. PA_SU_SC_MODE_CNTL's front-face bit interacts with the viewport's Y
-    // sign, and getting the combination wrong culls exactly the geometry that should
-    // be visible — which reads as "the renderer draws nothing" rather than as a
-    // winding bug. Draw both faces until there is a picture to check the winding
-    // against, then turn it on as a measured change.
+    // THE GUEST'S CULLING (PA_SU_SC_MODE_CNTL bits 0..1), honoured per draw through the key.
+    // Drawing both faces is not harmless: a prop with an inside as well as an outside has
+    // the two in the same place, and they fight for every pixel.
     VkPipelineRasterizationStateCreateInfo rs{
         VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO
     };
@@ -15994,12 +15996,13 @@ static PipelineBuildResult BuildPipelineObject(const PipelineKey& key, const Sha
         rs.depthBiasConstantFactor = konst;
         rs.depthBiasClamp = 0.0f;
     }
-    rs.cullMode = VK_CULL_MODE_NONE;
+    rs.cullMode = ((key.passFlags & kPassCullFront) ? VK_CULL_MODE_FRONT_BIT : 0) |
+                  ((key.passFlags & kPassCullBack) ? VK_CULL_MODE_BACK_BIT : 0);
     // WHICH WAY IS FRONT — ANSWERED BY EXPERIMENT IN PART 58: for this title's state
     // (Xenos FACE=0, our negative-height-viewport Y flip), Vulkan's CLOCKWISE is
-    // hardware's front. Facing's only consumer in this renderer is the TWO-SIDED
-    // STENCIL (culling is NONE above, and the title censuses su=00080008 — cull off,
-    // FACE=0 — on every draw of a frame), so the previous hardcoded CCW sat unverified
+    // hardware's front. (FACE=0 was read from the wrong register. It is 1, front is clockwise,
+    // which is what the experiment found.) Facing's only consumer then was the TWO-SIDED
+    // STENCIL, so the previous hardcoded CCW sat unverified
     // and inert from phase 5 until part 56 wired ds.front/ds.back — and then it was the
     // whole slicing see-through: the gore cap is a 6-vert quad stencil-tested EQUAL
     // against a per-piece ref that the two-sided passes WRITE (front REPLACE / back
@@ -16012,7 +16015,9 @@ static PipelineBuildResult BuildPipelineObject(const PipelineKey& key, const Sha
     // steering one bit invites the contradictory pair.
     static const bool ccwFront = EnvOn("CZ_VK_STENCIL_CCW_FRONT");
     rs.frontFace =
-        ccwFront ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+        ccwFront || ((key.passFlags & (kPassCullFront | kPassCullBack)) &&
+                     !(key.passFlags & kPassFaceClockwise))
+            ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
     rs.lineWidth = 1.0f;
 
     VkPipelineMultisampleStateCreateInfo ms{
@@ -27603,6 +27608,26 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
     }
     if (key.passFlags & kPassDrawId)
         R->drawIdActive = true;
+    // Culling is a property of polygons: points, lines and rectangles have no back.
+    {
+        static const bool noCull = EnvOn("CZ_VK_NO_CULL");
+        const uint32_t su = regs[xenos::kPaSuScModeCntl];
+        const bool polygon =
+            draw.primType == xenos::kTriangleList || draw.primType == xenos::kTriangleFan ||
+            draw.primType == xenos::kTriangleStrip || draw.primType == xenos::kQuadList;
+        if (polygon)
+            switch (su & 7)
+            {
+                case 0: case 4: COUNT("cull: polygons, both faces wanted"); break;
+                case 1: COUNT("cull: polygons, FRONT culled, face 0"); break;
+                case 2: COUNT("cull: polygons, BACK culled, face 0"); break;
+                case 5: COUNT("cull: polygons, FRONT culled, face 1"); break;
+                case 6: COUNT("cull: polygons, BACK culled, face 1"); break;
+                default: COUNT("cull: polygons, BOTH faces culled"); break;
+            }
+        if (polygon && !noCull && (su & 3))
+            key.passFlags |= (su & 7) << kPassCullShift;
+    }
     // AN ARM WITH NO COUNTER CANNOT BE SHOWN TO HAVE ENGAGED (gotcha 151). The first
     // version of this instrument had none, and its first output was read for twenty
     // minutes as if it were a map before a same-address comparison against a normal run

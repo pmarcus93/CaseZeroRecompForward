@@ -96,3 +96,5 @@ release are in [`../CHANGELOG.md`](../CHANGELOG.md).
   (`CHANGELOG.md`, `final-state.md` §0).
 - The v1.6.0 controller-sample clock regression was found before release, the tag and draft
   were retired, and the fix is on `master` (`input-latency.md`).
+- Both sides of every polygon were drawn, because culling was read from the wrong register
+  (gotcha 655). Found as a flicker in Case West.

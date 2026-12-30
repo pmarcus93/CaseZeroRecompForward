@@ -38,6 +38,8 @@ For Windows, macOS, Linux and the Steam Deck.
 - Fixed: the game could crash a few seconds after starting, as the main menu loads. The same fault
   could also damage the saved shader data, after which the game would not start again. Shader data
   saved by earlier versions is now replaced once, so a game that stopped starting should work again.
+- Fixed: the game drew the inside of objects as well as their outside, which could make some of them
+  flicker.
 
 ## [1.5.1] - 2026-12-27
 
