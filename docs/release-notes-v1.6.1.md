@@ -8,17 +8,16 @@ file for 1.6.1 must be built fresh from the v1.6.1 tag; none of v1.6.0's files c
 
 | artifact | machine | built from | gates | played by a person |
 |---|---|---|---|---|
-| macOS zip | | | | |
-| Windows zip | | | | |
-| Linux tarball, AppImage | | | | |
-| Steam Deck tarball | | | | |
+| macOS zip | M4 Pro Mac | v1.6.1 | passed | no |
+| Windows zip | the same Mac, cross-built | v1.6.1 | passed, under Wine | no; a close test build on Linux, through Wine 11 |
+| Linux tarball, AppImage | the same Mac, in Docker | v1.6.1 | passed | no |
+| Steam Deck tarball | the same Mac, in Docker | v1.6.1 | passed | no |
 
 ---
 
 **This is a beta.** The Windows version is built in a new way and I have not played it on Windows
-yet. One person testing an earlier build of it said it seemed to freeze at the Blue Castle Games and
-Dolby logos, and I do not know the cause yet. The first start can take a few minutes. If it stays
-there longer, use
+yet. I have played a test build close to this version on Linux, through Wine 11, and it worked
+fine. If something goes wrong, use
 [v1.5.1](https://github.com/pmarcus93/CaseZeroRecompForward/releases/tag/v1.5.1) and send me
 `cz_runtime.log`.
 
