@@ -57,6 +57,7 @@ FFMPEG_VERSION=8.1.2
 FFMPEG_SHA256=464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
 SDL2_DIR=$DEPS/SDL2-$SDL2_VERSION
 # One build tree per checkout. Every checkout is mounted at /src, and Ninja rebuilds a file
+VULKAN_DIR=$DEPS/vulkan-$VULKAN_VERSION
 # only when it is NEWER than its object: after another checkout's build, a file that differs
 # but is older would keep the other checkout's object, under this checkout's build string
 # (tried 2026-12-29: "ninja: no work to do"). The driver names each by its host path. The
@@ -218,7 +219,7 @@ step_deps() {
     # list, so no Vulkan SDK installer is needed. vulkan-1.dll itself is the GPU driver's.
     fetch "$VULKAN_HEADERS_URL" "$VULKAN_HEADERS_TGZ" "$VULKAN_HEADERS_SHA256"
     fetch "$VULKAN_DEF_URL" "$VULKAN_DEF" "$VULKAN_DEF_SHA256"
-    local vk=$DEPS/vulkan
+    local vk=$VULKAN_DIR   # named by its version, so a new pin is laid out again
     if [ ! -f "$vk/lib/vulkan-1.lib" ]; then
         rm -rf "$vk" && mkdir -p "$vk/lib"
         tar -xzf "$DL/$VULKAN_HEADERS_TGZ" -C "$vk"
@@ -311,7 +312,7 @@ step_configure() {
         -DXLIVE_ROOT=/xlive -DXLIVE_LAUNCHER_ROOT=/xlive_launcher \
         -DCMAKE_PREFIX_PATH="$SDL2_DIR" -DCZ_SDL2_PREFIX="$SDL2_DIR" -DSDL2_DIR="$SDL2_DIR/cmake" \
         -DCZ_FFMPEG_PREFIX="$DEPS/ffmpeg-lgpl" \
-        -DVulkan_INCLUDE_DIR="$DEPS/vulkan/include" -DVulkan_LIBRARY="$DEPS/vulkan/lib/vulkan-1.lib" \
+        -DVulkan_INCLUDE_DIR="$VULKAN_DIR/include" -DVulkan_LIBRARY="$VULKAN_DIR/lib/vulkan-1.lib" \
         -DCURL_INCLUDE_DIR="$CURL_DIR/include" -DCURL_LIBRARY="$CURL_DIR/lib/libcurl.dll.a" \
         -DCZ_SPLIT_DEBUG=OFF -DCZ_BUNDLE_RPATH=OFF ${CZ_CMAKE_ARGS:-}
 }
@@ -376,7 +377,7 @@ step_deps_probe() {
     rm -rf "$b"
     cmake -S "$HERE/deps_probe" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$HERE/clang-cl.cmake" -DCZ_SDL2_PREFIX="$SDL2_DIR" \
-        -DVulkan_INCLUDE_DIR="$DEPS/vulkan/include" -DVulkan_LIBRARY="$DEPS/vulkan/lib/vulkan-1.lib" \
+        -DVulkan_INCLUDE_DIR="$VULKAN_DIR/include" -DVulkan_LIBRARY="$VULKAN_DIR/lib/vulkan-1.lib" \
         -DCURL_INCLUDE_DIR="$CURL_DIR/include" -DCURL_LIBRARY="$CURL_DIR/lib/libcurl.dll.a"
     cmake --build "$b"
     mkdir -p "$out"
