@@ -88,6 +88,11 @@ packages them. The floor has to be asked for: by default clang targets the Mac i
 Homebrew's libraries do too. The packager refuses any binary newer than the floor. It needs
 Xcode's command line tools and Homebrew's `cmake`, `ninja` and `molten-vk`.
 
+The libraries are built in `/Users/Shared/cz-macos-deps` (`CZ_MACOS_DEPS` moves it), because each keeps
+the path it was built in and a home folder's has the user name in it. The packager refuses any file
+with your home folder's path. `thirdparty/macos/sdl2`, `ffmpeg-lgpl`, `vulkan` and `work` in a checkout
+are from before that and can be deleted.
+
 **Gate:** the script verifies the signature and runs `--smoke`. Then unzip the archive into
 an empty folder and start that copy, with a package and nothing else: it must install,
 reach the title and play. The app is ad-hoc signed; notarising it needs Apple's paid

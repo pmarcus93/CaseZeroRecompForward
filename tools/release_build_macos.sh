@@ -18,6 +18,9 @@
 #         CZ_CLEAN_DEPS=1 tools/...               rebuild the dependencies too
 #   XENON_ROOT / XENOS_ROOT / XLIVE_ROOT / XLIVE_LAUNCHER_ROOT   default ~/GithubRepo/<name>
 #   CZ_MACOS_MIN                                  the floor, default 15.0
+#   CZ_MACOS_DEPS   where SDL2, ffmpeg and the loader are built, default /Users/Shared/cz-macos-deps.
+#                   Not in a home folder: each library keeps the path it was built in, so v1.7.0's
+#                   first package had the builder's user name in four of them.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -25,7 +28,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 export MACOSX_DEPLOYMENT_TARGET=${CZ_MACOS_MIN:-15.0}
 MIN=$MACOSX_DEPLOYMENT_TARGET
-TP=$ROOT/thirdparty/macos
+TP=${CZ_MACOS_DEPS:-/Users/Shared/cz-macos-deps}
 WORK=$TP/work
 JOBS=$(sysctl -n hw.ncpu)
 XENON_ROOT=${XENON_ROOT:-$HOME/GithubRepo/XenonRecomp}
@@ -36,7 +39,8 @@ for d in "$XENON_ROOT/XenonUtils" "$XENOS_ROOT/XenosRecomp" "$XLIVE_ROOT/client"
     [ -d "$d" ] || fail "no $d (see the usage above for the variable that moves it)"
 done
 [ -f "$ROOT/ppc/ppc_recomp.0.cpp" ] || fail "no ppc/: regenerate the recompiled code first (docs/releasing.md)"
-[ -z "${CZ_CLEAN_DEPS:-}" ] || rm -rf "$TP"
+# Only what this script puts there: CZ_MACOS_DEPS can name any folder.
+[ -z "${CZ_CLEAN_DEPS:-}" ] || rm -rf "${TP:?}"/{sdl2,ffmpeg-lgpl,vulkan,work}
 mkdir -p "$WORK"
 
 # $1 = file name, $2 = URL, $3 = sha256
@@ -96,13 +100,15 @@ if ! have "$TP/vulkan/lib/libvulkan.1.dylib"; then
 fi
 
 echo "==> XenonRecomp's static libraries"
-XB=$TP/xenon-build
+XB=$ROOT/thirdparty/macos/xenon-build     # tied to this checkout's XENON_ROOT
 quiet cmake -S "$XENON_ROOT" -B "$XB" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN"
 quiet cmake --build "$XB" --target XenonUtils fmt xxhash
 
 BUILD=$ROOT/runtime/build-release-macos
 echo "==> the runtime, for macOS $MIN"
+# -U: a build folder from before the libraries moved remembers where it found them.
 quiet cmake -S "$ROOT/runtime" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -U 'CZ_AVCODEC_*' -U 'CZ_AVUTIL_*' -U 'SDL2_*' \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN" \
     -DXENON_ROOT="$XENON_ROOT" -DXENON_BUILD="$XB" -DXENOS_ROOT="$XENOS_ROOT" -DXLIVE_ROOT="$XLIVE_ROOT" \
     -DXLIVE_LAUNCHER_ROOT="$XLIVE_LAUNCHER_ROOT" -DCZ_XLIVE_OVERLAY=ON \
