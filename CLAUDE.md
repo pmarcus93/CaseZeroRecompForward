@@ -45,6 +45,7 @@ Then, by subject (all under `docs/`):
 |---|---|
 | performance (macOS) | `perf-plan-macos-cz-draw.md`, the log in `macos-build-setup.md` |
 | performance on many cores (Windows, 2026-12-23) | `perf-more-cores.md` |
+| compiling the recompiled code for newer x86 processors | `x86-64-v3.md` |
 | performance (the original project's to-do) | `perf-plan-part122.md` §7 |
 | the frame where a scene first appears (texture bursts) | `first-world-frame.md` |
 | the worker pool's job claims, and the crash as the menu loads | `guard-pool-claims.md` |

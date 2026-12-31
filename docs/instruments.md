@@ -5188,6 +5188,10 @@ CZ_VK_NO_DODRAW=1 (part 110) is the arm a GUEST-side change is read on: with the
                    hook — the first profiling run wrote 0 bytes), llvm-profdata merge ->
                    .profdata. Measured: PGO Main Thread −0.25 ms (monotone), floor −0.11
                    not monotone — KILLED at 0.3 ms. LTO and -O3: §4.3
+-DCZ_PPC_X64_V3=ON   CMake: compile the recompiled TUs for x86-64-v3 (FMA, MOVBE, AVX2, BMI). OFF
+                   by default, not measured in the game yet (x86-64-v3.md)
+CZ_CPU_PRETEND_OLD=1   with the option above, answer the processor check as a 2012 Intel would: the
+                   program says what is missing and exits 1. No effect in an ordinary build
 -DCZ_PPC_PLAIN=OFF   CMake: compile the recompiled TUs with every guest access `volatile`, as
                    the recompiler writes them. ON is the default on Windows, OFF elsewhere
                    (perf-more-cores.md). The first thing to try for a freeze with one core
