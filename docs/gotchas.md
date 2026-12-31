@@ -7448,3 +7448,11 @@ From phase C part 18 (the frame rate — and none of it was work):
     0x2205 all along and a comment here argued it was wrong. Before a constant value retires a
     feature, find a draw where it must differ, or read the neighbours and see which one moves.
     (Case Zero and Case West, 2026-12-29.)
+656. **A BUTTON STUCK DOWN ON ONE DEVICE LOOKS LIKE A DEAD BUTTON ON ANOTHER.** X on a controller did nothing,
+    and it looked like the quick press fault of gotcha 652 come back. The controller, the mouse and the
+    keyboard are merged into one pad, the left mouse button is X, and on macOS SDL had missed the release of
+    the click on PLAY (or of the click back into the window), so X was already down and no press of it was an
+    edge. In one session it lasted 12 s and hid 14 presses, all 213 after it arrived. SDL's button state is a
+    count of events; `SDL_GetGlobalMouseState` asks macOS. A press must now be held in both
+    (`HeldMouseButtons`). What found it was one recorder on the controller and one in the game, side by side.
+    (Case Zero, 2026-12-31.)
