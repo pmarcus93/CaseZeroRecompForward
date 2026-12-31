@@ -99,6 +99,14 @@ What changed since v1.1.3:
   guard-pool worker could write past its result array, sometimes damaging the saved pipeline cache
   so later starts failed. Job claims now carry the list's number, and a saved cache without the
   new stamp is replaced once.
+- **The frame cap keeps exact step with the display** (v1.7.0; `present-pacing.md` §12). Checked on
+  macOS and simulated. Owed: play, a 75 Hz display, and a real Windows or Linux PC.
+- **Culling** (v1.7.0): each draw skips the side the title names, so an object's inside no longer
+  shows through its outside. `CZ_VK_NO_CULL=1` draws both.
+- **Cutscenes at 16:10** keep their whole width (v1.7.0). Owed: a Steam Deck.
+- **Achievements in RecompLauncher** (v1.7.0; `recomplauncher.md`). Tested on a Mac. Owed: Windows,
+  Linux and the Deck.
+- **MetalFX is off by default again**, and the macOS app has its own icon (v1.7.0).
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).
