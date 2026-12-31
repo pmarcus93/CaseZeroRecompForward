@@ -138,6 +138,10 @@ The four paths default to the original maintainer's folders. Two traps:
   `-DCURL_INCLUDE_DIR=<curl>/include -DCURL_LIBRARY=<curl>/lib/libcurl.dll.a`. Without
   them the build succeeds with a warning and does not use the DLL.
 
+The script also refuses a binary with a `C:\Users\...` path in it, because that publishes the
+builder's user name. `runtime/CMakeLists.txt` shortens the paths in our own code, so a refusal most
+likely means a library that was built in a home folder: build it somewhere else.
+
 **Gate:** the script runs `--smoke` on the staged copy. Then unzip it on a machine or an
 account without the development tree and go through the first run.
 

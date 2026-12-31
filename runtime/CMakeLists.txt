@@ -570,6 +570,15 @@ add_executable(cz_runtime
     thirdparty/o1heap/o1heap.c
 )
 
+# __FILE__ is the path the compiler was given, which is a full one here, so a release carried the
+# folder it was built in and with it the builder's user name (v1.7.0, found before it was public).
+# This cuts it to a path inside the repository. Only for our own sources: the recompiled code has
+# no __FILE__, and a path in its flags would stop two checkouts from sharing the compiler cache.
+get_filename_component(CZ_REPO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+file(TO_NATIVE_PATH "${CZ_REPO_DIR}/" CZ_REPO_DIR)
+target_compile_options(cz_runtime PRIVATE
+    "$<IF:$<BOOL:${MSVC}>,/clang:-fmacro-prefix-map=${CZ_REPO_DIR}=,-fmacro-prefix-map=${CZ_REPO_DIR}=>")
+
 # host/win_compat.h, force-included into the RUNTIME's C++ sources and nothing else.
 #
 # Scoped to this target rather than the directory, for two reasons. The 228 generated
