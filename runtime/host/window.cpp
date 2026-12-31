@@ -1309,6 +1309,20 @@ void NativeKbmKeyEvent(const SDL_KeyboardEvent& e, bool down)
                       e.repeat != 0, mods);
 }
 
+// THE MOUSE BUTTONS HELD NOW, for the game. SDL counts presses and releases, and on macOS it can
+// miss a release: that of the click on the launcher's PLAY, or of the one that brings the window
+// back. The left button is the pad's X, so X stayed down and every press of it on a controller was
+// lost until the next click. macOS itself knows what is held, so a button counts only if both say so.
+uint32_t HeldMouseButtons()
+{
+    uint32_t held = SDL_GetMouseState(nullptr, nullptr);
+#if defined(__APPLE__) && !TARGET_OS_IPHONE
+    if (held)
+        held &= SDL_GetGlobalMouseState(nullptr, nullptr);
+#endif
+    return held;
+}
+
 HostPadState ReadKeyboard()
 {
     HostPadState s{};
@@ -1419,7 +1433,7 @@ HostPadState ReadKeyboard()
                                         (float(s.thumbRY) + ry - cy) / 32767.0f);
                 s.thumbRX = int16_t(cx);
                 s.thumbRY = int16_t(cy);
-                const uint32_t mb = SDL_GetMouseState(nullptr, nullptr);
+                const uint32_t mb = HeldMouseButtons();
                 if (mb & SDL_BUTTON(SDL_BUTTON_LEFT))
                     s.buttons |= XI_X;
                 // RMB = LEFT trigger ONLY. Aim on the shipped pad is LT — the
@@ -1507,7 +1521,7 @@ HostPadState ReadKeyboard()
                 s.thumbRY = clampStick(float(s.thumbRY) - emaY);   // screen-down = look down
             // Buttons: attack, aim, the two spares on LB/RB. SDL's mouse state is
             // maintained by the same event pump this loop just ran.
-            const uint32_t mb = SDL_GetMouseState(nullptr, nullptr);
+            const uint32_t mb = HeldMouseButtons();
             if (mb & SDL_BUTTON(SDL_BUTTON_LEFT))
                 s.buttons |= XI_X;
             if (mb & SDL_BUTTON(SDL_BUTTON_RIGHT))
@@ -3651,7 +3665,7 @@ void Host_WindowRun()
         LivePanelScript([](SDL_Event& e) { SDL_PushEvent(&e); });
         SDL_Event e;
         static bool panelClick = false;   // a button went down in the panel and is still down
-        if (panelClick && !SDL_GetMouseState(nullptr, nullptr))
+        if (panelClick && !HeldMouseButtons())
             panelClick = false;
         bool panelMoved = false;      // where the pointer went, looked up once per loop
         int panelX = 0, panelY = 0;
@@ -3736,7 +3750,7 @@ void Host_WindowRun()
                         break;
                     }
                     // Level state for the native path's BUTTON_1/2/3 sources.
-                    const uint32_t mb = SDL_GetMouseState(nullptr, nullptr);
+                    const uint32_t mb = HeldMouseButtons();
                     uint32_t mask = 0;
                     if (mb & SDL_BUTTON(SDL_BUTTON_LEFT))   mask |= 1;
                     if (mb & SDL_BUTTON(SDL_BUTTON_RIGHT))  mask |= 2;
@@ -3879,7 +3893,7 @@ void Host_WindowRun()
                 !Settings_OverlayVisible() && !CwOverlay_Open() && !LivePanel::Open();
             // Clicking CLOSE closes the panel with the button still down. Captured, that
             // button is the pad's X, so wait for its release.
-            if (panelClick && SDL_GetMouseState(nullptr, nullptr))
+            if (panelClick && HeldMouseButtons())
                 wantRel = false;
 #if defined(__APPLE__)
             // NOT WHILE A BUTTON IS HELD. A click on the title bar gives the window focus

@@ -17,6 +17,9 @@ Releases of **Case Zero Recomp Forward**, newest first.
   flicker.
 - On 16:10 screens such as the Steam Deck's, cutscenes no longer lose a tenth of their width. They
   show the whole shot, and more above and below it.
+- Fixed on Mac: X (Square) on a controller could do nothing after a click on PLAY in the launcher, or after a
+  click back into the game from another app. The game still counted that mouse click as held, and the left
+  mouse button is X. It lasted until the next click.
 - On Mac, the app now has its own icon, the desert road at sunset that the Windows version uses.
 
 ## [1.6.1] - 2026-12-30
