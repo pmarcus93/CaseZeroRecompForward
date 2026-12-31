@@ -25,7 +25,7 @@ mkdir -p "$WORK"
 
 # $1 = file name, $2 = URL, $3 = sha256
 fetch() {
-    [ -f "$WORK/$1" ] || cp "$ROOT/thirdparty/macos/work/$1" "$WORK/$1" 2>/dev/null \
+    [ -f "$WORK/$1" ] || cp "${CZ_MACOS_DEPS:-/Users/Shared/cz-macos-deps}/work/$1" "$WORK/$1" 2>/dev/null \
         || { curl -fsSL --retry 3 -o "$WORK/$1.part" "$2" && mv "$WORK/$1.part" "$WORK/$1"; }
     echo "$3  $WORK/$1" | shasum -a 256 -c - >/dev/null || fail "$1 is not the file this script was written for"
 }

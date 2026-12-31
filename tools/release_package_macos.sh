@@ -41,7 +41,7 @@
 #
 # Usage:  tools/release_package_macos.sh [BUILD_DIR] [OUT_DIR]
 #   CZ_FFMPEG_PREFIX / CZ_SDL2_PREFIX  where the LGPL ffmpeg and SDL2 were installed
-#                                      (default: thirdparty/macos/)
+#                                      (default: CZ_MACOS_DEPS, as in release_build_macos.sh)
 #   CZ_DXC_LIB                         the arm64 libdxcompiler.dylib
 #   CZ_VULKAN_LIB                      the Vulkan loader
 #   CZ_MACOS_MIN                       the oldest macOS it must start on (15.0)
@@ -55,11 +55,12 @@ NAME=CaseZeroRecompForward
 VERSION=$(cat "$ROOT/VERSION")
 STAGE=$OUT/$NAME
 APP=$STAGE/$NAME.app
-FFPFX=${CZ_FFMPEG_PREFIX:-$ROOT/thirdparty/macos/ffmpeg-lgpl}
-SDL2PFX=${CZ_SDL2_PREFIX:-$ROOT/thirdparty/macos/sdl2}
+DEPS=${CZ_MACOS_DEPS:-/Users/Shared/cz-macos-deps}
+FFPFX=${CZ_FFMPEG_PREFIX:-$DEPS/ffmpeg-lgpl}
+SDL2PFX=${CZ_SDL2_PREFIX:-$DEPS/sdl2}
 DXC_SRC=${CZ_DXC_LIB:-${XENOS_ROOT:-$HOME/GithubRepo/XenosRecomp}/thirdparty/dxc-bin/lib/arm64/libdxcompiler.dylib}
-FFTAR=${CZ_FFMPEG_TARBALL:-$ROOT/thirdparty/macos/work/ffmpeg-8.1.2.tar.xz}
-VULKAN_LIB=${CZ_VULKAN_LIB:-$ROOT/thirdparty/macos/vulkan/lib/libvulkan.1.dylib}
+FFTAR=${CZ_FFMPEG_TARBALL:-$DEPS/work/ffmpeg-8.1.2.tar.xz}
+VULKAN_LIB=${CZ_VULKAN_LIB:-$DEPS/vulkan/lib/libvulkan.1.dylib}
 MIN=${CZ_MACOS_MIN:-15.0}
 BREW=$(brew --prefix 2>/dev/null || echo /opt/homebrew)
 
@@ -293,6 +294,14 @@ codesign --verify --strict --verbose=2 "$APP" 2>&1 | sed 's/^/    /'
 echo "==> gate: --smoke on the STAGED executable"
 "$MACOS/cz_runtime" --smoke 2>&1 | tail -3 | sed 's/^/    /'
 "$MACOS/cz_runtime" --smoke >/dev/null 2>&1 || fail "--smoke failed on the staged executable"
+
+# NOBODY'S USER NAME IN A DOWNLOAD. A path compiled into a binary names the folder it was built in.
+# Only this Mac's home folder is refused: the prebuilt DXC has its own builder's, which is public.
+# grep's exit 1 means none found; anything above it means the check did not run.
+HOMES=$(LC_ALL=C grep -rlaF -- "$HOME/" "$STAGE") || [ $? = 1 ] || fail "could not search $STAGE for $HOME/"
+[ -z "$HOMES" ] || fail "your home folder's path is in these files (build with tools/release_build_macos.sh):
+$HOMES"
+echo "==> no file names the home folder it was built in"
 
 echo "==> archive"
 ZIP=$OUT/$NAME-macos-arm64.zip
