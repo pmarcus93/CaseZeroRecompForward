@@ -20,6 +20,8 @@
 #   Contents/Resources/{cz_defaults.env,prewarm.keys,vs_recipes.bin,kbm_chips/,pad_chips/,licenses/}
 #                                      HostPaths::ShippedDir(), which is Contents/Resources
 #                                      inside a bundle and the exe's directory elsewhere
+#   Contents/Resources/cz_runtime.icns the app's icon, our own art (tools/release/icon/). An icon
+#                                      made at run time left a blank tile in the Dock (#15)
 #   Contents/Frameworks/               SDL2 (real, not sdl2-compat), LGPL libavcodec/
 #                                      libavutil, the Vulkan loader, MoltenVK, DXC (the
 #                                      translator searches <exe>/../Frameworks on macOS)
@@ -189,6 +191,7 @@ for LAYOUT in playstation nintendo; do
     [ "$N" -eq 18 ] || fail "tools/release/pad_chips/$LAYOUT has $N of 18 button icons"
     mkdir -p "$RES/pad_chips/$LAYOUT" && cp "$ROOT/tools/release/pad_chips/$LAYOUT"/*.dxt "$RES/pad_chips/$LAYOUT/"
 done
+cp "$ROOT/tools/release/icon/cz_runtime.icns" "$RES/"
 printf 'CZ_VKDRAW=1\nCZ_LAUNCHER=1\n' > "$RES/cz_defaults.env"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -200,6 +203,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>io.github.pmarcus93.casezerorecompforward</string>
     <key>CFBundleName</key><string>Case Zero Recomp Forward</string>
     <key>CFBundleDisplayName</key><string>Case Zero Recomp Forward</string>
+    <key>CFBundleIconFile</key><string>cz_runtime</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$VERSION</string>

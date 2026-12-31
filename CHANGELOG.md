@@ -17,6 +17,7 @@ Releases of **Case Zero Recomp Forward**, newest first.
   flicker.
 - On 16:10 screens such as the Steam Deck's, cutscenes no longer lose a tenth of their width. They
   show the whole shot, and more above and below it.
+- On Mac, the app now has its own icon, the desert road at sunset that the Windows version uses.
 
 ## [1.6.1] - 2026-12-30
 
