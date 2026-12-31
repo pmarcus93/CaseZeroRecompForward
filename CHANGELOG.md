@@ -6,7 +6,7 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [1.7.0] - 2026-12-31
 
-A pre-release for Windows, macOS, Linux and the Steam Deck.
+For Windows, macOS, Linux and the Steam Deck.
 
 - A frame cap now keeps exact step with the screen. It was a tiny bit fast, so the delay grew slowly and
   then dropped back, about every two minutes at 72 fps on a 144 Hz screen. On Mac the cap also follows the
