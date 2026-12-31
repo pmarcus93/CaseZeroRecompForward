@@ -76,7 +76,7 @@ For Windows, macOS, Linux and the Steam Deck.
 - The downloads now work with [RecompLauncher](https://recomplauncher.com): it can check your game
   package, set the game up, change its settings and start it. Started from there, the game keeps
   its saves and settings in that launcher's folder, so saves you already have must be
-  [copied by hand](https://github.com/pmarcus93/CaseZeroRecompForward#saves-and-settings).
+  [copied by hand](https://github.com/pmarcus93/CaseZeroRecompForward/blob/master/docs/install.md#saves-and-settings).
   A new setup there starts full screen at 1080p and 60 fps with VSync, or at 1280x800 on a Steam
   Deck. This was tested on Windows and, up to the title screen, on a Mac, and not yet in that
   launcher on Linux or a Deck.
