@@ -1,188 +1,77 @@
 # Case Zero Recomp Forward
 
 Play **Dead Rising 2: Case Zero** (Capcom / Blue Castle Games, 2010), the Xbox 360 exclusive
-prologue to Dead Rising 2, as a native program on Windows, Linux, the Steam Deck and Apple
-Silicon Macs.
+prologue to Dead Rising 2, as a native program on Windows, Mac, Linux and the Steam Deck.
 
-This is not an emulator: the game's code was translated ahead of time with
-[XenonRecomp](https://github.com/hedge-dev/XenonRecomp) and
-[XenosRecomp](https://github.com/hedge-dev/XenosRecomp), and runs on a purpose-built engine
-with a Vulkan renderer.
+[wivi514](https://github.com/wivi514) made the
+[original port](https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp), which ended at
+v1.1.3. Recomp Forward picks it up from there, to make it faster, smoother and easier to use.
+
+**[Download](../../releases)** · **[How to install](docs/install.md)** · **[Controls and help](docs/playing.md)** · **[What's new](CHANGELOG.md)**
+
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 **No game data is included**: you need your own copy. This project is not affiliated with, or
 endorsed by, Capcom or Microsoft.
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+## What Recomp Forward adds
 
-## Features
+We focus a lot on the **macOS version**, for Apple Silicon. Most improvements are on every system.
 
-The **whole game**, start to finish, with the Xbox 360's own audio, plus:
+### Speed and smoothness
 
-- **A new settings menu**, the same in the launcher and in the game. Change resolution (720p to
-  5K), frame cap, shadows, field of view and more, with a mouse, keyboard or controller.
-- **Faster crowds and smoother motion**, at 60 fps or any other cap your screen can show evenly.
-- **A performance panel** you can turn on in the settings menu or with **F6**: a live frame
-  graph, CPU and GPU load, memory, and the time each part of the game takes.
-- **More detail at a distance.** Zombie Detail, World Detail and Shadow Bias can show zombies,
-  buildings and shadows from much further away than the Xbox did.
-- **21:9 ultrawide.** Set Field of View to at least **+10**, or Chuck looks stretched.
-- **Level cap raised to 50**, from the original 5, with all fifteen skills.
-- **A guided install** in the launcher, and an option to skip the intro logos.
+- **Faster crowds**, the heaviest scenes in the game.
+- **Even motion.** Frames are timed to your screen, and the frame cap offers only rates it can show
+  evenly.
+- **Shorter hitches** when menus open and new areas appear.
 
-### Made for the Mac
+### Menus and tools
 
-The Mac version is tuned for Apple Silicon:
+- **A new launcher and settings menu**, the same settings in both, with a mouse, keyboard or
+  controller.
+- **A guided install**: choose your game package or drop it on the window.
+- **A performance panel** (F6): a live frame graph, CPU and GPU load, memory, and the time each part
+  of the game takes.
 
-- **Crowds about a third faster** in v1.2.0, measured on an M4 Pro.
-- **MetalFX upscaling**, and sharp, full Retina resolution.
-- **The freeze when the game is left idle is fixed**, and it uses about 1 GB less memory.
+### Controllers
 
-### Controls
+- **PlayStation and Nintendo Switch Pro button icons** in the game's prompts, next to the Xbox ones.
+- **A quick camera** option, for frame rates below 60 fps.
 
-- **PlayStation, Xbox and Nintendo Switch Pro controllers**, each with its own button icons in the
-  game's prompts. The game recognizes the one you connect, or you can choose the layout
-  in the settings menu. The exception is the game's controls screen, which still shows the
-  original Xbox 360 controller.
-- **Other controllers** that SDL recognizes work too, and vibration is supported.
-- **Keyboard and mouse**, with the Dead Rising 2 PC scheme: WASD to move, mouse to look,
-  left-click attack, right-click aim, Space jump, E to use or pick up, Tab for the map, 1/3 to
-  cycle items, arrow keys for the d-pad. Prompts follow whichever you touched last.
+### Fixes
 
-You can also [change the keys](docs/keyboard-map.md).
+- The game no longer freezes when left idle on Apple Silicon.
+- Chuck no longer smears across the screen when the camera is close to him.
+- Cutscenes on ultrawide screens show the whole height of every shot.
+- Textures from places you have left no longer pile up in graphics memory.
 
-## Where this comes from
+[CHANGELOG.md](CHANGELOG.md) has everything, with measurements.
 
-**[wivi514](https://github.com/wivi514) made this port**, and nearly everything you see on
-screen is their work. The
-[original project](https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp) ended at
-v1.1.3 in October 2026. If it made your day, [sponsor wivi514](https://github.com/sponsors/wivi514).
+## From the original port
 
-Case Zero Recomp Forward continues from there. [CHANGELOG.md](CHANGELOG.md) has the full list,
-with measurements.
+The **whole game**, start to finish, with the Xbox 360's own audio, is wivi514's work. So are 60 fps,
+21:9 ultrawide, zombies and buildings in detail from further away, keyboard and mouse controls, and
+the level cap of 50 instead of 5. If it made your day,
+[sponsor wivi514](https://github.com/sponsors/wivi514).
 
-## How to install
+It is not an emulator: the game's code was translated ahead of time with
+[XenonRecomp](https://github.com/hedge-dev/XenonRecomp) and
+[XenosRecomp](https://github.com/hedge-dev/XenosRecomp), and runs on a purpose-built engine with a
+Vulkan renderer.
 
-You need:
+## Good to know
 
-- your copy of the game as its Xbox 360 package, one file of about 825 MB with no extension;
-- a GPU and driver with **Vulkan 1.3** (the Mac app brings its own);
-- about 2 GB of free space.
+- **No online play**, and no plans for it. For online co-op, use the original v1.1.3 through the
+  [XenonLive launcher](https://github.com/wivi514/XenonLive_Launcher).
+- **Small picture differences** remain, such as dimmer highlights and some signs that pop in and out.
+  None stop you playing ([known issues](docs/playing.md#known-issues)).
 
-### 1. Download and unpack
+## More
 
-Get the file for your system from the [Releases](../../releases) page and unpack it anywhere.
-
-| system | file |
-|---|---|
-| Windows 10 or later, x86-64 | `CaseZeroRecompForward-windows-x86_64.zip` |
-| Mac, M1 or newer, macOS 15 or later | `CaseZeroRecompForward-macos-arm64.zip` |
-| Linux, x86-64 (Ubuntu 22.04 or newer, or equivalent) | `CaseZeroRecompForward-linux-x86_64.AppImage` or `.tar.zst` |
-| Steam Deck | `CaseZeroRecompForward-steamdeck-x86_64.tar.gz` |
-
-The Linux and Steam Deck builds pass automated checks, but no play session on a Steam Deck has
-been recorded yet. If one doesn't work for you, please open an issue and use the
-[original v1.1.3](https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp/releases).
-
-### 2. Open it
-
-**Windows:** open `cz_runtime.exe`. If Windows says it protected your PC, choose **More info**,
-then **Run anyway**: the program is not signed.
-
-**Mac:** Apple has not notarized the app, so macOS blocks it until you do this once:
-
-1. Open **Terminal**, type `xattr -dr com.apple.quarantine` and a space.
-2. Drag the unpacked `CaseZeroRecompForward` folder onto the Terminal window and press Enter.
-   It prints nothing when it works.
-3. Open `CaseZeroRecompForward.app`. Always keep it in the same folder as `assets`.
-
-**Linux:** allow the AppImage to run (`chmod +x` on the file), then open it. From the `.tar.zst`,
-open `cz_runtime`.
-
-**Steam Deck:** there is no launcher. Follow the README inside the download instead of step 3.
-
-### 3. Install the game and play
-
-1. In the launcher, choose **INSTALL THE GAME** and pick your game package, or drag it onto
-   the window.
-2. When it says **GAME INSTALLED**, choose **PLAY**.
-
-The first start takes a little longer, while the game is unpacked and prepared.
-
-### Saves and settings
-
-They live outside the game folder, so you can delete or replace it freely:
-
-- Windows: `Saved Games\Dead Rising 2 Case Zero\`
-- Mac: `~/Library/Application Support/Dead Rising 2 Case Zero/`
-- Linux: `~/.local/share/Dead Rising 2 Case Zero/`
-
-**Using [RecompLauncher](https://recomplauncher.com)?** It keeps everything in the game's own folder
-instead, under `recompdata`. To bring your saves, close the game and copy the `default` folder from
-the place above into `recompdata/saves/`.
-
-**Coming from v1.1.3?** They carry over by themselves. To skip installing the game again, move
-the old folder's `assets` into the new one, replacing the one there.
-
-## If something goes wrong
-
-The `README.md` in the download has a troubleshooting section. To report a bug, open an
-[issue](../../issues) and attach `cz_runtime.log`, which is beside the `assets` folder. For a
-picture problem, press **F9** when you see it and attach the files it saves. The log says where
-they are, on its last `[bugreport]` line.
-
-Known issues, none of which stop you playing ([full list](docs/open-items.md)):
-
-- Some highlights are dimmer than on the Xbox.
-- Some rooftop props and signs pop in and out at a distance, and the "LAS VEGAS 46" sign can
-  show holes while the camera moves.
-- On an ultrawide screen, the slot machines have black bars at the sides.
-
-## iPad (experimental)
-
-The game also runs on an iPad, but treat that version as a side project: **there is no download,
-and no plan to release one.** You can build it on your own Mac with Xcode and sideload it to your
-iPad with a free Apple ID, which needs a reinstall every 7 days. [docs/ipad.md](docs/ipad.md)
-has the steps.
-
-It has only been tested on an iPad Air M1. It needs a controller or a keyboard, slows down in
-big crowds as the iPad heats up, and still crashes now and then.
-
-## Online play
-
-**There are no plans to implement online functionality in this project**, so Join Co-op Game,
-Leaderboards and Achievements are not in the menus. For online co-op, use the original
-v1.1.3 through the [XenonLive launcher](https://github.com/wivi514/XenonLive_Launcher).
-
-## Debug menu (optional)
-
-The game still carries its developers' own menu. Start the game with `--debug-menu`, then press
-**F4** for the menu, or **F2** at the title screen to jump to any case or mission. The `README.md` in the
-download explains how to do that on each system.
-
-Some entries do nothing, and a few can leave the game in a strange state. Back up a save you care
-about first.
-
-## For speedrunners
-
-The game publishes its loading and cutscene state at a fixed address, for load removers and
-autosplitters: see [`docs/speedrunning.md`](docs/speedrunning.md). Tools written for v1.1.3
-work here.
-
-## For developers and other porters
-
-A build needs your own game package and sibling checkouts of the patched recompilers
-(`patches/README.md`). After unpacking the game and generating `ppc/` as `CLAUDE.md` says:
-
-```
-python3 tools/gen_import_stubs.py
-cmake -S runtime -B runtime/build -G Ninja
-cmake --build runtime/build
-./runtime/build/cz_runtime --smoke
-```
-
-- [Windows](docs/windows-build-setup.md) and [macOS](docs/macos-build-setup.md): the toolchain.
-- [docs/gotchas.md](docs/gotchas.md): where to start if you are porting a *different* Xbox 360 game
-  with the same tools.
+- [Building it yourself](docs/building.md), and [lessons for porting other Xbox 360 games](docs/gotchas.md)
+- [For speedrunners](docs/speedrunning.md): load removers and autosplitters
+- [iPad](docs/ipad.md): experimental, with no download
+- [Case West Recomp Forward](https://github.com/pmarcus93/CaseWestRecompForward): the epilogue, ported the same way
 
 ## Credits and licensing
 
