@@ -80,6 +80,9 @@ bool Host_RunLauncher(const std::string& xexPath);
 // closed and nothing else happened. Silent where the launcher itself would not open (no
 // window wanted, no real display), so a gate run never waits for a click.
 void Host_ShowBootFailure(const std::string& why);
+// The same for a processor that cannot run this build. main() calls it before anything else is
+// up, so unlike the one above it needs no window system started and names no log file.
+void Host_ShowTooOldProcessor(const std::string& why);
 
 // True once Host_WindowInit has succeeded. The input path asks this rather than
 // assuming, because "no window" and "window with nothing pressed" are different

@@ -232,8 +232,26 @@ target_include_directories(ppc_image PUBLIC
 # at all, and -msse4.1 is an error there, so the x86 flags are x86-only.
 target_compile_options(ppc_image PRIVATE
     -Wno-unused-variable -Wno-unused-but-set-variable)
+#
+# CZ_PPC_X64_V3: compile the recompiled code for x86-64-v3 (AVX2, FMA, MOVBE, BMI) instead.
+# Without FMA every vmaddfp goes through double precision to round once (XenonRecomp patch 0017),
+# and MOVBE is the guest's byte-swapped load in one instruction. Processors from before about
+# 2013 cannot run it, so main() checks first (cpu/cpu_features.cpp). OFF until it is measured in
+# the game: docs/x86-64-v3.md.
+#
+# -ffp-contract=off goes with it. Clang fuses `a * b + c` by default wherever the target has FMA,
+# which would also change the title's scalar arithmetic, a second change in the same build.
+option(CZ_PPC_X64_V3 "Compile the recompiled code for x86-64-v3 (needs a CPU from about 2013)" OFF)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64" AND NOT CMAKE_OSX_ARCHITECTURES MATCHES "arm64")
-    target_compile_options(ppc_image PRIVATE -msse4.1 -mavx)
+    if(CZ_PPC_X64_V3)
+        target_compile_options(ppc_image PRIVATE -march=x86-64-v3
+            $<IF:$<BOOL:${MSVC}>,/clang:-ffp-contract=off,-ffp-contract=off>)
+        message(STATUS "ppc_image: x86-64-v3 (ARM)")
+    else()
+        target_compile_options(ppc_image PRIVATE -msse4.1 -mavx)
+    endif()
+elseif(CZ_PPC_X64_V3)
+    message(FATAL_ERROR "CZ_PPC_X64_V3 is for x86-64 builds; this one is for another processor")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -441,6 +459,7 @@ add_executable(cz_runtime
     cpu/timebase.cpp
     cpu/guest_thread.cpp
     cpu/crash_report.cpp
+    cpu/cpu_features.cpp             # can this processor run the recompiled code?
     cpu/guest_probe.cpp
     cpu/debug_tunables.cpp
     cpu/pc_options.cpp               # part 60: the resurrected PC graphics menu
@@ -784,6 +803,10 @@ target_include_directories(cz_runtime PRIVATE
 )
 
 target_link_libraries(cz_runtime PRIVATE ppc_image cz_runtime_pgo_iface)
+if(CZ_PPC_X64_V3)
+    # Only the check's own file needs to know, so switching the option rebuilds no other source.
+    set_source_files_properties(cpu/cpu_features.cpp PROPERTIES COMPILE_DEFINITIONS CZ_PPC_X64_V3)
+endif()
 if(CZ_PPC_PGO STREQUAL "generate")
     target_compile_definitions(cz_runtime PRIVATE CZ_PGO_GENERATE)
 endif()

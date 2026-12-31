@@ -157,6 +157,7 @@ void Host_ProgressUpdate(const char*, float) {}
 void Host_ProgressEnd() {}
 bool Host_RunLauncher(const std::string&) { return true; }
 void Host_ShowBootFailure(const std::string&) {}
+void Host_ShowTooOldProcessor(const std::string&) {}
 void Host_DiagVideo()
 {
     fprintf(stderr, "[diag] sdl: built with -DCZ_WINDOW=OFF — no SDL in this binary\n");
@@ -2154,6 +2155,14 @@ void Host_ShowBootFailure(const std::string& why)
     fprintf(stderr, "[launcher] boot failure dialog shown\n");
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dead Rising 2: Case Zero could not start",
                              msg.c_str(), nullptr);
+}
+
+void Host_ShowTooOldProcessor(const std::string& why)
+{
+    if (getenv("CZ_NO_WINDOW"))
+        return;
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dead Rising 2: Case Zero could not start",
+                             why.c_str(), nullptr);
 }
 
 bool Host_RunLauncher(const std::string& xexPath)

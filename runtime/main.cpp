@@ -54,6 +54,7 @@ extern "C" unsigned int __stdcall timeBeginPeriod(unsigned int uPeriod);
 #include <image.h> // XenonUtils: Image::ParseImage (devkit-key + LZX; see gotchas 15/16)
 
 #include "cpu/thread_budget.h"
+#include "cpu/cpu_features.h"
 #include "cpu/crash_report.h"
 #include "cpu/guest_thread.h"
 #include "cpu/timebase.h"
@@ -402,6 +403,16 @@ int main(int argc, char** argv)
         Settings_UseLauncherDefaults();
     ConsumeOptionFlags(argc, argv);
 
+    // Before anything can call recompiled code, --smoke included.
+    if (const std::string missing = CpuFeatures::Missing(); !missing.empty())
+    {
+        const std::string why = "This build of the game needs a newer processor (Intel from about "
+                                "2013, AMD from about 2015).\n\nMissing: " + missing;
+        fprintf(stderr, "[cpu] %s\n", why.c_str());
+        Host_ShowTooOldProcessor(why);
+        return 1;
+    }
+
     if (argc > 1 && strcmp(argv[1], "--smoke") == 0)
         return RunSmoke();
 
@@ -534,6 +545,7 @@ int main(int argc, char** argv)
     // A player who double-clicked has no console; this is what they attach instead.
     LogFile::Begin(HostPaths::Root(), "cz_runtime.log");
     fprintf(stderr, "[version] %s %s (%s)\n", ProjectName(), ProjectVersion(), ProjectBuild());
+    fprintf(stderr, "[cpu] game code compiled for %s\n", CpuFeatures::CodeLevel());
     ReportOptionFlags();
 
     // Where everything is, decided once and printed once. It used to be
