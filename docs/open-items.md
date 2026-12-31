@@ -14,7 +14,7 @@ This is the current open backlog. Closed, superseded and settled items are index
 |---|---|---|---|
 | 0zk(b) | macOS frame rate on an M1 (~40 fps at 1440x900, MSAA 2x) | never re-measured on an M1; the M4 Pro runs the crowd at ~8 ms | `macos-build-setup.md`, issue #7 |
 | 0zj | the "LAS VEGAS 46" sign shows holes while the camera moves | parked; next step a draw-ID F9 of a bad frame | `las-vegas-sign-holes.md`, issue #6 |
-| 0zl | the shipped `prewarm.keys` was made without the culling bits, so it misses many pipelines (it held 180 of the 180 the safe house route used, now 111 of 241) | make a new one from a playthrough before the next release | gotcha 655 |
+| 0zl | the shipped `prewarm.keys` was remade on 2026-12-31 from the old list, a player's saved list and unattended play at two routes and all 14 DebugJump destinations (2,006 keys). Those runs need 1,079, and it holds them all; the old list held 584. Areas not played since culling came in may still miss some | add a saved list from a later playthrough. Append it: with the needed keys moved to the front, twice as many draws were skipped on a cold start | gotcha 655 |
 | 0zi | props and sign lettering pop at streaming boundaries | never compared at WORLD DETAIL 1.0 | `lod-and-quality-options.md` §5, issue #5 |
 | 0ze | co-op guest arrives unloaded; the repair is a backstop, nothing upstream asks for his files | cure open | `coop-plan.md` Part 13, issue #11 |
 | 0zc | highlights measure ~half the brightness the engine expects | open | `lighting-plan-part120.md`, `phase5-notes.md` §6fc/§6fe, issue #9 |
