@@ -1313,9 +1313,10 @@ void RenderDriverPump()
     const char* env = getenv("CZ_AUDIO_FRAME_US");
     const int frameUs = env ? std::max(100, atoi(env)) : kDefaultFrameUs;
     // Kept ready to play, so that a short stall is not heard (audio/audio_reserve.h). None with
-    // CZ_AUDIO_FRAME_US, which is there to fix the rate. 150 leaves room under the queue's limit.
+    // CZ_AUDIO_FRAME_US, which is there to fix the rate. At most 140: the
+    // pump must slow down (53 ms above the reserve) before the queue's 200 ms limit drops frames.
     const char* reserveEnv = getenv("CZ_AUDIO_RESERVE_MS");
-    const int reserveMs = env ? 0 : reserveEnv ? std::clamp(atoi(reserveEnv), 0, 150) : 100;
+    const int reserveMs = env ? 0 : reserveEnv ? std::clamp(atoi(reserveEnv), 0, 140) : 100;
     const int reserveFrames = reserveMs * 48;
     // CZ_AUDIO_STALL_MS=N: stop for N ms every 5 s, to prove the reserve and the dropout line.
     const char* stallEnv = getenv("CZ_AUDIO_STALL_MS");

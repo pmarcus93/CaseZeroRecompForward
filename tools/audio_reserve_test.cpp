@@ -16,7 +16,7 @@ void Check(const char* what, bool ok)
     g_failed += !ok;
 }
 
-struct Result { uint64_t gaps, missing; size_t highest; };
+struct Result { uint64_t gaps, missing; size_t highest; uint64_t refused; };
 
 // The pump is up to 1 ms late each time and stops for `stallMs` every `everyS`;
 // the device takes 2048 frames at a time, its clock off by `ppm`. Counted from second 5.
@@ -45,6 +45,8 @@ Result Run(int reserveMs, double stallMs, double everyS, double ppm, double seco
         }
         if (ring.Queued() <= 9600)
             ring.Push(frame, 256);
+        else
+            ++r.refused;
         r.highest = std::max(r.highest, ring.Queued());
         deadline += Audio_FrameWaitUs(int(ring.Queued()), reserveMs * 48, 5333);
         deadline = std::max(deadline, pump);
@@ -105,5 +107,14 @@ int main()
     }
     const Result hour = Run(100, 0, 1e9, 0, 3600);
     Check("an hour: no dropout, and the delay has not grown", hour.gaps == 0 && hour.highest < 7680);
+    for (const int ms : { 140, 150 })
+    {
+        const Result most = Run(ms, 0, 1e9, -200, 1200);
+        printf("      reserve %d ms, slow device, 20 minutes: %llu frames thrown away\n", ms,
+               (unsigned long long)most.refused);
+        // 150 is past what the runtime allows, and shows that this check can fail.
+        Check(ms == 140 ? "the largest reserve allowed throws nothing away" : "a larger one would",
+              (most.refused == 0) == (ms == 140));
+    }
     return g_failed != 0;
 }

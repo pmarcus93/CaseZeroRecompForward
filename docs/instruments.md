@@ -443,7 +443,7 @@ CZ_VK_NO_CUBE_SNAPSHOT=1  see the renderer section — the control arm for the c
                    title renders itself
 CZ_AUDIO_FRAME_US=N  the driver frame period (default 5333 = 256 samples @ 48 kHz)
                    It fixes the rate, so there is no reserve with it
-CZ_AUDIO_RESERVE_MS=N  sound kept ready to play, 0 to 150, default 100 (docs/audio-reserve.md).
+CZ_AUDIO_RESERVE_MS=N  sound kept ready to play, 0 to 140, default 100 (docs/audio-reserve.md).
                    0 is the control: the pump by the clock alone, as before 2027-01-01
 CZ_AUDIO_STALL_MS=N  hold the pump up for N ms every 5 s, on purpose: proves that the reserve
                    hides a stall and that the log's dropout line can fire

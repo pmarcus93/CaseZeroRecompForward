@@ -37,8 +37,12 @@ either, so the queue was often empty when the device, which takes 2048 samples a
 The last row is for clocks that differ. Ours is slightly fast (5333 us), so over about an hour the queue
 used to fill to its 200 ms limit, where frames are thrown away. The simulation found it.
 
-**The price** is that sound comes about 100 ms later than before. `CZ_AUDIO_RESERVE_MS` sets it, 0 to 150;
+**The price** is that sound comes about 100 ms later than before. `CZ_AUDIO_RESERVE_MS` sets it, 0 to 140;
 0 is the old behaviour and the control.
+
+**Cinematics** follow the sound the title has mixed, not the sound that was heard, and the title does not
+know about the reserve. So voices come that much later against the picture there too. Nobody has judged the lip
+sync yet: compare a scene with dialogue against `CZ_AUDIO_RESERVE_MS=0`.
 
 ## The line in the log
 
