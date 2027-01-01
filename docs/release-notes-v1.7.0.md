@@ -4,12 +4,12 @@
 the same files. The body is the text below the first `---`; `tools/release_publish.sh` sends that
 part to GitHub. This part is the internal record, filled in as each file is built.
 
-| artifact | machine | built from | gates | played by a person |
-|---|---|---|---|---|
-| macOS zip | M4 Pro Mac | v1.7.0 | not recorded | not recorded |
-| Windows zip | a Windows 11 PC, natively | v1.7.0 | passed; installed the game and reached the title without a window or sound | not recorded |
-| Linux tarball, AppImage | the same Mac, in Docker | v1.7.0 | not recorded | not recorded |
-| Steam Deck tarball | the same Mac, in Docker | v1.7.0 | not recorded | not recorded |
+| artifact | machine | built from | gates |
+|---|---|---|---|
+| macOS zip | M4 Pro Mac | v1.7.0 | not recorded |
+| Windows zip | a Windows 11 PC, natively | v1.7.0 | passed; installed the game and reached the title without a window or sound |
+| Linux tarball, AppImage | the same Mac, in Docker | v1.7.0 | not recorded |
+| Steam Deck tarball | the same Mac, in Docker | v1.7.0 | not recorded |
 
 The Windows zip was configured with `-fmacro-prefix-map`, which is not in the tag, so that its exe does
 not hold the path of its build folder. No source differs from the tag.

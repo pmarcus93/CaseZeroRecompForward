@@ -3,12 +3,12 @@
 **Published 2026-12-26.** The body is the text below the first `---`; `tools/release_publish.sh`
 sends that part to GitHub. This part is the internal record, filled in as each file is built.
 
-| artifact | machine | built from | gates | played by a person |
-|---|---|---|---|---|
-| macOS zip | | | | |
-| Windows zip | | | | |
-| Linux tarball, AppImage | | | | |
-| Steam Deck tarball | | | | |
+| artifact | machine | built from | gates |
+|---|---|---|---|
+| macOS zip | | | |
+| Windows zip | | | |
+| Linux tarball, AppImage | | | |
+| Steam Deck tarball | | | |
 
 ---
 

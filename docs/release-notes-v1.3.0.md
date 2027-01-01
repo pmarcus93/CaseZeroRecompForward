@@ -3,12 +3,12 @@
 **Published on 2026-12-24.** The body is the text below the first `---`; `tools/release_publish.sh`
 sends that part to GitHub. This part is the internal record.
 
-| artifact | machine | built from | gates | played by a person |
-|---|---|---|---|---|
-| macOS zip | | | | |
-| Windows zip | | | | |
-| Linux tarball, AppImage | Apple Silicon Mac, Docker (x86-64 through Rosetta) | `v1.3.0` | tarball passed on `ubuntu:22.04`; AppImage passed on a copy with its three marker bytes (offset 8) zeroed | no |
-| Steam Deck tarball | the same | `v1.3.0` | passed on `ubuntu:22.04` | no |
+| artifact | machine | built from | gates |
+|---|---|---|---|
+| macOS zip | | | |
+| Windows zip | | | |
+| Linux tarball, AppImage | Apple Silicon Mac, Docker (x86-64 through Rosetta) | `v1.3.0` | tarball passed on `ubuntu:22.04`; AppImage passed on a copy with its three marker bytes (offset 8) zeroed |
+| Steam Deck tarball | the same | `v1.3.0` | passed on `ubuntu:22.04` |
 
 All five downloads are in the release. The AppImage gate needed the copy because Docker on a Mac
 cannot start a file with those bytes; the uploaded file itself has not been launched. The iPad

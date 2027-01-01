@@ -4,11 +4,12 @@
 `tools/release_publish.sh` sends that part to GitHub. This part is the internal record, filled in as
 each file is built.
 
-| artifact | machine | built from | gates | played by a person |
-|---|---|---|---|---|
-| Windows zip | a Windows 11 PC, natively | v1.7.1 | passed; installed the game and reached the title without a window or sound | not yet |
-| Linux tarball, AppImage | | | | |
-| Steam Deck tarball | | | | |
+| artifact | machine | built from | gates |
+|---|---|---|---|
+| Windows zip | a Windows 11 PC, natively | v1.7.1 | passed; installed the game and reached the title without a window or sound |
+| macOS zip | M4 Pro Mac | v1.7.1 | passed; installed the game and reached the title without a window or sound |
+| Linux tarball, AppImage | the same Mac, in Docker | v1.7.1 | passed; installed the game and booted in a clean Ubuntu 22.04 container, without graphics or sound. The AppImage was checked as a copy with its three marker bytes zeroed |
+| Steam Deck tarball | the same Mac, in Docker | v1.7.1 | passed; installed the game and booted in a clean Ubuntu 22.04 container, without graphics or sound |
 
 ---
 
@@ -34,11 +35,12 @@ for the details.
 | system | download |
 |---|---|
 | Windows 10 or later | `CaseZeroRecompForward-windows-x86_64.zip` |
+| Mac, M1 or newer, macOS 15 or later | `CaseZeroRecompForward-macos-arm64.zip` |
 | Linux, 64-bit (Ubuntu 22.04 or newer, or equivalent) | `CaseZeroRecompForward-linux-x86_64.AppImage` or `.tar.zst` |
 | Steam Deck | `CaseZeroRecompForward-steamdeck-x86_64.tar.gz` |
 
 **You need your own copy of the game**, as its Xbox 360 package. Unpack the download, open it
-and choose **Install the Game**. See
+and choose **Install the Game**. Macs need one extra step first: see
 [how to install](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.7.1/docs/install.md).
 
 **On Steam Deck** there is no launcher: follow the README inside the download to add your
