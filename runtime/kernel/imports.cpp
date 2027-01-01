@@ -385,8 +385,14 @@ static uint32_t MmMapIoSpace_x(uint32_t busNumber, uint32_t physicalAddress, uin
                                uint32_t protect)
 {
     const uint32_t mapped = 0xA0000000u | (physicalAddress & 0x1FFFFFFFu);
-    KLOG("MmMapIoSpace(bus=%u, phys=%08X, %u bytes, protect=%X) -> %08X\n", busNumber,
-         physicalAddress, size, protect, mapped);
+    // Once per XMA context the title makes, which is nearly every sound: the first few say it all.
+    static std::atomic<uint32_t> calls{ 0 };
+    static const bool all = getenv("CZ_AUDIO_TRACE") != nullptr;
+    const uint32_t n = calls.fetch_add(1, std::memory_order_relaxed);
+    if (n < 8 || all)
+        KLOG("MmMapIoSpace(bus=%u, phys=%08X, %u bytes, protect=%X) -> %08X%s\n", busNumber,
+             physicalAddress, size, protect, mapped,
+             n == 7 && !all ? " (later calls are not logged; CZ_AUDIO_TRACE=1 logs them)" : "");
     return mapped;
 }
 

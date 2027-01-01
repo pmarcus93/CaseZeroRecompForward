@@ -1657,8 +1657,14 @@ uint32_t XMACreateContext_x(be<uint32_t>* contextOut)
         const uint32_t guest = g_xmaContextArray + i * kXmaContextSize;
         memset(g_memory.Translate(guest), 0, kXmaContextSize);
         *contextOut = guest;
-        KLOG("XMACreateContext -> context %u at %08X (phys %08X)\n", i, guest,
-             guest & 0x1FFFFFFF);
+        // The title makes and frees one for nearly every sound, about 15 a second in play, so
+        // only the first use of each is logged. With MmMapIoSpace's line, which follows each of
+        // these, it was 72% of a player's log and pushed the start of it out of the report.
+        static bool logged[kXmaContextCount] = {};
+        if (!logged[i] || AudioTrace())
+            KLOG("XMACreateContext -> context %u at %08X (phys %08X)%s\n", i, guest,
+                 guest & 0x1FFFFFFF, logged[i] ? "" : ", first use");
+        logged[i] = true;
         return STATUS_SUCCESS;
     }
 
