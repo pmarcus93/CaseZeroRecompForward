@@ -1,8 +1,7 @@
 # Release notes: v1.7.1
 
-**A draft on GitHub**, first with the Windows zip only. The body is the text below the first `---`;
-`tools/release_publish.sh` sends that part to GitHub. This part is the internal record, filled in as
-each file is built.
+**Published on 2027-01-01.** The body is the text below the first `---`; `tools/release_publish.sh`
+sends that part to GitHub. This part is the internal record, filled in as each file is built.
 
 | artifact | machine | built from | gates |
 |---|---|---|---|
