@@ -200,6 +200,8 @@ void EnsureDevice()
     });
 }
 
+std::atomic<uint64_t> g_allCount{ 0 }, g_allFrames{ 0 };   // dropouts, and frames missing
+
 #ifdef CZ_HAVE_SDL
 // One line for the sound that went missing, at most every 10 s, and none while nothing does.
 // Called as each frame arrives; the caller holds g_devLock.
@@ -208,7 +210,6 @@ void LogGaps(AudioRing& ring)
     using Clock = std::chrono::steady_clock;
     static Clock::time_point lastFrame = Clock::now(), lastLine = lastFrame;
     static double longestMs = 0.0;
-    static uint64_t allCount = 0, allFrames = 0;
     const auto now = Clock::now();
     longestMs = std::max(longestMs,
                          std::chrono::duration<double, std::milli>(now - lastFrame).count());
@@ -219,8 +220,8 @@ void LogGaps(AudioRing& ring)
     const AudioRing::Gaps g = ring.TakeGaps();
     if (g.missingFrames)
     {
-        allCount += g.count;
-        allFrames += g.missingFrames;
+        const uint64_t allCount = g_allCount += g.count;
+        const uint64_t allFrames = g_allFrames += g.missingFrames;
         fprintf(stderr,
                 "[audio] %llu dropouts, %.0f ms of sound missing in the last %.0f s (longest wait "
                 "for the game %.0f ms) | since start: %llu, %.0f ms\n",
@@ -242,6 +243,12 @@ bool Audio_Out_Available()
 #else
     return false;
 #endif
+}
+
+void Audio_Out_Dropouts(uint64_t& count, double& missingMs)
+{
+    count = g_allCount.load();
+    missingMs = g_allFrames.load() * 1000.0 / kHz;
 }
 
 int Audio_Out_QueuedFrames()

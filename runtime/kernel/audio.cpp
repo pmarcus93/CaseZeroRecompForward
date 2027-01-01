@@ -471,6 +471,7 @@ struct XmaHostCtx
 
 XmaHostCtx g_xmaHost[kXmaContextCount];
 std::atomic<bool> g_xmaDecodeRunning{ false };
+std::atomic<uint32_t> g_xmaDeclined{ 0 };   // sounds not decoded, since the start
 std::atomic<uint64_t> g_xmaFramesDecoded{ 0 };
 uint32_t g_xmaMaxPeakBits = 0;
 
@@ -1182,6 +1183,7 @@ void XmaDecodeThread()
                 if (force || !XmaLayoutLooksSane(i, va, c))
                 {
                     g_xmaHost[i].declined = true;
+                    g_xmaDeclined.fetch_add(1, std::memory_order_relaxed);
                     continue;
                 }
                 g_xmaHost[i].announced = true;
@@ -1244,6 +1246,39 @@ void XmaDecodeThread()
                     o ? line : " (none decoded)");
         }
     }
+}
+
+// How the sound is doing, once a minute. A line that appears only when something is wrong cannot
+// tell "all well" from "cut out of the report", and a report keeps only the end of a long log.
+void LogSoundSummary()
+{
+    using Clock = std::chrono::steady_clock;
+    static const Clock::time_point start = Clock::now();
+    static Clock::time_point last = start;
+    static uint64_t lastFrames = g_framesSubmitted.load();
+    const auto now = Clock::now();
+    const double seconds = std::chrono::duration<double>(now - last).count();
+    if (seconds < 60.0)
+        return;
+    const uint64_t frames = g_framesSubmitted.load();
+    unsigned used = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_xmaMutex);
+        for (const bool u : g_xmaContextUsed)
+            used += u;
+    }
+    uint64_t dropouts = 0;
+    double missingMs = 0.0;
+    Audio_Out_Dropouts(dropouts, missingMs);
+    const int queued = Audio_Out_QueuedFrames();
+    fprintf(stderr,
+            "[audio] %.0f s: %.1f frames/s in the last minute (187.5 is right), %d ms ready | since "
+            "start: %llu dropouts, %.0f ms missing, %u sounds declined | %u of %u contexts in use\n",
+            std::chrono::duration<double>(now - start).count(), (frames - lastFrames) / seconds,
+            queued < 0 ? -1 : queued / 48, (unsigned long long)dropouts, missingMs,
+            g_xmaDeclined.load(), used, kXmaContextCount);
+    last = now;
+    lastFrames = frames;
 }
 
 // The client callback, on its own guest thread.
@@ -1380,6 +1415,8 @@ void RenderDriverPump()
             KLOG("render driver callback terminated its thread — pump stopping\n");
             return;
         }
+
+        LogSoundSummary();
 
         // The callback has now called XAudioSubmitRenderDriverFrame (or declined to,
         // which is itself the thing this counts). Rate over a whole second, so a
@@ -1715,6 +1752,9 @@ void XMAReleaseContext_x(uint32_t context)
     }
     const uint32_t index = (context - g_xmaContextArray) / kXmaContextSize;
     g_xmaContextUsed[index] = false;
+
+    if (g_xmaHost[index].declined)
+        fprintf(stderr, "[xma] ctx%u: the declined sound is over, the context can play again\n", index);
 
     // Tear the decoder down with the context. Not housekeeping: a decoder carries
     // the stream's state, so a context reused for a DIFFERENT voice that inherited

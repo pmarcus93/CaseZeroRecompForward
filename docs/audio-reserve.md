@@ -51,6 +51,16 @@ and counts. At most every 10 s, and only when sound went missing:
 
 A long loading screen can cause one too: there the title itself stops mixing.
 
+Once a minute there is also a summary, so that a report holding only the end of a log still says whether
+the sound was well. Under 187.5 frames a second, the pump was held up.
+
+```
+[audio] 60 s: 187.7 frames/s in the last minute (187.5 is right), 144 ms ready | since start: 0 dropouts, 0 ms missing, 3 sounds declined | 2 of 320 contexts in use
+```
+
+A declined sound is one whose XMA context made no sense, so it was not decoded. It has an `[xma] ... DECLINED`
+line of its own, and another when its context can play again. The contexts in use would show a leak.
+
 ## Checked
 
 - `audio_reserve_test` (built with the runtime): the count is exact; stalls of 60 ms every 20 s and of 90 ms
