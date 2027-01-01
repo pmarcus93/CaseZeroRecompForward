@@ -245,9 +245,9 @@
     {
       "id": "performance_panel",
       "label": "Performance panel",
-      "help": "A frame graph with CPU, GPU and memory readings. F6 also shows it.",
+      "help": "The frame rate, its graph, or both with CPU, GPU and memory readings. F6 changes it in the game.",
       "group": "Game",
-      "choices": [{"label": "Off", "set": {"perf_panel": "0"}}, {"label": "On", "set": {"perf_panel": "1"}}],
+      "choices": [{"label": "Off", "set": {"perf_panel": "0"}}, {"label": "FPS", "set": {"perf_panel": "2"}}, {"label": "FPS and graph", "set": {"perf_panel": "3"}}, {"label": "Full", "set": {"perf_panel": "1"}}],
       "defaults": { "perf_panel": "0" }
     }
   ],

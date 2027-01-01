@@ -108,7 +108,7 @@ kept while the panel is closed, which is the way to use it: play, feel one, pres
 handed the frame over late, the GPU finished it late, or it was ready in time and the system showed
 it late (`present-pacing.md` §10).
 
-**Performance panel** has the F6 panel's switch, position, layout and opacity, and on a Mac Apple's
+**Performance panel** has the F6 panel's size (off, frame rate, with the graph, full), position, layout and opacity, and on a Mac Apple's
 Metal overlay. They are settings like the others, so they stay unsaved until "Save to my settings".
 
 **Graphs** run while the panel is open, unlike the numbers, so a value's effect shows as it is

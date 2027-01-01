@@ -86,13 +86,15 @@ The row shows what AUTO found, `AUTO (PLAYSTATION)`, and plain `AUTO` with no pa
 The menu's own hints follow it too (`PadButtonName`); PlayStation's shapes are three extra
 characters of the 5x7 font.
 
-**PERFORMANCE PANEL** (`perf_panel`) shows the frame graph and the CPU, GPU, memory and heat
-readings (`instruments.md`). F6 is the same switch and is saved too. Three rows say how it looks:
+**PERFORMANCE PANEL** (`perf_panel`) has four values, in this order: OFF (0), FPS (2), FPS + GRAPH
+(3) and FULL (1), which adds the CPU, GPU, memory and heat readings (`instruments.md`). FULL is 1 in
+the file because it was the only panel until v1.7.0, so a file saved then keeps its panel. F6 steps
+through the same list and is saved too. Three rows say how it looks:
 **PANEL POSITION** (`perf_panel_corner`, 0 top left, 1 top right, 2 bottom left, 3 bottom right),
 **PANEL LAYOUT** (`perf_panel_wide`, 0 the readings under the graph, 1 beside it at the same height)
 and **PANEL OPACITY** (`perf_panel_opacity`, 50, 70 or 100; only the background fades). All apply at
 once. They are indented under it, and grey while the panel is off: hiding them would resize the
-menu at each switch.
+menu at each switch. PANEL LAYOUT needs FULL, the only one with readings to place.
 
 **METAL OVERLAY** (`metal_hud`, macOS 13 or later, not on an iPad) is Apple's own graph and GPU
 readings, drawn by the system in the top right corner. It applies at once. A game started with

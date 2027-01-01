@@ -5775,6 +5775,13 @@ The frame pacing graph and, under it, what the machine is doing. F6 or the setti
 PERFORMANCE PANEL row (Game tab, `perf_panel` in the settings file) shows it on every platform;
 the row is there for an iPad, which has no F6.
 
+**It has three sizes (2027-01-01)**, because players asked for a frame rate and nothing else. F6
+steps through them: the frame rate alone, the frame rate with the graph, the full panel, off. What
+follows describes the full one. The two smaller ones have none of its texts or readings, and their
+frame rate is the mean of the last second. The full panel's is the mean of the graph's 300 frames,
+which is ten seconds at 30 fps: with no graph beside it, a drop would hardly show. The readings are
+measured only while the full panel is shown.
+
 **The readings (2026-12-24)**, renewed about once a second:
 
 | line | what it is |
@@ -5828,9 +5835,9 @@ frame 2 ms off the median, because rounding those times to refreshes would call 
 the refresh SDL reports for the window's display, in whole Hz.
 
 ```
-F6                           toggle the panel (edge-triggered, while the window has focus)
+F6                           the panel's next size, then off (edge-triggered, while the window has focus)
 MTL_HUD_ENABLED=1            Apple's own overlay, for the whole run; it locks the METAL OVERLAY row
-CZ_PACING_GRAPH=1            start with it shown, and leave the saved setting alone
+CZ_PACING_GRAPH=1            start with the full panel shown, and leave the saved setting alone
 CZ_VK_NO_PRESENT_WAIT=1      the control: do not enable VK_KHR_present_id/present_wait;
                              the graph plots present-call intervals. Prints
                              `[pacing] present_wait ON` (or why not) at device creation.

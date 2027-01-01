@@ -1359,10 +1359,10 @@ HostPadState ReadKeyboard()
             BugReport_Request("F9", 1);
         }
         f9WasDown = f9Down;
-        // F6: the performance panel (host/perf_panel.h).
+        // F6: the next size of the performance panel, then off (host/perf_panel.h).
         const bool f6Down = keys[SDL_SCANCODE_F6] != 0;
         if (f6Down && !f6WasDown)
-            PacingGraph::Toggle();
+            PacingGraph::Next();
         f6WasDown = f6Down;
         if (f2Down && !f2WasDown)
             g_debugJumpPressed.store(true, std::memory_order_release);

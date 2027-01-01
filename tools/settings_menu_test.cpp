@@ -67,7 +67,7 @@ static void Load(const std::string& lines)
         << d.worldLodX10 << "\nshadow_bias_x100=" << d.shadowBiasX100 << "\nmetalfx="
         << d.metalfx << "\nmouse_sens=" << d.mouseSens << "\nquick_camera=" << d.quickCamera << "\nlanguage=" << d.language
         << "\nskip_intro_logos=" << d.skipIntroLogos << "\ncontroller_layout="
-        << int(d.padLayout) << "\nperf_panel=" << d.perfPanel << "\nperf_panel_corner="
+        << int(d.padLayout) << "\nperf_panel=" << int(d.perfPanel) << "\nperf_panel_corner="
         << int(d.perfPanelCorner) << "\nperf_panel_wide=" << d.perfPanelWide << "\nperf_panel_opacity=" << d.perfPanelOpacity
         << "\nmetal_hud=" << d.metalHud << "\n" << lines;
     Settings_Load(g_file.string());
@@ -226,7 +226,22 @@ static void Values()
     Env("CZ_PACING_GRAPH", "1");
     Check(!Look(Row::PerfPanelCorner, m, c).idle, "CZ_PACING_GRAPH counts as on");
     Env("CZ_PACING_GRAPH", nullptr);
+    c = At(Row::PerfPanel, m);
+    Press(kRight, m, c);
+    Check(Saved("perf_panel=2") && Value(Row::PerfPanel, m) == "FPS", "the frame rate comes first");
+    Check(!Look(Row::PerfPanelCorner, m, c).idle && Look(Row::PerfPanelLayout, m, c).idle,
+          "the frame rate alone has a corner but no layout");
+    Press(kRight, m, c);
+    Check(Saved("perf_panel=3") && Value(Row::PerfPanel, m) == "FPS + GRAPH", "then its graph");
+    Press(kRight, m, c);
+    Check(Saved("perf_panel=1") && Value(Row::PerfPanel, m) == "FULL", "then everything");
+    Press(kRight, m, c);
+    Check(Saved("perf_panel=0") && Value(Row::PerfPanel, m) == "OFF", "then off again");
+    Load("perf_panel=9\n");
+    Check(Settings_PerfPanel() == CzPerfPanel::Full, "a number it does not know is the full panel");
     Load("perf_panel=1\n");
+    Check(Value(Row::PerfPanel, m) == "FULL" && !Look(Row::PerfPanelLayout, m, c).idle,
+          "a file from before the sizes still shows the full panel");
     Check(Value(Row::PerfPanelCorner, m) == "TOP LEFT" && Value(Row::PerfPanelOpacity, m) == "100%",
           "the performance panel starts where it always was, solid");
     c = At(Row::PerfPanelOpacity, m);
@@ -271,7 +286,7 @@ static void Values()
         if (row == Row::MetalHud)
             m.metalHud = true;
         if (row > Row::PerfPanel)
-            Settings_SetPerfPanel(true);   // its options move only while it is on
+            Settings_SetPerfPanel(CzPerfPanel::Full);   // its options move only while it is on
         c = At(row, m);
         const std::string before = Value(row, m, c);
         bool honest = true;
@@ -591,7 +606,7 @@ static void Layout(const char* dump)
         { 1, "en" }, { 4, "fr" }, { 6, "it" }, { 5, "es" } };
     // The widest values each row can hold, and the plain defaults.
     const std::string wide = "display_mode=2\nres_w=3840\nres_h=2160\nshadow_tier=1\nmsaa=4\n"
-                             "fov=-10\nskip_intro_logos=1\nperf_panel=1\nperf_panel_corner=2\nperf_panel_wide=1\n";
+                             "fov=-10\nskip_intro_logos=1\nperf_panel=3\nperf_panel_corner=2\nperf_panel_wide=1\n";
     for (const auto& lang : kLanguages)
         for (const std::string& file : { std::string(), wide })
             for (int variant = 0; variant < 16; ++variant)

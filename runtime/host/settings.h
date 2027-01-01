@@ -233,10 +233,15 @@ void Settings_SetQuickCamera(bool on);
 bool Settings_SkipIntroLogos();
 void Settings_SetSkipIntroLogos(bool on);
 
-// PERFORMANCE PANEL: the frame graph with the CPU, GPU, memory and heat readings
-// (host/perf_panel.h). F6 is the same switch; the row is for a machine with no keyboard.
-bool Settings_PerfPanel();
-void Settings_SetPerfPanel(bool on);
+// PERFORMANCE PANEL: how much of it is shown (host/perf_panel.h): the frame rate, the frame graph
+// with it, or those with the CPU, GPU, memory and heat readings. F6 steps through the same list;
+// the row is for a machine with no keyboard. The numbers are the file's. 1 is the full panel
+// because it was the only one until v1.7.0, so a file saved then keeps what it had.
+enum class CzPerfPanel : int { Off = 0, Full = 1, Fps = 2, Graph = 3 };
+constexpr CzPerfPanel kPerfPanelOrder[] = { CzPerfPanel::Off, CzPerfPanel::Fps, CzPerfPanel::Graph,
+                                            CzPerfPanel::Full };   // F6's order, and the row's
+CzPerfPanel Settings_PerfPanel();
+void Settings_SetPerfPanel(CzPerfPanel shown);
 // Which corner it sits in, whether the readings are under the graph or beside it, and how
 // solid its background is, in percent. The text and the graph are always solid.
 enum class CzPanelCorner : int { TopLeft = 0, TopRight = 1, BottomLeft = 2, BottomRight = 3 };
@@ -291,7 +296,7 @@ struct CzSettingsDefaults
     int language;
     bool skipIntroLogos;
     CzPadLayout padLayout;
-    bool perfPanel;
+    CzPerfPanel perfPanel;
     CzPanelCorner perfPanelCorner;
     bool perfPanelWide;
     int perfPanelOpacity;

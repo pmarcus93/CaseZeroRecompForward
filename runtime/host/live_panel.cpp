@@ -667,20 +667,28 @@ void DrawTools()
 void DrawPerformance()
 {
     const SettingsMenu::Machine m = Host_PanelMachine();
-    bool on = PacingGraph::Visible();
-    if (ImGui::Checkbox("Show (F6)", &on))
+    // Not MenuValue: like F6, this also works in a run that CZ_PACING_GRAPH decides for.
+    static const std::vector<Item> kSizes = {
+        { "Off", int(CzPerfPanel::Off) },
+        { "Frame rate", int(CzPerfPanel::Fps) },
+        { "Frame rate and graph", int(CzPerfPanel::Graph) },
+        { "Full", int(CzPerfPanel::Full) },
+    };
+    int shown = int(PacingGraph::Shown());
+    const auto at = std::find_if(kSizes.begin(), kSizes.end(),
+                                 [&](const Item& i) { return i.value == shown; });
+    if (List("Show (F6)", at->text, kSizes, shown))
     {
         Settings_Unsaved unsaved;
-        PacingGraph::Toggle();
+        PacingGraph::Show(CzPerfPanel(shown));
     }
     if (m.metalHud)
-    {
-        ImGui::SameLine();
         MenuValue("Metal overlay", MenuRow::MetalHud, As::Box, m);
-    }
-    ImGui::BeginDisabled(!on);
+    ImGui::BeginDisabled(shown == int(CzPerfPanel::Off));
     MenuValue("Position", MenuRow::PerfPanelCorner, As::List, m);
+    ImGui::BeginDisabled(shown != int(CzPerfPanel::Full));   // where its readings go
     MenuValue("Layout", MenuRow::PerfPanelLayout, As::List, m);
+    ImGui::EndDisabled();
     MenuValue("Opacity", MenuRow::PerfPanelOpacity, As::List, m);
     ImGui::EndDisabled();
 }

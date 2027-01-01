@@ -95,7 +95,7 @@ struct State
     bool skipIntroLogos = false; // skip LegalScreen/BCGIntro at boot (part 99).
                                  // OFF by default: they are legal notices.
     CzPadLayout padLayout = CzPadLayout::Auto;
-    bool perfPanel = false;
+    CzPerfPanel perfPanel = CzPerfPanel::Off;
     CzPanelCorner perfPanelCorner = CzPanelCorner::TopLeft;
     bool perfPanelWide = false;
     int perfPanelOpacity = 100;
@@ -212,7 +212,7 @@ void SaveLocked()
             "skip_intro_logos=%d\n" // 1 = jump straight to the title screen
             "metalfx=%d\n"       // macOS: 0 off, 1 on
             "controller_layout=%d\n" // 0 auto, 1 Xbox, 2 PlayStation, 3 Nintendo
-            "perf_panel=%d\n"       // 1 = the frame graph and the CPU/GPU readings (F6)
+            "perf_panel=%d\n"       // (F6) 0 off, 2 frame rate, 3 and its graph, 1 and all readings
             "perf_panel_corner=%d\n" // 0 top left, 1 top right, 2 bottom left, 3 bottom right
             "perf_panel_wide=%d\n"   // 1 = the readings beside the graph, 0 = under it
             "perf_panel_opacity=%d\n" // its background: 50, 70 or 100 percent
@@ -223,7 +223,7 @@ void SaveLocked()
             now.crowdLodX10, now.worldLodX10, now.shadowBiasX100,
             now.mouseSens, now.quickCamera ? 1 : 0,
             now.language, now.skipIntroLogos ? 1 : 0, now.metalfx,
-            int(now.padLayout), now.perfPanel ? 1 : 0,
+            int(now.padLayout), int(now.perfPanel),
             int(now.perfPanelCorner), now.perfPanelWide ? 1 : 0,
             now.perfPanelOpacity, now.metalHud ? 1 : 0);
     fclose(f);
@@ -335,7 +335,7 @@ static void LoadLocked(const std::string& path)
         else if (!strcmp(key, "controller_layout") && v >= 0 && v <= 3)
             g_state.padLayout = CzPadLayout(v);
         else if (!strcmp(key, "perf_panel"))
-            g_state.perfPanel = v != 0;
+            g_state.perfPanel = v >= 0 && v <= 3 ? CzPerfPanel(v) : CzPerfPanel::Full;
         else if (!strcmp(key, "perf_panel_corner") && v >= 0 && v <= 3)
             g_state.perfPanelCorner = CzPanelCorner(v);
         else if (!strcmp(key, "perf_panel_wide"))
@@ -630,16 +630,16 @@ void Settings_SetSkipIntroLogos(bool on)
     SaveLocked();
 }
 
-bool Settings_PerfPanel()
+CzPerfPanel Settings_PerfPanel()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_state.perfPanel;
 }
 
-void Settings_SetPerfPanel(bool on)
+void Settings_SetPerfPanel(CzPerfPanel shown)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
-    g_state.perfPanel = on;
+    g_state.perfPanel = shown;
     SaveLocked();
 }
 

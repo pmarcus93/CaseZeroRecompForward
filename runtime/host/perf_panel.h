@@ -1,6 +1,7 @@
 #pragma once
 // THE PERFORMANCE PANEL (F6, the settings menu's PERFORMANCE PANEL row, or CZ_PACING_GRAPH=1):
-// how evenly the frames reach the screen, and what each part of the machine spends on them.
+// how evenly the frames reach the screen, and what each part of the machine spends on them. F6 steps
+// through its sizes: the frame rate, the frame graph with it, everything, off.
 //
 // For players too, unlike the live tuning panel (host/live_panel.h), but drawn the same way: a Dear
 // ImGui window over the finished frame (gpu/imgui_layer.h). It takes no input. The samples and
