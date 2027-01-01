@@ -433,6 +433,10 @@ struct XmaHostCtx
     std::vector<float> pcm;
     size_t pcmPos = 0;
     bool announced = false;
+    // The layout did not hold, so this sound is not decoded. Kept here because XMAReleaseContext
+    // resets it: the title reuses contexts for every sound, and until 2027-01-01 one bad moment
+    // silenced a context for the rest of the session.
+    bool declined = false;
     unsigned loopsLogged = 0;
     uint64_t packets = 0;
     uint64_t frames = 0;
@@ -1139,7 +1143,14 @@ void XmaDecodeThread()
 #endif
     XmaSubstLoad();          // audio mods: game_mods/dr2kit_audio/, if deployed
     uint64_t tick = 0;
-    bool declined[kXmaContextCount] = {};
+    // CZ_XMA_DECLINE_TEST=1: decline the first sound of every context on purpose. Later sounds in
+    // the same context must still play, and say so once.
+    static const bool declineTest = getenv("CZ_XMA_DECLINE_TEST") != nullptr;
+    enum : uint8_t { kUntested, kDeclined, kPlayedAgain };
+    uint8_t tested[kXmaContextCount] = {};
+    if (declineTest)
+        fprintf(stderr, "[xma] *** CZ_XMA_DECLINE_TEST: the first sound of every context is "
+                        "declined, on purpose ***\n");
     while (g_xmaDecodeRunning.load())
     {
         std::this_thread::sleep_for(std::chrono::microseconds(1000));
@@ -1149,7 +1160,7 @@ void XmaDecodeThread()
             continue;
         for (unsigned i = 0; i < kXmaContextCount; i++)
         {
-            if (!g_xmaContextUsed[i] || declined[i])
+            if (!g_xmaContextUsed[i] || g_xmaHost[i].declined)
                 continue;
             const uint32_t va = g_xmaContextArray + i * kXmaContextSize;
             XmaCtx c{};
@@ -1162,12 +1173,23 @@ void XmaDecodeThread()
                 continue;
             if (!g_xmaHost[i].announced)
             {
-                if (!XmaLayoutLooksSane(i, va, c))
+                const bool force = declineTest && tested[i] == kUntested;
+                if (force)
                 {
-                    declined[i] = true;
+                    tested[i] = kDeclined;
+                    fprintf(stderr, "[xma] ctx%u DECLINED by the test\n", i);
+                }
+                if (force || !XmaLayoutLooksSane(i, va, c))
+                {
+                    g_xmaHost[i].declined = true;
                     continue;
                 }
                 g_xmaHost[i].announced = true;
+                if (tested[i] == kDeclined)
+                {
+                    tested[i] = kPlayedAgain;
+                    fprintf(stderr, "[xma] ctx%u plays again after the test\n", i);
+                }
                 if (XmaDecodeLog())
                     fprintf(stderr,
                             "[xma] ctx%u live: in0=%08X(%u pkts,v%d) in1=%08X(%u pkts,v%d) "
