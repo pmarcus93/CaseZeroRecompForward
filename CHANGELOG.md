@@ -4,6 +4,9 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+- The performance panel can now show only the frame rate, or the frame rate and its graph. Each press
+  of F6 goes one step further: frame rate, with the graph, the full panel, off. The same choice is in
+  the settings menu.
 - Short stalls, for example on a PC that is low on memory, no longer cut the sound. The game now keeps
   a tenth of a second of sound ready, so sounds play that much later than before.
 - Fixed: in long sessions, the sound could slowly fall behind until small pieces of it were skipped.

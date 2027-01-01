@@ -30,8 +30,8 @@ We focus a lot on the **macOS version**, for Apple Silicon. Most improvements ar
 - **A new launcher and settings menu**, the same settings in both, with a mouse, keyboard or
   controller.
 - **A guided install**: choose your game package or drop it on the window.
-- **A performance panel** (F6): a live frame graph, CPU and GPU load, memory, and the time each part
-  of the game takes.
+- **A performance panel** (F6): only the frame rate, the frame rate with a live graph, or everything,
+  with CPU and GPU load, memory, and the time each part of the game takes.
 
 ### Controllers
 

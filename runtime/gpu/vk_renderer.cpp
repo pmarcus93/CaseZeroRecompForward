@@ -18955,9 +18955,9 @@ Image* PanelsOnCopy(Image& frame, uint32_t w, uint32_t h)
     LogMemory();
     PacingGraph::AddSample(ms, PacingGraph::Source::Cpu);
     last = now;
-    if (PacingGraph::Visible())
+    if (PacingGraph::Shown() == CzPerfPanel::Full)   // only it has the readings
         PerfStats::Frame(g_gpuNsOfFrame);
-    else if (!LivePanel::Visible())
+    if (!PacingGraph::Visible() && !LivePanel::Visible())
         return nullptr;
     if (!copy || copy->width != w || copy->height != h || copy->format != frame.format)
     {
@@ -19621,7 +19621,7 @@ void PresentSwapchain()
         }
         lastCall = now;
         LivePanel::Frame(cpuMs, DrawnSoFar());
-        if (PacingGraph::Visible())
+        if (PacingGraph::Shown() == CzPerfPanel::Full)   // only it has the readings
             PerfStats::Frame(g_gpuNsOfFrame);
         LogMemory();
         // The same cap the graph's title shows (Vd_VblankPeriodUs is half the cap's

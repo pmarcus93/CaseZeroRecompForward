@@ -121,6 +121,12 @@ int OpacityIndex(int percent)
     return at == std::end(kPerfPanelOpacity) ? 2 : int(at - kPerfPanelOpacity);
 }
 
+int PanelIndex(CzPerfPanel shown)
+{
+    return int(std::find(std::begin(kPerfPanelOrder), std::end(kPerfPanelOrder), shown) -
+               std::begin(kPerfPanelOrder));
+}
+
 struct Range
 {
     int lo, hi, step;
@@ -137,7 +143,7 @@ Range RangeOf(Row r, const Machine& m)
         case Row::Subtitles:        return { 0, 5, 1, true };
         case Row::QuickCamera:      return { 0, 1, 1, true };
         case Row::SkipIntroLogos:   return { 0, 1, 1, true };
-        case Row::PerfPanel:        return { 0, 1, 1, true };
+        case Row::PerfPanel:        return { 0, 3, 1, true };
         case Row::PerfPanelCorner:  return { 0, 3, 1, true };
         case Row::PerfPanelLayout:  return { 0, 1, 1, true };
         case Row::PerfPanelOpacity: return { 0, 2, 1, false };
@@ -168,7 +174,7 @@ int Get(Row r, const Machine& m)
         case Row::Subtitles:        return LanguageIndex(Settings_Language());
         case Row::QuickCamera:      return Settings_QuickCamera() ? 1 : 0;
         case Row::SkipIntroLogos:   return Settings_SkipIntroLogos() ? 1 : 0;
-        case Row::PerfPanel:        return Settings_PerfPanel() ? 1 : 0;
+        case Row::PerfPanel:        return PanelIndex(Settings_PerfPanel());
         case Row::PerfPanelCorner:  return int(Settings_PerfPanelCorner());
         case Row::PerfPanelLayout:  return Settings_PerfPanelWide() ? 1 : 0;
         case Row::PerfPanelOpacity: return OpacityIndex(Settings_PerfPanelOpacity());
@@ -199,7 +205,7 @@ void Set(Row r, int v)
         case Row::Subtitles:        Settings_SetLanguage(kLanguageIds[v]); break;
         case Row::QuickCamera:      Settings_SetQuickCamera(v != 0); break;
         case Row::SkipIntroLogos:   Settings_SetSkipIntroLogos(v != 0); break;
-        case Row::PerfPanel:        Settings_SetPerfPanel(v != 0); break;
+        case Row::PerfPanel:        Settings_SetPerfPanel(kPerfPanelOrder[v]); break;
         case Row::PerfPanelCorner:  Settings_SetPerfPanelCorner(CzPanelCorner(v)); break;
         case Row::PerfPanelLayout:  Settings_SetPerfPanelWide(v != 0); break;
         case Row::PerfPanelOpacity: Settings_SetPerfPanelOpacity(kPerfPanelOpacity[v]); break;
@@ -228,7 +234,7 @@ int Default(Row r)
         case Row::Subtitles:        return LanguageIndex(d.language);
         case Row::QuickCamera:      return d.quickCamera ? 1 : 0;
         case Row::SkipIntroLogos:   return d.skipIntroLogos ? 1 : 0;
-        case Row::PerfPanel:        return d.perfPanel ? 1 : 0;
+        case Row::PerfPanel:        return PanelIndex(d.perfPanel);
         case Row::PerfPanelCorner:  return int(d.perfPanelCorner);
         case Row::PerfPanelLayout:  return d.perfPanelWide ? 1 : 0;
         case Row::PerfPanelOpacity: return OpacityIndex(d.perfPanelOpacity);
@@ -251,16 +257,18 @@ std::string Text(Row r, int v)
                                          UiStr::RtLow, UiStr::RtMedium, UiStr::RtHigh };
     static constexpr UiStr kCorner[] = { UiStr::TopLeft, UiStr::TopRight, UiStr::BottomLeft,
                                          UiStr::BottomRight };
+    static constexpr UiStr kPanel[] = { UiStr::Off, UiStr::PanelFps, UiStr::PanelGraph,
+                                        UiStr::PanelFull };   // kPerfPanelOrder
     char buf[24];
     switch (r)
     {
         case Row::DisplayMode: return Settings_DisplayModeName(CzDisplayMode(v));
         case Row::VSync:
         case Row::MetalFx:
-        case Row::PerfPanel:
         case Row::MetalHud:
         case Row::QuickCamera:
         case Row::SkipIntroLogos: return UiText(v ? UiStr::On : UiStr::Off);
+        case Row::PerfPanel: return UiText(kPanel[std::clamp(v, 0, 3)]);
         case Row::PerfPanelCorner: return UiText(kCorner[std::clamp(v, 0, 3)]);
         case Row::PerfPanelLayout: return UiText(v ? UiStr::Horizontal : UiStr::Vertical);
         case Row::PerfPanelOpacity:
@@ -355,7 +363,14 @@ bool PanelOption(Row r)
 {
     return r == Row::PerfPanelCorner || r == Row::PerfPanelLayout || r == Row::PerfPanelOpacity;
 }
-bool Idle(Row r) { return PanelOption(r) && !Settings_PerfPanel() && !PinOf(Row::PerfPanel); }
+// The layout says where the readings go, which only the full panel has.
+bool Idle(Row r)
+{
+    if (!PanelOption(r) || PinOf(Row::PerfPanel))
+        return false;
+    const CzPerfPanel shown = Settings_PerfPanel();
+    return r == Row::PerfPanelLayout ? shown != CzPerfPanel::Full : shown == CzPerfPanel::Off;
+}
 
 // ---- the three things a player can do to a row -------------------------------------------
 
@@ -669,7 +684,7 @@ View Look(Row r, const Machine& m, const Cursor& c)
     }
     if (v.idle)
     {
-        v.detail = UiText(UiStr::NeedsPerfPanel);
+        v.detail = UiText(r == Row::PerfPanelLayout ? UiStr::NeedsFullPanel : UiStr::NeedsPerfPanel);
         return v;
     }
     v.detail = (state.empty() ? "" : state + ". ") + Format(UiText(UiStr::DefaultIs), standard);

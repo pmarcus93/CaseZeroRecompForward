@@ -217,6 +217,46 @@ void DrawPacing(float width, float graphHeight)
     DrawLine(frames, t, refreshMs, { width, graphHeight });
 }
 
+// The smaller panels' frame rate, over the last second. The full panel's is over its graph's 300
+// frames, which is ten seconds at 30 fps: too slow for a panel with nothing else to show a drop.
+const std::string& LatestFps()
+{
+    static std::string text;
+    static std::chrono::steady_clock::time_point made{};
+    const auto now = std::chrono::steady_clock::now();
+    if (now - made < std::chrono::milliseconds(250))
+        return text;
+    made = now;
+    static std::vector<PacingGraph::Sample> samples;
+    PacingGraph::Recent(1.0, samples);
+    double ms = 0;
+    for (const PacingGraph::Sample& s : samples)
+        ms += s.ms;
+    text = samples.empty() ? "- fps" : Format("%.1f fps", 1000.0 * double(samples.size()) / ms);
+    return text;
+}
+
+// The frame rate alone, or with the full panel's graph under it and none of its texts.
+void DrawSmall(bool graph)
+{
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.5f);
+    ImGui::TextUnformatted(LatestFps().c_str());
+    ImGui::PopFont();
+    if (!graph)
+        return;
+    const float em = ImGui::GetFontSize();
+    const ImVec2 size(em * 21, em * 5);
+    static std::vector<float> frames;
+    int late[4];
+    const PacingGraph::Source source = PacingGraph::Last(kFrames, frames, late);
+    const uint64_t ns = Host_DisplayRefreshNs();
+    const float refreshMs = ns ? float(double(ns) * 1e-6) : 0;
+    if (frames.empty())
+        ImGui::Dummy(size);
+    else
+        DrawLine(frames, Latest(frames, source, refreshMs, late), refreshMs, size);
+}
+
 // Drawn here because the font has no pictures: a chip with its pins, a card with its fan, a
 // memory stick with its contacts, a thermometer, a bolt, and a window with a graph in it.
 void CpuIcon(ImDrawList* d, ImVec2 at, float s, ImU32 ink)
@@ -385,7 +425,8 @@ float TopRightEnd() { return g_topRightEnd; }
 void Build(float scale)
 {
     g_topRightEnd = 0;
-    if (!PacingGraph::Visible())
+    const CzPerfPanel shown = PacingGraph::Shown();
+    if (shown == CzPerfPanel::Off)
         return;
     const CzPanelCorner corner = Settings_PerfPanelCorner();
     const bool right = corner == CzPanelCorner::TopRight || corner == CzPanelCorner::BottomRight,
@@ -404,7 +445,9 @@ void Build(float scale)
     {
         const float em = ImGui::GetFontSize(), width = em * 32;
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(em * 0.5f, em * 0.15f));
-        if (Settings_PerfPanelWide())
+        if (shown != CzPerfPanel::Full)
+            DrawSmall(shown == CzPerfPanel::Graph);
+        else if (Settings_PerfPanelWide())
         {
             ImGui::BeginGroup();
             DrawPacing(em * 21, em * 5);

@@ -19,7 +19,8 @@ You can also [change the keys](keyboard-map.md).
 - **Zombie Detail, World Detail and Shadow Bias** can show zombies, buildings and shadows from much
   further away than the Xbox did.
 - **The intro logos** can be skipped.
-- **F6** turns the performance panel on and off.
+- **F6** shows the frame rate. Press it again to add the frame graph, again for the full performance
+  panel, and once more to turn it off.
 
 ## If something goes wrong
 

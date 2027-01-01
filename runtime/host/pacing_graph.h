@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "settings.h"
 #include "shown_frames.h"
 
 namespace PacingGraph
@@ -64,7 +65,10 @@ void LogPresent(uint64_t frame, uint64_t presentId, uint32_t draws, double cpuMs
 void LogDisplay(uint64_t presentId, double ms);
 void LogDisplayReset(uint64_t presentId);
 
-bool Visible();
-void Toggle();
+// How much of the performance panel is shown, and F6's step to the next (kPerfPanelOrder).
+CzPerfPanel Shown();
+void Show(CzPerfPanel shown);
+void Next();
+inline bool Visible() { return Shown() != CzPerfPanel::Off; }
 
 }   // namespace PacingGraph

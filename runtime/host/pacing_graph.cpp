@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <mutex>
 #include <vector>
 
@@ -40,9 +41,9 @@ struct Ring
 
 std::mutex g_mutex;
 Ring g_cpu, g_display;
-// CZ_PACING_GRAPH decides for its run and leaves the saved setting alone: 1 shown, 0 hidden
-// (F6 flips it), -1 = the variable is unset and the setting decides.
-std::atomic<int> g_forced{ getenv("CZ_PACING_GRAPH") ? 1 : -1 };
+// CZ_PACING_GRAPH decides for its run and leaves the saved setting alone: a CzPerfPanel,
+// the full panel until F6 steps on, or -1 = the variable is unset and the setting decides.
+std::atomic<int> g_forced{ getenv("CZ_PACING_GRAPH") ? int(CzPerfPanel::Full) : -1 };
 
 }   // namespace
 
@@ -175,20 +176,26 @@ void LogDisplayReset(uint64_t presentId)
     L.Wrote();
 }
 
-bool Visible()
+CzPerfPanel Shown()
 {
     const int forced = g_forced.load(std::memory_order_relaxed);
-    return forced >= 0 ? forced != 0 : Settings_PerfPanel();
+    return forced >= 0 ? CzPerfPanel(forced) : Settings_PerfPanel();
 }
 
-void Toggle()
+void Show(CzPerfPanel shown)
 {
-    const bool now = !Visible();
     if (g_forced.load(std::memory_order_relaxed) >= 0)
-        g_forced.store(now ? 1 : 0, std::memory_order_relaxed);
+        g_forced.store(int(shown), std::memory_order_relaxed);
     else
-        Settings_SetPerfPanel(now);
-    fprintf(stderr, "[pacing] performance panel %s (F6)\n", now ? "shown" : "hidden");
+        Settings_SetPerfPanel(shown);
+    static constexpr const char* kNames[] = { "off", "full", "frame rate", "frame rate and graph" };
+    fprintf(stderr, "[pacing] performance panel: %s (F6)\n", kNames[int(shown)]);
+}
+
+void Next()
+{
+    const auto* at = std::find(std::begin(kPerfPanelOrder), std::end(kPerfPanelOrder), Shown());
+    Show(at + 1 < std::end(kPerfPanelOrder) ? at[1] : kPerfPanelOrder[0]);
 }
 
 }   // namespace PacingGraph
