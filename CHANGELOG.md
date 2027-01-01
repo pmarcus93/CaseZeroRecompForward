@@ -4,6 +4,10 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+## [1.7.1] - 2027-01-01
+
+For Windows, Linux and the Steam Deck.
+
 - The performance panel can now show only the frame rate, or the frame rate and its graph. Each press
   of F6 goes one step further: frame rate, with the graph, the full panel, off. The same choice is in
   the settings menu.

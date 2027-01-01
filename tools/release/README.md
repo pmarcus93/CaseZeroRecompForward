@@ -27,7 +27,7 @@ none block progress.
 * **Keyboard/mouse or a controller — both are first-class.** The keyboard uses the
   Dead Rising 2 PC scheme (WASD + mouse look, left-click attack, right-click aim,
   Space jump, E use; a `kbmap.txt` in this folder, beside
-  `assets`, changes it; [this page](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.7.0/docs/keyboard-map.md) says how). PlayStation,
+  `assets`, changes it; [this page](https://github.com/pmarcus93/CaseZeroRecompForward/blob/v1.7.1/docs/keyboard-map.md) says how). PlayStation,
   Xbox and Nintendo Switch Pro controllers get their own button icons, except on the game's
   controls screen, and any other controller SDL recognises works too. On-screen prompts
   switch between keys and buttons depending on which device you touched last.
@@ -102,8 +102,8 @@ never fades: `CZ_VK_NO_PREWARM=1` disables the pipeline pre-warm as a test.
 **Performance**: lower the resolution first, in the launcher or the in-game settings; it
 helps most in crowds. On a Mac, you can turn on MetalFX to upscale the picture to the window. A lower
 frame cap gives a steadier picture than one your machine cannot hold. Press **F6** for the
-performance panel: a live frame graph, CPU and GPU load, memory and the time each part of the
-game takes.
+frame rate, again to add a live frame graph, and again for the full performance panel: CPU and GPU
+load, memory and the time each part of the game takes. Once more turns it off.
 
 **Sound**: `CZ_NO_AUDIO_OUT=1` disables audio output entirely, `CZ_NO_XMA_DECODE=1`
 disables the decoder — useful to tell a sound problem from a game problem when
