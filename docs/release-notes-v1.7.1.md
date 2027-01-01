@@ -6,7 +6,7 @@ each file is built.
 
 | artifact | machine | built from | gates | played by a person |
 |---|---|---|---|---|
-| Windows zip | a Windows 11 PC, natively | | | |
+| Windows zip | a Windows 11 PC, natively | v1.7.1 | passed; installed the game and reached the title without a window or sound | not yet |
 | Linux tarball, AppImage | | | | |
 | Steam Deck tarball | | | | |
 
