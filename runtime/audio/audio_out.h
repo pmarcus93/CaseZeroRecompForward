@@ -29,6 +29,9 @@ void Audio_Out_SubmitFrame(const void* hostSamples);
 // frames at 48 kHz require).
 int Audio_Out_QueuedFrames();
 
+// Dropouts since the start, and how much sound they cost. Up to 10 s old. Zero with no device.
+void Audio_Out_Dropouts(uint64_t& count, double& missingMs);
+
 // Has an output device actually been opened? Reported once at startup so "there is
 // no sound because there is no device" is a line in the log rather than an
 // inference from silence.

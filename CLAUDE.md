@@ -53,6 +53,7 @@ Then, by subject (all under `docs/`):
 | present pacing (all platforms, fractional refresh ratios) | `present-pacing.md` |
 | input delay: the timer, and what it found | `input-delay-timer.md` |
 | input delay: what the port does about it | `input-latency.md` |
+| sound: the reserve that hides short stalls, and the dropout line | `audio-reserve.md` |
 | recompiler register locals and their hazard gate | `register-locals.md` |
 | what a guest function is: the symbol map, and the engine's own profiler | `symbol-map.md` |
 | recompiler patches | `../patches/README.md`, `xenonrecomp-upstream-bugs.md` |

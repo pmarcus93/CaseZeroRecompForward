@@ -49,6 +49,7 @@
 #include "../cpu/thread_budget.h"
 #include "../cpu/caller_lr.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -65,6 +66,7 @@
 #include <xbox.h>
 
 #include "../audio/audio_out.h"
+#include "../audio/audio_reserve.h"
 #include "../audio/xma_decoder.h"
 #include "../cpu/guest_thread.h"
 #include "guestcall.h"
@@ -431,6 +433,10 @@ struct XmaHostCtx
     std::vector<float> pcm;
     size_t pcmPos = 0;
     bool announced = false;
+    // The layout did not hold, so this sound is not decoded. Kept here because XMAReleaseContext
+    // resets it: the title reuses contexts for every sound, and until 2027-01-01 one bad moment
+    // silenced a context for the rest of the session.
+    bool declined = false;
     unsigned loopsLogged = 0;
     uint64_t packets = 0;
     uint64_t frames = 0;
@@ -465,6 +471,7 @@ struct XmaHostCtx
 
 XmaHostCtx g_xmaHost[kXmaContextCount];
 std::atomic<bool> g_xmaDecodeRunning{ false };
+std::atomic<uint32_t> g_xmaDeclined{ 0 };   // sounds not decoded, since the start
 std::atomic<uint64_t> g_xmaFramesDecoded{ 0 };
 uint32_t g_xmaMaxPeakBits = 0;
 
@@ -1137,7 +1144,14 @@ void XmaDecodeThread()
 #endif
     XmaSubstLoad();          // audio mods: game_mods/dr2kit_audio/, if deployed
     uint64_t tick = 0;
-    bool declined[kXmaContextCount] = {};
+    // CZ_XMA_DECLINE_TEST=1: decline the first sound of every context on purpose. Later sounds in
+    // the same context must still play, and say so once.
+    static const bool declineTest = getenv("CZ_XMA_DECLINE_TEST") != nullptr;
+    enum : uint8_t { kUntested, kDeclined, kPlayedAgain };
+    uint8_t tested[kXmaContextCount] = {};
+    if (declineTest)
+        fprintf(stderr, "[xma] *** CZ_XMA_DECLINE_TEST: the first sound of every context is "
+                        "declined, on purpose ***\n");
     while (g_xmaDecodeRunning.load())
     {
         std::this_thread::sleep_for(std::chrono::microseconds(1000));
@@ -1147,7 +1161,7 @@ void XmaDecodeThread()
             continue;
         for (unsigned i = 0; i < kXmaContextCount; i++)
         {
-            if (!g_xmaContextUsed[i] || declined[i])
+            if (!g_xmaContextUsed[i] || g_xmaHost[i].declined)
                 continue;
             const uint32_t va = g_xmaContextArray + i * kXmaContextSize;
             XmaCtx c{};
@@ -1160,12 +1174,24 @@ void XmaDecodeThread()
                 continue;
             if (!g_xmaHost[i].announced)
             {
-                if (!XmaLayoutLooksSane(i, va, c))
+                const bool force = declineTest && tested[i] == kUntested;
+                if (force)
                 {
-                    declined[i] = true;
+                    tested[i] = kDeclined;
+                    fprintf(stderr, "[xma] ctx%u DECLINED by the test\n", i);
+                }
+                if (force || !XmaLayoutLooksSane(i, va, c))
+                {
+                    g_xmaHost[i].declined = true;
+                    g_xmaDeclined.fetch_add(1, std::memory_order_relaxed);
                     continue;
                 }
                 g_xmaHost[i].announced = true;
+                if (tested[i] == kDeclined)
+                {
+                    tested[i] = kPlayedAgain;
+                    fprintf(stderr, "[xma] ctx%u plays again after the test\n", i);
+                }
                 if (XmaDecodeLog())
                     fprintf(stderr,
                             "[xma] ctx%u live: in0=%08X(%u pkts,v%d) in1=%08X(%u pkts,v%d) "
@@ -1222,6 +1248,39 @@ void XmaDecodeThread()
     }
 }
 
+// How the sound is doing, once a minute. A line that appears only when something is wrong cannot
+// tell "all well" from "cut out of the report", and a report keeps only the end of a long log.
+void LogSoundSummary()
+{
+    using Clock = std::chrono::steady_clock;
+    static const Clock::time_point start = Clock::now();
+    static Clock::time_point last = start;
+    static uint64_t lastFrames = g_framesSubmitted.load();
+    const auto now = Clock::now();
+    const double seconds = std::chrono::duration<double>(now - last).count();
+    if (seconds < 60.0)
+        return;
+    const uint64_t frames = g_framesSubmitted.load();
+    unsigned used = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_xmaMutex);
+        for (const bool u : g_xmaContextUsed)
+            used += u;
+    }
+    uint64_t dropouts = 0;
+    double missingMs = 0.0;
+    Audio_Out_Dropouts(dropouts, missingMs);
+    const int queued = Audio_Out_QueuedFrames();
+    fprintf(stderr,
+            "[audio] %.0f s: %.1f frames/s in the last minute (187.5 is right), %d ms ready | since "
+            "start: %llu dropouts, %.0f ms missing, %u sounds declined | %u of %u contexts in use\n",
+            std::chrono::duration<double>(now - start).count(), (frames - lastFrames) / seconds,
+            queued < 0 ? -1 : queued / 48, (unsigned long long)dropouts, missingMs,
+            g_xmaDeclined.load(), used, kXmaContextCount);
+    last = now;
+    lastFrames = frames;
+}
+
 // The client callback, on its own guest thread.
 //
 // It needs a GuestThreadContext for the same reason the graphics interrupt pump
@@ -1253,8 +1312,21 @@ void RenderDriverPump()
 
     const char* env = getenv("CZ_AUDIO_FRAME_US");
     const int frameUs = env ? std::max(100, atoi(env)) : kDefaultFrameUs;
-    KLOG("render driver pump started (%d us/frame, %u samples x %u channels)\n", frameUs,
-         kFrameSamples, kFrameChannels);
+    // Kept ready to play, so that a short stall is not heard (audio/audio_reserve.h). None with
+    // CZ_AUDIO_FRAME_US, which is there to fix the rate. At most 140: the
+    // pump must slow down (53 ms above the reserve) before the queue's 200 ms limit drops frames.
+    const char* reserveEnv = getenv("CZ_AUDIO_RESERVE_MS");
+    const int reserveMs = env ? 0 : reserveEnv ? std::clamp(atoi(reserveEnv), 0, 140) : 100;
+    const int reserveFrames = reserveMs * 48;
+    // CZ_AUDIO_STALL_MS=N: stop for N ms every 5 s, to prove the reserve and the dropout line.
+    const char* stallEnv = getenv("CZ_AUDIO_STALL_MS");
+    const int stallMs = stallEnv ? std::clamp(atoi(stallEnv), 0, 2000) : 0;
+    auto nextStall = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    KLOG("render driver pump started (%d us/frame, %u samples x %u channels, %d ms reserve)\n",
+         frameUs, kFrameSamples, kFrameChannels, reserveMs);
+    if (stallMs)
+        fprintf(stderr, "[audio] *** CZ_AUDIO_STALL_MS: the sound is held up for %d ms every 5 s, "
+                        "on purpose ***\n", stallMs);
     if (AudioTrace())
         AudioScanSelfTest();
     if (NullDecoderEnabled())
@@ -1301,11 +1373,18 @@ void RenderDriverPump()
         // Never bank credit: the callback blocks until the game's mixer has a
         // buffer, so after a long stall `deadline` is far in the past and sleeping
         // until it would fire a burst of catch-up frames the game never produced.
-        deadline += std::chrono::microseconds(frameUs);
+        // What a stall used of the reserve comes back by asking sooner, not by a burst.
+        deadline += std::chrono::microseconds(
+            Audio_FrameWaitUs(Audio_Out_QueuedFrames(), reserveFrames, frameUs));
         const auto now = std::chrono::steady_clock::now();
         if (deadline < now)
             deadline = now;
         std::this_thread::sleep_until(deadline);
+        if (stallMs && now >= nextStall)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(stallMs));
+            nextStall = now + std::chrono::seconds(5);
+        }
 
         // Before the callback, so a frame the guest is about to inspect sees the
         // contexts in the state a decoder running concurrently would have left them.
@@ -1337,6 +1416,8 @@ void RenderDriverPump()
             KLOG("render driver callback terminated its thread — pump stopping\n");
             return;
         }
+
+        LogSoundSummary();
 
         // The callback has now called XAudioSubmitRenderDriverFrame (or declined to,
         // which is itself the thing this counts). Rate over a whole second, so a
@@ -1636,8 +1717,14 @@ uint32_t XMACreateContext_x(be<uint32_t>* contextOut)
         const uint32_t guest = g_xmaContextArray + i * kXmaContextSize;
         memset(g_memory.Translate(guest), 0, kXmaContextSize);
         *contextOut = guest;
-        KLOG("XMACreateContext -> context %u at %08X (phys %08X)\n", i, guest,
-             guest & 0x1FFFFFFF);
+        // The title makes and frees one for nearly every sound, about 15 a second in play, so
+        // only the first use of each is logged. With MmMapIoSpace's line, which follows each of
+        // these, it was 72% of a player's log and pushed the start of it out of the report.
+        static bool logged[kXmaContextCount] = {};
+        if (!logged[i] || AudioTrace())
+            KLOG("XMACreateContext -> context %u at %08X (phys %08X)%s\n", i, guest,
+                 guest & 0x1FFFFFFF, logged[i] ? "" : ", first use");
+        logged[i] = true;
         return STATUS_SUCCESS;
     }
 
@@ -1666,6 +1753,9 @@ void XMAReleaseContext_x(uint32_t context)
     }
     const uint32_t index = (context - g_xmaContextArray) / kXmaContextSize;
     g_xmaContextUsed[index] = false;
+
+    if (g_xmaHost[index].declined)
+        fprintf(stderr, "[xma] ctx%u: the declined sound is over, the context can play again\n", index);
 
     // Tear the decoder down with the context. Not housekeeping: a decoder carries
     // the stream's state, so a context reused for a DIFFERENT voice that inherited

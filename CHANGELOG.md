@@ -4,6 +4,13 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+- Short stalls, for example on a PC that is low on memory, no longer cut the sound. The game now keeps
+  a tenth of a second of sound ready, so sounds play that much later than before.
+- Fixed: in long sessions, the sound could slowly fall behind until small pieces of it were skipped.
+- Fixed: a fault in one sound could silence others for the rest of the session. It was found in the
+  code, and no player has reported it.
+- The log now says when sound dropped out, and is much shorter, so a bug report holds more of it.
+
 ## [1.7.0] - 2026-12-31
 
 For Windows, macOS, Linux and the Steam Deck.

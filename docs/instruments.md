@@ -442,6 +442,11 @@ CZ_AUDIO_TRACE=1   XMA context allocation + EVERY driver frame scanned for its p
 CZ_VK_NO_CUBE_SNAPSHOT=1  see the renderer section — the control arm for the cube map the
                    title renders itself
 CZ_AUDIO_FRAME_US=N  the driver frame period (default 5333 = 256 samples @ 48 kHz)
+                   It fixes the rate, so there is no reserve with it
+CZ_AUDIO_RESERVE_MS=N  sound kept ready to play, 0 to 140, default 100 (docs/audio-reserve.md).
+                   0 is the control: the pump by the clock alone, as before 2027-01-01
+CZ_AUDIO_STALL_MS=N  hold the pump up for N ms every 5 s, on purpose: proves that the reserve
+                   hides a stall and that the log's dropout line can fire
 CZ_NO_AUDIO_PUMP=1 register the client but never invoke its callback — the control
                    arm for every claim about driving the audio callback
 CZ_NO_XMA_DECODE=1 **the control arm for sound.** Contexts still allocate, the register
@@ -451,6 +456,8 @@ CZ_NO_XMA_DECODE=1 **the control arm for sound.** Contexts still allocate, the r
                    on the SAME binary, and it is what established that the prologue
                    cinematic's freeze was audio: 10,527 frames on one camera fingerprint
                    with it set, 159 without
+CZ_XMA_DECLINE_TEST=1  decline the first sound of every XMA context on purpose, as a layout that
+                   does not hold would: later sounds in it must play (`plays again` in the log)
 CZ_AUDIO_DUMP=file  every frame the title mixed, raw 48 kHz stereo floats (front and centre),
                    also with CZ_NO_AUDIO_OUT=1: for comparing the sound of two runs
 CZ_NO_AUDIO_OUT=1  keep the whole pipeline — pump, decode, mix — and open no device.
