@@ -7,12 +7,12 @@ sends that part to GitHub. This part is the internal record, filled in as each f
 Supersedes the retired v1.6.0 tag (`56cb188`), whose draft release was never published. Every
 file for 1.6.1 must be built fresh from the v1.6.1 tag; none of v1.6.0's files can be reused.
 
-| artifact | machine | built from | gates | played by a person |
-|---|---|---|---|---|
-| macOS zip | M4 Pro Mac | v1.6.1 | passed | no |
-| Windows zip | the same Mac, cross-built | v1.6.1 | passed, under Wine | no; a close test build on Linux, through Wine 11 |
-| Linux tarball, AppImage | the same Mac, in Docker | v1.6.1 | passed | no |
-| Steam Deck tarball | the same Mac, in Docker | v1.6.1 | passed | no |
+| artifact | machine | built from | gates |
+|---|---|---|---|
+| macOS zip | M4 Pro Mac | v1.6.1 | passed |
+| Windows zip | the same Mac, cross-built | v1.6.1 | passed, under Wine |
+| Linux tarball, AppImage | the same Mac, in Docker | v1.6.1 | passed |
+| Steam Deck tarball | the same Mac, in Docker | v1.6.1 | passed |
 
 ---
 

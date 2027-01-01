@@ -3,12 +3,12 @@
 **Published 2026-12-22.** The body is the text below the first `---`; `tools/release_publish.sh`
 sends that part to GitHub. This part is the internal record.
 
-| artifact | machine | built from | gates | played by a person |
-|---|---|---|---|---|
-| macOS zip | | | | |
-| Windows zip | | | | |
-| Linux tarball, AppImage | not in this release | | | |
-| Steam Deck tarball | not in this release | | | |
+| artifact | machine | built from | gates |
+|---|---|---|---|
+| macOS zip | | | |
+| Windows zip | | | |
+| Linux tarball, AppImage | not in this release | | |
+| Steam Deck tarball | not in this release | | |
 
 Linux and the Steam Deck are left out because nothing since v1.1.3 has been built or run on
 either. Publish with `--partial`. The Mac app targets macOS 15 but has not been run on it. Drawing the scene once still owes its picture check on macOS, and a look at interiors
