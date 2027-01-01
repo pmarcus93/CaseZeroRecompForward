@@ -75,6 +75,7 @@
 #include "kobject.h"
 #include "memory.h"
 #include "vfs.h"
+#include "../gpu/popin.h"
 
 namespace fs = std::filesystem;
 
@@ -585,6 +586,7 @@ uint32_t NtCreateFile_x(be<uint32_t>* handleOut, uint32_t desiredAccess,
     // invisible in the one column used to score it. Gotcha 109 names the trap; this is
     // the emitter it was written about. Past 512 the every-64th tail keeps depth
     // observable at a cost that does not grow with a gameplay-length run.
+    Popin::NoteFile(guestPath);
     const uint32_t n = g_opens.fetch_add(1);
     if (n < 512 || (n & 63) == 0 || FileTrace())
         KLOG("NtCreateFile #%u '%s' -> handle %08X (%llu bytes%s)\n", n, guestPath.c_str(),

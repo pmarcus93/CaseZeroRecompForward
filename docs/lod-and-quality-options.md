@@ -152,6 +152,19 @@ and re-appearing when passing a chunk". It happens at 2.0 and under DR2's rule. 
 been compared at 1.0 on a matched walk, so it may be the title's own streaming at a
 shorter distance.
 
+**The comparison that is owed, set up 2027-01-01 and NOT RUN.** `CZ_VK_POPIN` (from Case West, where it
+found why objects popped at the sides of cutscenes) lists what appears and which volumes switched. One
+binary, the same walk past the pawnshop and back, `CZ_WORLD_LOD=0` against `CZ_WORLD_LOD=2`. Decided
+before running:
+
+- **The switch distance is the cause** if the lettering and the rooftop props are "distance" at both, and
+  appear farther away at 2.
+- **Flicker at the line** if one volume goes near and far more than once in `switches.csv` while the
+  player keeps walking the same way. Then a volume that is near should stay so until somewhat farther
+  away than where it came in.
+- **Something else** if they are reported with no switch around them ("middle"). Then the next thing to
+  read is the per-prop `LoadDistance` (issue #5, step 3), and "renderer" would mean it is ours.
+
 ~~A second sighting of the same class~~ — **MOVED AND RETRACTED, 2026-10-08.** The green
 "Las Vegas 46" highway sign losing pieces while the camera moves was first filed here as
 a LOD pop. It is NOT one: it still happens with `CZ_WORLD_LOD=0`, it is long-standing, and
