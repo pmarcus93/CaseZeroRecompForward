@@ -88,7 +88,7 @@ characters of the 5x7 font.
 
 **PERFORMANCE PANEL** (`perf_panel`) has four values, in this order: OFF (0), FPS (2), FPS + GRAPH
 (3) and FULL (1), which adds the CPU, GPU, memory and heat readings (`instruments.md`). FULL is 1 in
-the file because it was the only panel until v1.7.0, so a file saved then keeps its panel. F6 steps
+the file because it was the only panel up to v1.7.0, so a file saved then keeps its panel. F6 steps
 through the same list and is saved too. Three rows say how it looks:
 **PANEL POSITION** (`perf_panel_corner`, 0 top left, 1 top right, 2 bottom left, 3 bottom right),
 **PANEL LAYOUT** (`perf_panel_wide`, 0 the readings under the graph, 1 beside it at the same height)

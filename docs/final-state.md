@@ -107,6 +107,10 @@ What changed since v1.1.3:
 - **Achievements in RecompLauncher** (v1.7.0; `recomplauncher.md`). Tested on a Mac. Owed: Windows,
   Linux and the Deck.
 - **MetalFX is off by default again**, and the macOS app has its own icon (v1.7.0).
+- **100 ms of sound is kept ready**, so short stalls are not heard, and the log says when sound
+  dropped out (v1.7.1; `audio-reserve.md`).
+- **The performance panel has three sizes** (v1.7.1; `instruments.md`): F6 steps through the frame
+  rate, the frame rate with its graph, the full panel, and off.
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).
