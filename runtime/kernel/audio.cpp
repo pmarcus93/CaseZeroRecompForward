@@ -49,6 +49,7 @@
 #include "../cpu/thread_budget.h"
 #include "../cpu/caller_lr.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -65,6 +66,7 @@
 #include <xbox.h>
 
 #include "../audio/audio_out.h"
+#include "../audio/audio_reserve.h"
 #include "../audio/xma_decoder.h"
 #include "../cpu/guest_thread.h"
 #include "guestcall.h"
@@ -1253,8 +1255,20 @@ void RenderDriverPump()
 
     const char* env = getenv("CZ_AUDIO_FRAME_US");
     const int frameUs = env ? std::max(100, atoi(env)) : kDefaultFrameUs;
-    KLOG("render driver pump started (%d us/frame, %u samples x %u channels)\n", frameUs,
-         kFrameSamples, kFrameChannels);
+    // Kept ready to play, so that a short stall is not heard (audio/audio_reserve.h). None with
+    // CZ_AUDIO_FRAME_US, which is there to fix the rate. 150 leaves room under the queue's limit.
+    const char* reserveEnv = getenv("CZ_AUDIO_RESERVE_MS");
+    const int reserveMs = env ? 0 : reserveEnv ? std::clamp(atoi(reserveEnv), 0, 150) : 100;
+    const int reserveFrames = reserveMs * 48;
+    // CZ_AUDIO_STALL_MS=N: stop for N ms every 5 s, to prove the reserve and the dropout line.
+    const char* stallEnv = getenv("CZ_AUDIO_STALL_MS");
+    const int stallMs = stallEnv ? std::clamp(atoi(stallEnv), 0, 2000) : 0;
+    auto nextStall = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    KLOG("render driver pump started (%d us/frame, %u samples x %u channels, %d ms reserve)\n",
+         frameUs, kFrameSamples, kFrameChannels, reserveMs);
+    if (stallMs)
+        fprintf(stderr, "[audio] *** CZ_AUDIO_STALL_MS: the sound is held up for %d ms every 5 s, "
+                        "on purpose ***\n", stallMs);
     if (AudioTrace())
         AudioScanSelfTest();
     if (NullDecoderEnabled())
@@ -1301,11 +1315,18 @@ void RenderDriverPump()
         // Never bank credit: the callback blocks until the game's mixer has a
         // buffer, so after a long stall `deadline` is far in the past and sleeping
         // until it would fire a burst of catch-up frames the game never produced.
-        deadline += std::chrono::microseconds(frameUs);
+        // What a stall used of the reserve comes back by asking sooner, not by a burst.
+        deadline += std::chrono::microseconds(
+            Audio_FrameWaitUs(Audio_Out_QueuedFrames(), reserveFrames, frameUs));
         const auto now = std::chrono::steady_clock::now();
         if (deadline < now)
             deadline = now;
         std::this_thread::sleep_until(deadline);
+        if (stallMs && now >= nextStall)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(stallMs));
+            nextStall = now + std::chrono::seconds(5);
+        }
 
         // Before the callback, so a frame the guest is about to inspect sees the
         // contexts in the state a decoder running concurrently would have left them.

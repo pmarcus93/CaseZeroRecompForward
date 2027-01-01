@@ -1060,6 +1060,11 @@ add_executable(shown_frames_test
     host/shown_frames.cpp)
 target_include_directories(shown_frames_test PRIVATE host)
 
+# THE SOUND RESERVE'S CHECK (tools/audio_reserve_test.cpp): dropouts counted exactly, stalls hidden,
+# the delay bounded. Exit 1 = a prediction failed.
+add_executable(audio_reserve_test ${CMAKE_CURRENT_SOURCE_DIR}/../tools/audio_reserve_test.cpp)
+target_include_directories(audio_reserve_test PRIVATE audio)
+
 # THE ACHIEVEMENTS' CHECK (tools/recomp_achievements_test.cpp): what RecompLauncher is told, and
 # that an old achievement is not told as a new one. Exit 1 = a prediction failed.
 add_executable(recomp_achievements_test
