@@ -87,7 +87,7 @@ answered. The setting is an enhancement on top of the 360's medium choice.
 | `SHADOW_QUALITY_*` (group 5) | `sub_825A11F0` | 0/1/2 into a lighting constant, MEDIUM selected | the operator already knows HIGH works, and it makes shadows SHARPER, not reach FARTHER (2026-10-08). A filter quality, not a distance, so it does not answer the shadow-distance request. Not wired to a setting |
 | `Start_/End_CascadeDist`, `CascSliceOverlap`, `CascZeroNearPlane`, `NearPlaneCull`, `FadePercent` | sun light object, `sub_823C1A00..` (field map below) | the shadow cascades | parked since part 93, `shadow-distance-investigation.md` |
 | `mVisibleDistance` | `sub_82495BB0`, with `mPropState`/`mOpCode` | a per-prop visible distance | unread; a candidate for props appearing late |
-| `LoadDistance`, `LoadDistanceType` | `sub_8239C1F8` (prop def `+0x3C`/`+0x40`), with `SecondsBeforeDeadPropVanishes` | a per-prop spawn/stream distance | unread. Do NOT confuse it with `AudioLoadDistanceType` (`+0xFC`) and its "Load Distance Factor", which is the prop AUDIO loader (§5) |
+| `LoadDistance`, `LoadDistanceType` | `sub_8239C1F8` (prop def `+0x3C`/`+0x40`), with `SecondsBeforeDeadPropVanishes` | a per-prop spawn/stream distance | **acted on 2027-01-02: WORLD DETAIL scales it, up to x2, §5.** Do NOT confuse it with `AudioLoadDistanceType` (`+0xFC`) and its "Load Distance Factor", which is the prop AUDIO loader (§5) |
 | `LOD4Optimization`, `ZombieSprite`, `BulkInstanced` | `sub_829A5DE4` | probably sprite stand-ins for the farthest crowd | unread |
 | `MaxZombieDist` | `sub_82343BB0` | an AI targeting query (with `MaxSteering`, `IncludeCrawling`), NOT rendering | no action |
 | `ZombieStartFadeOut` | `sub_8299CB34` | a network event name | no action |
@@ -112,10 +112,13 @@ fire hydrant are absent until Chuck is across the street.
 
 **The vote.** Each zone (cZone) holds a list of static-geometry volumes: count at
 `+0x120`, 0xD0-byte records at `[+0x124]`. Each record has a sphere at `+0x80`, a skip
-bit at `+0x90` and a switch distance at `+0xA8`. `sub_82175040(zone, i)` returns NEAR iff
+bit at `+0x90` and a switch distance at `+0xA8`. `sub_82175040(zone, i)` says near iff
 `|camera - centre| - 0.01 - radius < threshold`, after
 
     if (threshold < sub_82373DC0()) threshold *= sub_82373E00()
+
+(Its return value is **0 for near and 1 for far**. This document did not say so until 2027-01-02, and
+the first version of `cpu/popin_votes.cpp` read it the other way round.)
 
 The two accessors read per-level tables (cutoff `0x82042C18`, multiplier `0x82042D68`,
 indexed by `[g+0x34F5C]`). When the shipped-off byte `0x82A58623` is set, they read two
@@ -152,7 +155,7 @@ and re-appearing when passing a chunk". It happens at 2.0 and under DR2's rule. 
 been compared at 1.0 on a matched walk, so it may be the title's own streaming at a
 shorter distance.
 
-**The comparison that is owed, set up 2027-01-01 and NOT RUN.** `CZ_VK_POPIN` (from Case West, where it
+**The comparison, set up 2027-01-01 and run 2027-01-02 (results below).** `CZ_VK_POPIN` (from Case West, where it
 found why objects popped at the sides of cutscenes) lists what appears and which volumes switched. One
 binary, the same walk past the pawnshop and back, `CZ_WORLD_LOD=0` against `CZ_WORLD_LOD=2`. Decided
 before running:
@@ -164,6 +167,48 @@ before running:
   away than where it came in.
 - **Something else** if they are reported with no switch around them ("middle"). Then the next thing to
   read is the per-prop `LoadDistance` (issue #5, step 3), and "renderer" would mean it is ours.
+
+**What it showed (2027-01-02, headless, 720p, Case 0-2, walking to the pawnshop from the west).** None
+of the three, for what pops most visibly:
+
+- Of 186 placed objects that appeared at 1.0, 160 also appeared at 2.0, at the same distance (median
+  difference 0.1 units). The static-geometry switch distances did double. So what appears does not follow them.
+- No volume flickered at its line, but for a few at 2.0 that switched twice within 3 to 8 frames.
+- The pawnshop lettering was there the whole way at both. The vanishing that was reported is **not
+  reproduced**; the approach from the east was blocked by a newspaper box and is not measured.
+
+**Props have a distance of their own, and WORLD DETAIL did not reach it.** A mailbox, a bin or a
+newspaper box is an item. `items.txt` gives each kind a `LoadDistance` (222 kinds at most 200, mostly 15
+to 60) and it fades in over about ten frames when the player gets that close. Six small getters answer
+with it, or with the class's default when it has none, times a per-level factor at `0x829DAC40` that
+`sub_82435488` sets (1.0 in Case Zero's level): `sub_823A2320`, `sub_823A2B30`, `sub_823A2D48`,
+`sub_823A3288`, `sub_823E24D0`, `sub_823E3228`. The mailbox by the pawnshop, `LoadDistance` 35:
+
+| arm | appears, units from the camera |
+|---|---|
+| the title's, WORLD DETAIL 1.0 (two runs; once more on the new code) | 38.3, 38.3; 38.2 |
+| 1.5, buildings only (`CZ_WORLD_LOD_PROPS=0`) | 38.2 |
+| `LoadDistance` x1.5 in the data (predicted 55 to 56) | 55.9 |
+| 1.5 with the getters scaled | 56.0 |
+
+`runtime/cpu/world_lod.cpp` now scales the six getters with the setting, **at most x2**. Nothing changes at
+1.0. What it costs, one run each unless said:
+
+- **Loading.** 13.3 s without, 15.7 s at x2, 28.7 s at x4. That is why it stops at x2.
+- **Frame time.** No cost seen at 2.0 in two alternating pairs: 74 to 145 fps with, 94 to 125 without. The
+  laptop's GPU clock moved between 1275 and 2565 MHz meanwhile, so 10 to 15% could hide in it.
+- **Memory.** Lowest free in the SW Texture heap on that walk:
+
+| WORLD DETAIL | props | 720p | 1440p |
+|---|---|---|---|
+| 1.0 | | 26.8 MB | |
+| 2.0 | off | 11.7 MB | |
+| 2.0 | on | 4.8 MB | 4.4 MB |
+| 4.0 | off | | 4.0 MB |
+| 4.0 | on (x2) | 4.0 MB | 3.5 MB |
+
+  No allocation was refused in any of them. The Streaming world heap kept 7 MB or more, and the item pool
+  1038 of 2047 free, the same with and without. Only this street was measured, not the rest of the town.
 
 ~~A second sighting of the same class~~ — **MOVED AND RETRACTED, 2026-10-08.** The green
 "Las Vegas 46" highway sign losing pieces while the camera moves was first filed here as

@@ -5761,6 +5761,8 @@ CZ_WORLD_LOD=<x>             overrides the WORLD DETAIL setting (the static-geom
                              switch-distance scale; both the default and the title's own are 1.0).
                              CZ_WORLD_LOD=0 is the control: the title's own accessors.
                              Prints `[worldlod]` once per distinct value.
+CZ_WORLD_LOD_PROPS=0         the control for the props: WORLD DETAIL scales the buildings only, and
+                             every item keeps its own LoadDistance from items.txt.
 CZ_VK_POPIN=<dir>            lists every object that starts being drawn in the middle of a shot:
                              `popin.csv` (place, likely cause, distance, and the volume whose
                              detail had just switched on around it), `switches.csv` (every near/far

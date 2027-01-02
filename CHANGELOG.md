@@ -4,6 +4,10 @@ Releases of **Case Zero Recomp Forward**, newest first.
 
 ## [Unreleased]
 
+- World Detail now also covers props such as mailboxes, bins and newspaper boxes. They used to appear at
+  the same short distance whatever the setting; now they appear from up to twice as far. Nothing changes at
+  the default, 1.0. Loading takes a little longer with it raised.
+
 ## [1.7.1] - 2027-01-01
 
 For Windows, macOS, Linux and the Steam Deck.
