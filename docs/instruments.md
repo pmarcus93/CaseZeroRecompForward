@@ -2642,6 +2642,24 @@ CZ_SHADER_SPV_RT=<dir>  where the route (b) VARIANT cache lives. Default is the
                    census's population — no more, none missing. A cache built
                    without the hook loads with `0 variant module(s)` and the
                    panel's RT rungs disappear rather than doing nothing
+CZ_NO_CINE_CULL=1  **the control arm for culling cutscenes to what the screen shows**
+                   (`cpu/cine_cull.cpp`, 2027-01-02, from Case West `b008864`). Off 16:9 a
+                   cutscene shows more than its 16:9 frame, and the title left out what is
+                   past it. The planes of its view volumes are widened while an exclusive
+                   cinematic plays, the title screen's included; the camera and the picture are
+                   not touched. Objects that start past the 16:9 sides at 2560x1080, control
+                   then default (`CZ_VK_POPIN`, cause "side"):
+                     `701_chuck_arrives_in_town`             270 -> 65
+                     `709_leave_the_garage`                   46 -> 25
+                     `702_in_the_garage`                       5 -> 1
+                     `703_roadblock_discovered`                1 -> 2
+                     `704_making_a_list`, `707_give_katey_...` 0 -> 0
+                   The pictures of the largest left in 701 and 709 were looked at: they come in
+                   through the edge of the screen in a fast sweep of the camera, or are behind
+                   a wall.
+                   At 1280x800 the two measured (701, 709) gained nothing: 0 and 5 objects start
+                   past the 16:9 top or bottom with and without it. A matched frame of 703 with
+                   and without it differs only in the smoke.
 CZ_VK_NO_CINE_FRAMING=1  **the control arm for 16:9 cutscenes on a wide surface**
                    (2026-12-28). A cutscene's camera is authored for 16:9 and is not one
                    of those `cpu/camera_fov.cpp` widens, so the composite patch (row1

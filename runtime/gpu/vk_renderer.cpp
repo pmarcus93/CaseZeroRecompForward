@@ -38134,6 +38134,11 @@ void VkRenderer_SetCutsceneWide(bool wide)
     g_cineWide.store(wide, std::memory_order_relaxed);
 }
 
+bool VkRenderer_NarrowMode()
+{
+    return NarrowMode();
+}
+
 float VkRenderer_WideFovFactor()
 {
     if (WideMode())

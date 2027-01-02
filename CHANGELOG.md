@@ -9,6 +9,8 @@ Releases of **Case Zero Recomp Forward**, newest first.
   the default, 1.0. Loading takes a little longer with it raised.
 - Fixed: on ultrawide screens, the title screen was zoomed in and lost a quarter of its height. It now shows
   the whole picture, with more of the scene at the sides. On 16:10 screens it no longer loses its sides.
+- Fixed: in cutscenes on ultrawide screens, objects popped in and out near the sides of the picture. The
+  game left out what a 16:9 screen would not show.
 
 ## [1.7.1] - 2027-01-01
 

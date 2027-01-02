@@ -475,6 +475,7 @@ add_executable(cz_runtime
     gpu/popin.cpp                    # CZ_VK_POPIN: which objects appear in the middle of a shot
     cpu/popin_votes.cpp              # its view of the title's near/far decisions
     cpu/world_lod.cpp                # WORLD DETAIL — static-geometry LOD distance scale
+    cpu/cine_cull.cpp                # cutscenes are culled to what the screen shows, not to 16:9
     cpu/zombie_variant_names.cpp     # 2026-10-08: far soldier meshes with the variant digit after "Shape" (0zf)
     cpu/boot_skip.cpp                # part 99: the skip-intro-logos launcher toggle
     cpu/speedrun_block.cpp           # the fixed-address load/cutscene block for load removers
