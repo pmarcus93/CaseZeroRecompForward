@@ -1,8 +1,8 @@
 // WHAT THE TITLE DECIDES TO LOAD BY DISTANCE, for the pop-in detector (gpu/popin.h).
 //
-// sub_82175040(zone, i) answers whether the camera is near static-geometry volume i of a zone, and
-// the zone loader brings in the detailed version of the near ones. cpu/world_lod.cpp has the layout
-// and scales the distance. This hook only listens: it reads the answer and changes nothing. Without
+// sub_82175040(zone, i) answers 1 when the camera is FAR from static-geometry volume i of a zone and
+// 0 when near, and the zone loader brings in the detailed version of the near ones. cpu/world_lod.cpp
+// has the layout and scales the distance. This hook only listens: it reads the answer and changes nothing. Without
 // CZ_VK_POPIN it is one branch.
 #include <cmath>
 #include <cstring>
@@ -39,7 +39,7 @@ PPC_FUNC(sub_82175040)
     const uint32_t camera = PPC_LOAD_U32(0x82A46294);
     Popin::Switch s;
     s.volume = volume;
-    s.nowNear = ctx.r3.u32 != 0;
+    s.nowNear = ctx.r3.u32 == 0;   // it answers 1 for FAR
     float d = 0;
     for (uint32_t k = 0; k < 3; ++k)
     {

@@ -5768,6 +5768,9 @@ CZ_VK_POPIN=<dir>            lists every object that starts being drawn in the m
                              before, one before, the frame itself, and that one with boxes.
                              The causes are in `runtime/gpu/popin.h`. A diagnostic arm: no frame
                              time from it counts. Check: `popin_test`.
+                             Needs `config/rt_world_xform.json` under CZ_ROOT: without it nothing is
+                             placed. In gameplay it over-reports: an object that comes out from behind
+                             a wall is listed too. Confirm a line in the pictures before believing it.
 CZ_SHADOW_BIAS=<x>           overrides the SHADOW BIAS setting (the scale on the title's
                              per-cascade shadow depth bias c47.xyz; 0.25 default, 1.0 the
                              title's own). CZ_SHADOW_BIAS=0 is the control: no scale. Prints
