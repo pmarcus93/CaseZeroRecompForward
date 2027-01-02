@@ -1,12 +1,12 @@
 # Release notes: v1.7.2
 
-**Not published yet.** The body is the text below the first `---`; `tools/release_publish.sh`
+**Published on 2027-01-02.** The body is the text below the first `---`; `tools/release_publish.sh`
 sends that part to GitHub. This part is the internal record, filled in as each file is built.
 
 | artifact | machine | built from | gates |
 |---|---|---|---|
 | Windows zip | | | |
-| macOS zip | | | |
+| macOS zip | M4 Pro Mac | `v1.7.2` | passed; the zip also reached the title menu without a window or sound |
 | Linux tarball, AppImage | | | |
 | Steam Deck tarball | | | |
 
