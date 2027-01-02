@@ -2219,11 +2219,16 @@ inline bool NarrowMode()
 // either way, so the two can be switched in the middle of a shot. What the sides can lack:
 // the title culls to its own 16:9 frustum, and the scene was staged for that frame.
 //
+// THE MAIN MENU'S BACKDROP is an exclusive cinematic too, with the same kind of camera, and is
+// framed the same way (from Case West d006d60). Left out, it lost a quarter of its height at 21:9
+// and looked zoomed in. It never gets the bars: those are for cutscenes.
+//
 // Two flags, because the swap that ends frame N also begins frame N+1: `g_cineFraming` is
 // the frame being recorded, `g_cineFramingPresent` the one being presented. Both belong to
 // the thread that makes the renderer calls. CZ_VK_NO_CINE_FRAMING=1 is the control arm.
 bool g_cineFraming = false;
 bool g_cineFramingPresent = false;
+bool g_cineCutscene = false;            // the frame being recorded is a cutscene, not the menu
 std::atomic<bool> g_cineWide{ true };   // any thread sets it, the swap reads it
 bool g_cineBarsPresent = false;         // the frame being presented is cropped to 16:9
 // CZ_VK_CINE_FRAMING_TRACE=1: the first composite camera of each frame.
@@ -2458,10 +2463,10 @@ inline int SceneXformForm(const uint32_t* c, float& bEff)
 // OVER-WIDENS the roaming camera by k in tan space, so narrowing the vertical
 // back yields the same picture as before WITH the game's own 16:9 culling
 // frustum covering the whole 21:9 view (the operator's flank pop-in, twice
-// reported). Cameras that are NOT over-widened (minigames, the main menu's
-// backdrop) come out as a constant-horizontal 21:9 CROP, whose visible region the
-// game's frustum always covers. In-game cutscenes used to be cropped this way too
-// and are framed at 16:9 since 2026-12-28 (g_cineFraming). Row1 scales WHOLE (translation
+// reported). Cameras that are NOT over-widened (minigames) come out
+// as a constant-horizontal 21:9 CROP, whose visible region the game's frustum always
+// covers. In-game cutscenes and the main menu's backdrop used to be cropped this way
+// too and are framed at 16:9 now (g_cineFraming). Row1 scales WHOLE (translation
 // component included — row1 = B * v1-with-translation).
 //
 // NARROW MODE (part 108, 16:10 — the Steam Deck's own panel) IS THE SAME DESIGN WITH
@@ -34452,7 +34457,8 @@ void CineFraming_NextFrame(const uint8_t* base)
 {
     static const bool off = EnvOn("CZ_VK_NO_CINE_FRAMING");
     static const bool trace = EnvOn("CZ_VK_CINE_FRAMING_TRACE");
-    const bool cine = AspectPatchActive() && Cinematic_InGameExclusive(base);
+    const bool cutscene = AspectPatchActive() && Cinematic_InGameExclusive(base);
+    const bool cine = cutscene || (AspectPatchActive() && Cinematic_FrontEndExclusive(base));
     if (trace)
     {
         fprintf(stderr, "[cineframe] f=%llu cine-next=%d bEff=%.5f fwd=%.4f,%.4f,%.4f n=%u\n",
@@ -34465,8 +34471,10 @@ void CineFraming_NextFrame(const uint8_t* base)
     // Read once a swap: the window blit and the host copy of one frame must agree.
     static const bool bars = EnvOn("CZ_VK_CINE_BARS");
     g_cineBarsPresent =
-        g_cineFramingPresent && (bars || !g_cineWide.load(std::memory_order_relaxed));
+        g_cineFramingPresent && g_cineCutscene &&
+        (bars || !g_cineWide.load(std::memory_order_relaxed));
     g_cineFraming = cine && !off;
+    g_cineCutscene = cutscene;
 }
 
 // The shared swap body — everything from "record the front buffer" to the frame
