@@ -111,6 +111,10 @@ What changed since v1.1.3:
   dropped out (v1.7.1; `audio-reserve.md`).
 - **The performance panel has three sizes** (v1.7.1; `instruments.md`): F6 steps through the frame
   rate, the frame rate with its graph, the full panel, and off.
+- **World Detail covers props too** (v1.7.2; `lod-and-quality-options.md` §5), at most at twice their distance.
+  Owed: pop-in is still constant for a player at 4.0.
+- **The title screen is framed like a cutscene off 16:9**, and cutscenes are culled to what the screen shows
+  (v1.7.2; `instruments.md`, `CZ_VK_NO_CINE_FRAMING` and `CZ_NO_CINE_CULL`).
 - **An experimental iPad build**, with no download (`ipad.md`).
 - **The tiled scene is drawn once** (`tile-once.md`), and `vmaddfp` rounds once, which fixed
   Chuck's motion-blur smear (item 0ac, gotcha 645).
