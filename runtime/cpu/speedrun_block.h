@@ -98,5 +98,8 @@ const char* SpeedrunBlock_StateName();
 // now? Read straight from the guest, so it still answers with CZ_SPEEDRUN_BLOCK=0. The
 // renderer asks once a frame, to frame cutscenes at 16:9 on a wide screen. The in-game test
 // matters: the main menu's moving backdrop is an exclusive cinematic too
-// (700_prologue_intro, state FrontEnd), and a menu should fill the screen.
+// (700_prologue_intro, state FrontEnd), and a menu is never shown between black bars.
 bool Cinematic_InGameExclusive(const uint8_t* base);
+
+// That backdrop. Its camera is authored for 16:9 as a cutscene's is, so it is framed the same way.
+bool Cinematic_FrontEndExclusive(const uint8_t* base);

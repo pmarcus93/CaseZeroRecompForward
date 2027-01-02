@@ -7,6 +7,8 @@ Releases of **Case Zero Recomp Forward**, newest first.
 - World Detail now also covers props such as mailboxes, bins and newspaper boxes. They used to appear at
   the same short distance whatever the setting; now they appear from up to twice as far. Nothing changes at
   the default, 1.0. Loading takes a little longer with it raised.
+- Fixed: on ultrawide screens, the title screen was zoomed in and lost a quarter of its height. It now shows
+  the whole picture, with more of the scene at the sides. On 16:10 screens it no longer loses its sides.
 
 ## [1.7.1] - 2027-01-01
 

@@ -2650,8 +2650,10 @@ CZ_VK_NO_CINE_FRAMING=1  **the control arm for 16:9 cutscenes on a wide surface*
                    by k instead, which puts the whole authored frame in the central 16:9
                    with the scene continuing at the sides. This switch restores the crop.
                    The main menu's backdrop is an exclusive cinematic too
-                   (`700_prologue_intro`, state FrontEnd) and is left as it was, which is
-                   why the test includes the game state.
+                   (`700_prologue_intro`, state FrontEnd). It is framed the same way since
+                   2027-01-02 (from Case West `d006d60`) and never gets the bars.
+                   Against a 1280x720 run its frames correlate at a median of 0.97 at
+                   2560x1080 (0.46 before) and 0.98 at 1280x800 (0.66 before).
                    Checked on `701_chuck_arrives_in_town` and `702_in_the_garage`: frames
                    paired by camera direction with a 1280x720 run correlate at a median of
                    0.97 to 0.99, against 0.79 (centre crop) and 0.87 (whole frame squeezed)
