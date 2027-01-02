@@ -1,4 +1,5 @@
 #include "vk_renderer.h"
+#include "popin.h"
 #include "../cpu/fence_wait.h"
 #include "../cpu/ab_arm.h"
 
@@ -27367,6 +27368,164 @@ bool Publish(uint8_t* shared)
 // `perf` capture or the profiler's `pump thread:` line. An arm that renders less is
 // inadmissible for wall by this project's own A/B rule; this one is admissible for the
 // pump's CPU and for nothing else.
+// CZ_VK_POPIN's half of a draw (popin.h): which mesh it is, and where it lands in the picture.
+//
+// WHERE, AND HOW SURE. PlaceBox places it from the matrix that config/rt_world_xform.json names for
+// the shader ("yes"). It declines a palette, for which the first matrix is used: near enough for a
+// character, and wrong for most of a batch ("about"). A shader that is not in the table is "no".
+namespace popinfeed
+{
+struct Bounds
+{
+    rtcensus::StreamRec rec;
+    uint64_t hash = 0, frame = ~0ull;
+};
+std::unordered_map<uint64_t, Bounds> g_bounds;
+Popin::Camera g_camera;
+
+// The eye is the one point that a view-projection sends to x = y = w = 0.
+void NoteCamera(const float* m, float zoom)
+{
+    const float* r[3] = { m, m + 4, m + 12 };
+    const auto det = [](const double a[3][3]) {
+        return a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+               a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+               a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    };
+    double a[3][3];
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k)
+            a[i][k] = r[i][k];
+    const double d = det(a);
+    if (std::fabs(d) < 1e-9)
+        return;
+    for (int c = 0; c < 3; ++c)
+    {
+        double b[3][3];
+        memcpy(b, a, sizeof b);
+        for (int i = 0; i < 3; ++i)
+            b[i][c] = -double(r[i][3]);
+        g_camera.eye[c] = float(det(b) / d);
+        g_camera.forward[c] = m[12 + c];
+    }
+    g_camera.zoom = zoom;
+    g_camera.known = true;
+}
+
+void Draw(const uint32_t* regs, const ShaderMeta& vs, const Pm4Draw& draw, const PipelineKey& key,
+          uint64_t vsHash, uint64_t psHash, uint8_t* base, bool skipped)
+{
+    // The scene's colour pass only: the prepass draws the same meshes, and the shadows have
+    // cameras of their own.
+    if (key.modeControl != 4 || !key.colorMask || vs.attributes.empty())
+        return;
+    const uint32_t* window = &regs[xenos::kAluConstantBase + (regs[0x2307] & 0x1FF) * 4];
+    float zoom;
+    if (SceneXformForm(window, zoom) != 2)
+        return;
+    uint32_t patched[16];
+    memcpy(patched, window, sizeof patched);
+    if (!g_camera.known)
+    {
+        float raw[16];
+        memcpy(raw, window, sizeof raw);
+        NoteCamera(raw, zoom);
+    }
+    PatchFovProjection(patched, FovHalfRadThisFrame());
+    if (AspectPatchActive())
+        PatchWideProjection(patched);
+    float m[16];
+    memcpy(m, patched, sizeof m);
+
+    const VertexAttribute& pos = vs.attributes[0];
+    if (pos.fetchSlot >= 96)
+        return;
+    const xenos::VertexFetch vf = xenos::DecodeVertexFetch(regs, FetchSlot(pos.fetchSlot));
+    const uint32_t va = PhysToVa(vf.address);
+    const uint64_t bytes = uint64_t(vf.sizeDwords) * 4;
+    Popin::Sight s;
+    s.vs = vsHash;
+    s.ps = psHash;
+    s.indexCount = draw.indexCount;
+    s.skipped = skipped;
+    uint64_t id = 0xCBF29CE484222325ull;
+    for (uint64_t v : { uint64_t(va), bytes, uint64_t(draw.indexVa), uint64_t(draw.indexCount) })
+        id = (id ^ v) * 0x100000001B3ull;
+    s.mesh = id;
+
+    float xf[12];
+    const bool exact = vcull::PlaceBox(window, regs, vs, xf);
+    const size_t row = size_t(window - regs) + size_t(vs.xfBase[0]) * 4;
+    const bool palette = !exact && vs.xfKnown && vs.xfPalette && row + 12 <= xenos::kFetchConstantBase;
+    if (palette)
+        memcpy(xf, regs + row, sizeof xf);
+    bool placeable = (exact || palette) && vf.address && bytes && GuestRangeOk(va, bytes) &&
+                     (pos.format == 57 || pos.format == 38);
+    for (int r = 0; r < 3 && placeable; ++r)
+    {
+        const float n = xf[r * 4] * xf[r * 4] + xf[r * 4 + 1] * xf[r * 4 + 1] + xf[r * 4 + 2] * xf[r * 4 + 2];
+        placeable = std::isfinite(n) && std::isfinite(xf[r * 4 + 3]) && n > 1e-6f && n < 1e6f;
+    }
+    if (placeable)
+    {
+        Bounds& b = g_bounds[(uint64_t(va) << 32) ^ bytes ^ (uint64_t(pos.offsetDwords) << 56)];
+        if (b.frame != R->frame)
+        {
+            b.frame = R->frame;
+            const uint64_t h = StreamHash(base + va, size_t(bytes), 0);
+            if (!b.rec.haveBounds || h != b.hash)
+            {
+                b.hash = h;
+                b.rec.strideDw = pos.strideDwords;
+                b.rec.offsetDw = pos.offsetDwords;
+                b.rec.haveBounds = false;
+                rtcensus::ScanBounds(b.rec, base + va, bytes);
+            }
+        }
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        bool ahead = b.rec.haveBounds;
+        for (int c = 0; c < 8 && ahead; ++c)
+        {
+            const float o[3] = { (c & 1) ? b.rec.mx[0] : b.rec.mn[0], (c & 2) ? b.rec.mx[1] : b.rec.mn[1],
+                                 (c & 4) ? b.rec.mx[2] : b.rec.mn[2] };
+            float w[3];
+            for (int r = 0; r < 3; ++r)
+                w[r] = xf[r * 4] * o[0] + xf[r * 4 + 1] * o[1] + xf[r * 4 + 2] * o[2] + xf[r * 4 + 3];
+            const float cw = m[12] * w[0] + m[13] * w[1] + m[14] * w[2] + m[15];
+            // A corner behind the eye has no place in the picture, so neither has the box.
+            ahead = cw > 1e-3f;
+            if (!ahead)
+                break;
+            const float cx = (m[0] * w[0] + m[1] * w[1] + m[2] * w[2] + m[3]) / cw;
+            const float cy = (m[4] * w[0] + m[5] * w[1] + m[6] * w[2] + m[7]) / cw;
+            x0 = std::min(x0, cx), x1 = std::max(x1, cx);
+            y0 = std::min(y0, cy), y1 = std::max(y1, cy);
+        }
+        if (ahead)
+        {
+            s.x0 = x0, s.x1 = x1, s.y0 = y0, s.y1 = y1;
+            s.place = exact ? Popin::Place::Exact : Popin::Place::Approx;
+            for (int r = 0; r < 3; ++r)
+                s.world[r] = xf[r * 4] * (b.rec.mn[0] + b.rec.mx[0]) / 2 +
+                             xf[r * 4 + 1] * (b.rec.mn[1] + b.rec.mx[1]) / 2 +
+                             xf[r * 4 + 2] * (b.rec.mn[2] + b.rec.mx[2]) / 2 + xf[r * 4 + 3];
+        }
+    }
+    Popin::See(s);
+}
+
+// Once per swap, before the next frame's framing is decided.
+void EndFrame(const uint8_t* base)
+{
+    // In a cutscene the title culls to 16:9. In play its camera was widened (cpu/camera_fov.cpp).
+    const float inner = g_cineFraming && WideMode() ? 1.0f / WideFovFactor() : 1.0f;
+    Popin::EndFrame(R->frame, g_camera, inner, Cinematic_InGameExclusive(base));
+    g_camera = {};
+    if (g_bounds.size() > 50000)
+        g_bounds.clear();
+}
+}   // namespace popinfeed
+
 bool NoDoDraw()
 {
     static const bool off = [] {
@@ -27975,6 +28134,8 @@ void DoDraw(uint8_t* base, const Pm4Draw& draw, const uint32_t* regs,
         ProfScope _pPipe(&g_prof.otherPipeline);
         pipeline = GetPipeline(key, vs, ps);
     }
+    if (Popin::Armed())
+        popinfeed::Draw(regs, vs, draw, key, vsBind.hash, psBind.hash, base, pipeline == VK_NULL_HANDLE);
     if (pipeline == VK_NULL_HANDLE)
         return; // GetPipeline has already counted and named the reason
 
@@ -34321,6 +34482,8 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
     // than the wrong one.
     R->frontBuffer = frontBuffer;
     ++R->frame;
+    if (Popin::Armed())
+        popinfeed::EndFrame(base);
     CineFraming_NextFrame(base);
     ab::g_frame.store(R->frame, std::memory_order_relaxed);
 
@@ -35006,7 +35169,7 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
     static const bool wantCachedPixels =
         Env("CZ_VK_FRAME_STATS") || Env("CZ_VK_FRAME_DUMP") || Env("CZ_VK_SNAP_DUMP") ||
         Env("CZ_VK_SNAP_ON_BLACK") || Env("CZ_VK_SNAP_ON_DARK") ||
-        Env("CZ_VK_SNAP_FRAME") || Env("CZ_VK_SKY_ASYM");
+        Env("CZ_VK_SNAP_FRAME") || Env("CZ_VK_SKY_ASYM") || Popin::Armed();
     // The control arm: force the readback on EVERY frame whatever is armed. That is a
     // superset of the pre-part-76 predicate (which forced it whenever `CZ_CAPTURE_KEY`
     // or `CZ_BURST_DUMP` was merely named), so a session run with it on and off is an
@@ -35778,6 +35941,8 @@ void DoSwapImpl(uint8_t* base, uint32_t frontBuffer, uint32_t width, uint32_t he
         prev = d;
         havePrev = true;
     }
+    if (px && Popin::Armed())
+        Popin::Pixels(pres.frame, px, width1, height1);
     static const char* dumpDir = Env("CZ_VK_FRAME_DUMP");
     static const uint64_t dumpEvery =
         Env("CZ_VK_FRAME_DUMP_EVERY")

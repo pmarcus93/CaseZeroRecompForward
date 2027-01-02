@@ -472,6 +472,8 @@ add_executable(cz_runtime
     cpu/zombie_parts_trace.cpp       # 2026-10-07: close-range zombie part groups (CZ_ZOMBIE_PARTS_TRACE)
     cpu/coop_bike_save.cpp           # 2026-10-07: the CoopOnly bike spawn stays out of the save stream (0zg)
     cpu/crowd_lod.cpp                # 2026-10-08: ZOMBIE DETAIL — the crowd LOD scale
+    gpu/popin.cpp                    # CZ_VK_POPIN: which objects appear in the middle of a shot
+    cpu/popin_votes.cpp              # its view of the title's near/far decisions
     cpu/world_lod.cpp                # WORLD DETAIL — static-geometry LOD distance scale
     cpu/zombie_variant_names.cpp     # 2026-10-08: far soldier meshes with the variant digit after "Shape" (0zf)
     cpu/boot_skip.cpp                # part 99: the skip-intro-logos launcher toggle
@@ -1068,6 +1070,13 @@ add_executable(shown_frames_test
     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/shown_frames_test.cpp
     host/shown_frames.cpp)
 target_include_directories(shown_frames_test PRIVATE host)
+
+# THE POP-IN DETECTOR'S CHECK (tools/popin_test.cpp): made-up scenes with known answers. Exit 1 = a
+# prediction failed.
+add_executable(popin_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/popin_test.cpp
+    gpu/popin.cpp)
+target_include_directories(popin_test PRIVATE gpu)
 
 # THE SOUND RESERVE'S CHECK (tools/audio_reserve_test.cpp): dropouts counted exactly, stalls hidden,
 # the delay bounded. Exit 1 = a prediction failed.

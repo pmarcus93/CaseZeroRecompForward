@@ -5761,6 +5761,18 @@ CZ_WORLD_LOD=<x>             overrides the WORLD DETAIL setting (the static-geom
                              switch-distance scale; both the default and the title's own are 1.0).
                              CZ_WORLD_LOD=0 is the control: the title's own accessors.
                              Prints `[worldlod]` once per distinct value.
+CZ_WORLD_LOD_PROPS=0         the control for the props: WORLD DETAIL scales the buildings only, and
+                             every item keeps its own LoadDistance from items.txt.
+CZ_VK_POPIN=<dir>            lists every object that starts being drawn in the middle of a shot:
+                             `popin.csv` (place, likely cause, distance, and the volume whose
+                             detail had just switched on around it), `switches.csv` (every near/far
+                             change of a static-geometry volume) and pictures of two frames
+                             before, one before, the frame itself, and that one with boxes.
+                             The causes are in `runtime/gpu/popin.h`. A diagnostic arm: no frame
+                             time from it counts. Check: `popin_test`.
+                             Needs `config/rt_world_xform.json` under CZ_ROOT: without it nothing is
+                             placed. In gameplay it over-reports: an object that comes out from behind
+                             a wall is listed too. Confirm a line in the pictures before believing it.
 CZ_SHADOW_BIAS=<x>           overrides the SHADOW BIAS setting (the scale on the title's
                              per-cascade shadow depth bias c47.xyz; 0.25 default, 1.0 the
                              title's own). CZ_SHADOW_BIAS=0 is the control: no scale. Prints

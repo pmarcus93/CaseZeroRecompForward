@@ -15,7 +15,7 @@ This is the current open backlog. Closed, superseded and settled items are index
 | 0zk(b) | macOS frame rate on an M1 (~40 fps at 1440x900, MSAA 2x) | never re-measured on an M1; the M4 Pro runs the crowd at ~8 ms | `macos-build-setup.md`, issue #7 |
 | 0zj | the "LAS VEGAS 46" sign shows holes while the camera moves | parked; next step a draw-ID F9 of a bad frame | `las-vegas-sign-holes.md`, issue #6 |
 | 0zl | the shipped `prewarm.keys` was remade on 2026-12-31 from the old list, a player's saved list and unattended play at two routes and all 14 DebugJump destinations (2,006 keys). Those runs need 1,079, and it holds them all; the old list held 584. Areas not played since culling came in may still miss some | add a saved list from a later playthrough. Append it: with the needed keys moved to the front, twice as many draws were skipped on a cold start | gotcha 655 |
-| 0zi | props and sign lettering pop at streaming boundaries | never compared at WORLD DETAIL 1.0 | `lod-and-quality-options.md` §5, issue #5 |
+| 0zi | props and sign lettering pop at streaming boundaries | props follow WORLD DETAIL since 2027-01-02; the lettering vanishing is not reproduced | `lod-and-quality-options.md` §5, issue #5 |
 | 0ze | co-op guest arrives unloaded; the repair is a backstop, nothing upstream asks for his files | cure open | `coop-plan.md` Part 13, issue #11 |
 | 0zc | highlights measure ~half the brightness the engine expects | open | `lighting-plan-part120.md`, `phase5-notes.md` §6fc/§6fe, issue #9 |
 | 0za #5 | loud audio near the gas station after ~40 min (one report) | parked, needs a live capture | 0za below, issue #14 |
@@ -59,7 +59,7 @@ Open items with no entry in this file (macOS notarisation, issues #3, #4, #13, #
     band" reads as a crowd zombie there.
 
 
-0zi. **[STILL OPEN 2026-12-19 audit: pop at streaming boundaries, never compared at WORLD DETAIL 1.0]** **BUILDINGS AND PROPS SWITCH TO THEIR DETAILED VERSION TOO CLOSE — WORLD DETAIL
+0zi. **[PARTLY CLOSED 2027-01-02: props follow WORLD DETAIL; the lettering is not reproduced]** **BUILDINGS AND PROPS SWITCH TO THEIR DETAILED VERSION TOO CLOSE — WORLD DETAIL
     SHIPPED 2026-10-08, OPERATOR-VERIFIED BY A LIVE POKE ("way better").** The title's own
     behaviour. Every zone's static-geometry volume switches by distance, and the vote
     (`sub_82175040`) boosts each switch distance by a per-level table. Dead Rising 2's
@@ -76,7 +76,10 @@ Open items with no entry in this file (macOS notarisation, issues #3, #4, #13, #
     - **the pop/flicker at streaming boundaries** (rooftop props and sign lettering
       vanishing and coming back as Chuck walks). Seen at 2.0 and still there under DR2's
       narrower rule (only distances under 25 m, x2). Not yet shown at 1.0 on a matched walk,
-      so whether 2.0 makes it more frequent is unmeasured;
+      so whether 2.0 makes it more frequent is unmeasured. **2027-01-02: the props are
+      explained and scaled** (each has its own LoadDistance, which WORLD DETAIL did not
+      reach). The lettering did not vanish on a matched walk from the west, at 1.0 or 2.0:
+      it needs a new sighting, with the place and the direction;
     - a frame-time number at 2.0 and 4.0;
     - a ceiling: whether a large scale overruns the zone streamer's memory. **Partly answered
       2026-12-26.** The SW Texture heap is what a large scale fills. Lowest free on the Case 0-2

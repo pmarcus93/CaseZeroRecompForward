@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -12,7 +13,7 @@
 //
 // THE MECHANISM. Every zone carries a list of static-geometry volumes (cZone, count at
 // +0x120, 0xD0-byte records at [+0x124]): a sphere at +0x80, a skip bit at +0x90 and a
-// switch distance at +0xA8. sub_82175040 is the per-volume vote — NEAR iff
+// switch distance at +0xA8. sub_82175040 is the per-volume vote (0 = near, 1 = far) — near iff
 // |camera - centre| - 0.01 - radius < threshold — and the zone async loader
 // (zoneasyncloader.cpp: sub_821C6608, sub_8226A398, sub_8226F778, cZone::Update
 // sub_82272890) streams the detailed static geometry in for the NEAR volumes; the zone's
@@ -100,3 +101,41 @@ PPC_FUNC(sub_82373E00)
     if (s != 1.0)
         ctx.f1.f64 = double(float(ctx.f1.f64 * s));   // lfs result: keep it single
 }
+
+// PROPS COME IN BY A DISTANCE OF THEIR OWN. A mailbox, a bin or a newspaper box is not static
+// geometry: it is an item, and items.txt gives each kind a LoadDistance (222 of them at most 200,
+// mostly 15 to 60). It fades in when the player gets that close, and the scale above does not
+// reach it, so at any WORLD DETAIL they still popped in at the same spot.
+//
+// Each item class answers "how far" with one of these six functions: its LoadDistance, or the
+// class's default when it has none, times a factor the title sets for each level in sub_82435488
+// (0x829DAC40; 1.0 in Case Zero's). They are scaled like the buildings. lod-and-quality-options.md §5.
+// At most twice: at 4 the level took 28.7 s to load instead of 13.3, at 2 it took 15.7.
+// CZ_WORLD_LOD_PROPS=0 is the control: buildings only, as before.
+#define CZ_PROP_LOAD_DISTANCE(fn)                                                                  \
+    extern "C" PPC_FUNC(__imp__##fn);                                                              \
+    PPC_FUNC(fn)                                                                                   \
+    {                                                                                              \
+        __imp__##fn(ctx, base);                                                                    \
+        ScalePropDistance(ctx);                                                                    \
+    }
+
+static void ScalePropDistance(PPCContext& ctx)
+{
+    static const bool off = [] {
+        const char* e = std::getenv("CZ_WORLD_LOD_PROPS");
+        return e && *e == '0';
+    }();
+    if (off)
+        return;
+    const double s = std::min(Scale(), 2.0);
+    if (s != 1.0)
+        ctx.f1.f64 = double(float(ctx.f1.f64 * s));
+}
+
+CZ_PROP_LOAD_DISTANCE(sub_823A2320)
+CZ_PROP_LOAD_DISTANCE(sub_823A2B30)
+CZ_PROP_LOAD_DISTANCE(sub_823A2D48)
+CZ_PROP_LOAD_DISTANCE(sub_823A3288)
+CZ_PROP_LOAD_DISTANCE(sub_823E24D0)
+CZ_PROP_LOAD_DISTANCE(sub_823E3228)
